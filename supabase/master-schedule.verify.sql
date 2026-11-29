@@ -106,6 +106,7 @@ INSERT INTO public.doctor_enrollments(doctor_id,organization_id,birth_date,pix_k
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims','{"sub":"37000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 DO $$ DECLARE spec jsonb; result jsonb; rule uuid; overview jsonb; first_day date:=current_date+1;
+ monthly_day date:=(date_trunc('month',current_date)::date+interval '1 month')::date;
 BEGIN
  -- Every two weeks uses a stable reference across months/years.
  spec:=pg_temp.master_spec()||jsonb_build_object('doctor_id','master-extra-1','sector_id','master-test-sector','interval_weeks',2,'end_date',current_date+100);
@@ -118,8 +119,9 @@ BEGIN
  result:=public.nv_master_save_rule('master-org',NULL,spec,0,first_day,2,NULL,false);
  IF (result->'generation'->>'generated')::integer<>4 THEN RAISE EXCEPTION 'FAIL multiple weekdays: %',result; END IF;
  -- Monthly ordinal-weekday occurrences cross years without drifting.
- spec:=pg_temp.master_spec()||jsonb_build_object('doctor_id','master-extra-3','sector_id','master-test-sector','frequency','monthly','end_date',current_date+180);
- result:=public.nv_master_save_rule('master-org',NULL,spec,0,first_day,6,NULL,false);
+ spec:=pg_temp.master_spec()||jsonb_build_object('doctor_id','master-extra-3','sector_id','master-test-sector','frequency','monthly',
+  'start_date',monthly_day,'anchor_date',monthly_day,'weekdays',jsonb_build_array(extract(dow FROM monthly_day)::integer),'end_date',monthly_day+179);
+ result:=public.nv_master_save_rule('master-org',NULL,spec,0,monthly_day,6,NULL,false);
  IF (result->'generation'->>'generated')::integer<4 THEN RAISE EXCEPTION 'FAIL monthly across years: %',result; END IF;
  -- A compatible manually created vacancy is reused, without converting an occupied legacy post.
  PERFORM public.nv_save_operational_shifts(jsonb_build_array(pg_temp.master_spec()||jsonb_build_object('id','master-reusable','organization_id','master-org','sector_id','master-test-sector',

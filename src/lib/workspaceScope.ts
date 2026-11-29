@@ -71,7 +71,7 @@ export function workspacePlan(path: string, params: URLSearchParams, organizatio
   else if (path.startsWith('/unidades/')) {
     plan.unitId=routeId(path.split('/')[2]);plan.doctors=true;plan.units=true;plan.sectors=true;plan.shifts='all';
   } else if (path === '/medicos/credenciamento') plan.units=true;
-  else if (path === '/escala/candidaturas') {plan.doctors=true;plan.units=true;plan.sectors=true;}
+  else if (path === '/escala/candidaturas' || path === '/escala/presenca') {plan.doctors=true;plan.units=true;plan.sectors=true;}
   else if (path.startsWith('/configuracoes')) {plan.units=true;plan.sectors=true;plan.doctors=path==='/configuracoes'||path==='/configuracoes/documentos';}
   return plan;
 }

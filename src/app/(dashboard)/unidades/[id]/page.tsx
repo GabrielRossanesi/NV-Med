@@ -6,6 +6,7 @@ import { ArrowLeft, Building2, CalendarDays, MapPin, Moon, Pencil, Plus, Stethos
 import AccessGuard from '@/components/AccessGuard';
 import UnitTimeZone from '@/components/schedule/UnitTimeZone';
 import UnitAttendanceSettings from '@/components/schedule/UnitAttendanceSettings';
+import { emptyDoctorAddress, formatDoctorAddress, parseDoctorAddress } from '@/lib/doctorAddress';
 import Dialog from '@/components/Dialog';
 import SectorEditorDialog from '@/components/schedule/SectorEditorDialog';
 import { scopedSpecialties } from '@/lib/sectorSpecialties';
@@ -60,7 +61,9 @@ export default function UnitDetailPage({ params }: { params: Promise<{ id: strin
       </div>
     </header>
 
-    {canEditUnit && <UnitAttendanceSettings key={unit.id} unitId={unit.id}/>}
+    {canEditUnit && <UnitAttendanceSettings key={unit.id} unitId={unit.id} address={parseDoctorAddress(unit.address) ? unit.address : formatDoctorAddress({
+      ...emptyDoctorAddress, street: unit.address || '', city: unit.city || '', state: unit.state || '',
+    })}/>}
 
     <section className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3" aria-label="Resumo da unidade">
       <div className="bg-card-bg p-4"><p className="text-xs text-text-muted">Setores ativos</p><p className="mt-1 text-2xl font-semibold tabular-nums">{sectors.filter(item => item.status === 'active').length}</p></div>

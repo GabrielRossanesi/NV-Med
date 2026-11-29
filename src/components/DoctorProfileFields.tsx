@@ -7,6 +7,7 @@ import { crmStates } from '@/lib/documentRequirements';
 import DoctorAddressFields from './DoctorAddressFields';
 import DoctorNameField from './DoctorNameField';
 import { doctorNameFromForm } from '@/lib/doctorName';
+import { formatDoctorPhoneInput, normalizeDoctorPhone } from '@/lib/doctorPhone';
 
 export function doctorProfileFromForm(form: FormData, originalName?: string) {
   const value = (key: string) => String(form.get(key) ?? '').trim();
@@ -46,7 +47,13 @@ export default function DoctorProfileFields({ initial = {}, specialties, editing
       {professionalDetails}
     </ProfileGroup>
     {personal && <ProfileGroup title="Contatos">
-      <label className="nv-label">Telefone<input name="phone" className="nv-input" type="tel" defaultValue={initial.phone} required={!editing} maxLength={40} autoComplete="tel"/></label>
+      <label className="nv-label">Telefone celular<input name="phone" className="nv-input" type="tel" defaultValue={initial.phone} required={!editing} maxLength={40} autoComplete="tel"
+        onChange={event => {
+          const input = event.currentTarget;
+          const value = input.value.trim();
+          if (!event.nativeEvent || (event.nativeEvent as InputEvent).inputType !== 'deleteContentBackward') input.value = formatDoctorPhoneInput(input.value);
+          input.setCustomValidity(value && !normalizeDoctorPhone(input.value) ? 'Informe o DDD e o número, ou o DDI começando com +.' : '');
+        }}/></label>
       <label className="nv-label">E-mail<input name="email" className="nv-input" type="email" defaultValue={initial.email} required={!editing} readOnly={editing} maxLength={254} autoComplete="email"/>
         {editing && <span className="text-xs font-normal text-text-muted">{own ? 'Alterações de acesso dependem da administração.' : 'Altere na seção Acesso ao Portal Médico.'}</span>}</label>
     </ProfileGroup>}

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { calculateFractionalCoverage, coveragePlanInterval } from '../src/lib/fractionalCoverage.ts';
 import { coverageClock, coverageLocalDate } from '../src/lib/coverageDraft.ts';
+import { runAttendanceChecks } from './attendance.browser.mjs';
 
 const require = createRequire(import.meta.url);
 const moduleUrl = process.env.NVMED_PLAYWRIGHT_MODULE || pathToFileURL(path.join(homedir(), 'AppData/Local/NVMed-Backups/LabTools/nvmed-playwright/node_modules/playwright-core/index.mjs')).href;
@@ -17,6 +18,8 @@ const output = path.resolve(process.env.NVMED_COVERAGE_ARTIFACTS || 'Import/_int
 const pageUrl = 'http://127.0.0.1:3119';
 const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
+const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
+const today = coverageLocalDate(Date.now(), zone);
 const day = coverageLocalDate(Date.now() + 90 * 86_400_000, zone);
 const nextDay = coverageLocalDate(Date.parse(`${day}T12:00:00Z`) + 86_400_000, zone);
 const actorId = '55000000-0000-4000-8000-000000000001';
@@ -44,6 +47,25 @@ const plan = {date:day,start_time:'07:00',end_time:'19:00',capacity:1};
 let rows = [];
 let writes = [];
 let excludedClock = '';
+const attendanceFixture = {
+  calls: [], forms: [], records: [], geofence: true,
+  settings: { latitude:-23.55,longitude:-46.63,radius_m:150,max_accuracy_m:50,
+    geofence_required:true,location_confirmed:true,allow_manual:true,checkin_early_min:30,late_min:10,
+    checkout_before_min:30,checkout_after_min:30,early_departure_min:5 },
+};
+const summary = (row, events = []) => ({
+  configured:true,allow_manual:true,can_record:true,can_regularize:true,geofence_required:attendanceFixture.geofence,
+  starts_at:new Date(span(row).start).toISOString(),ends_at:new Date(span(row).end).toISOString(),time_zone:zone,
+  planned_min:(span(row).end-span(row).start)/60_000,recorded_min:events.length===2?535:null,
+  status:events.length===2?'complete':events.length?'checked_in':'awaiting_in',late:false,early:false,manual:false,events,
+  requests:attendanceFixture.records.filter(item=>item.kind==='check_out').map(item=>({ ...item,id:'review',source:'gps',status:'pending' })),
+});
+const fixtureEvents = [
+  { kind:'check_in',at:day+'T13:04:00Z',result:'inside_perimeter',latitude:-23.5499,longitude:-46.6299,accuracy_m:12,distance_m:15,
+    policy:{ ...attendanceFixture.settings } },
+  { kind:'check_out',at:day+'T21:59:00Z',result:'gps_confirmed',latitude:-23.5502,longitude:-46.63,accuracy_m:10,distance_m:22,
+    policy:{ ...attendanceFixture.settings } },
+];
 function seed(parts, planned = plan, id = 'post', linked = true) {
   rows = parts.map(row => linked ? withPost(row,id,1,planned) : row);
   writes = [];
@@ -64,6 +86,30 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (attendanceOnly) {
+      attendanceFixture.calls.push(name);
+      if (name === 'nv_unit_attendance') return send(attendanceFixture.settings);
+      if (name === 'nv_doctor_banking') return send({ complete:true,can_edit:false,can_history:false,details:{} });
+      if (name === 'nv_save_presence_settings') { attendanceFixture.forms.push(args.settings); return send(null); }
+      if (name === 'nv_attendance_post') return send(rows.map(row=>({ id:row.id,doctor_id:row.doctor_id,
+        doctor:doctors.find(item=>item.id===row.doctor_id)?.name,details:summary(row,row.doctor_id==='ana'?fixtureEvents:[]) })));
+      if (name === 'nv_attendance_report') return send({ total:1,counts:{on_duty:1}, rows:args.page_size===0?[]:[{
+        id:'primary', date:day, doctor_name:doctors[0].name, unit_name:unit.name, sector_name:sector.name,
+        info:summary(part('primary','10:00','19:00','ana'),fixtureEvents),
+      }]});
+      if (name === 'nv_portal_enrollments') return send([{ doctor_id:'ana',name:doctors[0].name,organization_id:org.id,organization:org.name,
+        status:'approved',crm:'1234',uf:'SP',phone:'(11) 98765-4321',specialties:['Cirurgia'] }]);
+      if (name === 'nv_portal_schedule') return send([{ id:'portal-attendance',date:today,start_time:'07:00',end_time:'19:00',
+        assigned_to_me:true,upcoming:true,status:'confirmed',approval_source:'doctor',organization:org.name,unit:unit.name,sector:sector.name }]);
+      if (name === 'nv_presence_summary') return send(summary({ ...part('portal-attendance','07:00','19:00','ana'),date:today },
+        attendanceFixture.records.filter(item=>item.kind==='check_in')));
+      if (name === 'nv_record_attendance') {
+        attendanceFixture.records.push({ kind:args.event_kind,at:today+'T10:00:00Z',result:args.lat==null?'without_location':'inside_perimeter',
+          latitude:args.lat,longitude:args.lon,accuracy_m:args.precision_m });
+        return send(null);
+      }
+    }
+    if (name === 'nv_presence_doctor_phone') return send(attendanceOnly && args.doctor === 'ana' ? '+55 (11) 98765-4321' : null);
     if (name === 'nv_eligible_shift_doctors') return send(doctors.filter(x => x.id !== 'ana' || args.candidate.start_time !== excludedClock).map(x => x.id));
     if (name === 'nv_session_ready') return send(true);
     if (name === 'nv_can_action') return send(true);
@@ -148,6 +194,10 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
+  if (attendanceOnly) {
+    seed([part('earlier','07:00','10:00','bruno'),part('primary','10:00','19:00','ana')]);
+    await runAttendanceChecks({ page,context,pageUrl,org,unit,day,location,capture,fixture:attendanceFixture,checks });
+  } else {
   seed([part('vacancy','07:00','10:00',null,{employment_type:null}),part('primary','10:00','19:00','ana',
     {status:'confirmed',approval_source:'manual',approval_revision:3,notes:'Registro sintético preservado'})]);
   const original = rows.find(row => row.id === 'primary');
@@ -321,6 +371,7 @@ try {
   assert.deepEqual(writes[1].records.map(r=>[r.start_time,r.end_time,r.doctor_id]),[['13:00','19:00','clara']]);
   assert.equal(rows.find(row=>row.id==='primary').payment_status,'paid');
   checks.push('alocação paga mantém a restrição, remoção cria vaga individual e a ficha da vaga permite preenchê-la');
+  }
 
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);

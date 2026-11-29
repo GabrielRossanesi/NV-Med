@@ -91,4 +91,6 @@ Use `homologation.preflight.sql` e `homologation.postflight.sql` para as verific
 
 Após a 51, preserve a ordem de dependências: 52_shift_approval_activation_cutoff.sql, 53_fractional_coverage.sql, 54_doctor_name_normalization.sql e 55_interactive_shift_coverage.sql. O arquivo 53_doctor_status.sql é independente de 53_fractional_coverage.sql; ambos são necessários. A antiga cópia local 52_fractional_coverage.sql foi consolidada no nome 53_fractional_coverage.sql, sem alterar seu conteúdo. Não reaplique migrations já presentes no ambiente.
 
+A migration `61_attendance_geolocation.sql` evolui o controle de presença depois da 60. O laboratório executa `attendance-geolocation.verify.sql` com concorrência e dados sintéticos. Consulte [controle de presença](../docs/controle-de-presenca.md) para verificar permissões, compatibilidade de registros e rollback.
+
 A 55 acrescenta o salvamento atômico do painel interativo de cobertura, reaproveita as validações existentes e não regrava postos legados. Consulte o guia de cobertura fracionada. A quarentena documental (44) continua opcionalmente adiada até a preparação do scanner, conforme a seção de provisionamento seguro.

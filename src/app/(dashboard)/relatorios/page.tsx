@@ -7,7 +7,7 @@ import { AlertTriangle, Banknote, Building2, CalendarRange, CheckCircle2, Downlo
 import AccessGuard from '@/components/AccessGuard';
 import { downloadCsv } from '@/lib/csv';
 import { employmentLabels, localDate, paymentFrequencyLabels } from '@/lib/scheduling';
-import { canViewPermission } from '@/lib/permissions';
+import { canPerformAction, canViewPermission } from '@/lib/permissions';
 import { documentIsCritical, documentIsNearExpiry } from '@/lib/documentCompliance';
 import { applicableDocuments, getDocumentGovernance } from '@/lib/documentGovernance';
 import { doctorContractModelLabels } from '@/lib/doctorProfile';
@@ -145,6 +145,8 @@ export default function ReportsPage() {
           <label className="nv-label">{mode === 'week' ? 'Semana de referência' : 'Mês de referência'}<input className="nv-input mt-2" type={mode === 'week' ? 'date' : 'month'} value={mode === 'week' ? reference : reference.slice(0, 7)} onChange={event => setReference(mode === 'week' ? event.target.value : `${event.target.value}-01`)}/></label>
           <label className="nv-label">Unidade<select className="nv-input mt-2" value={unitId} onChange={event => setUnitId(event.target.value)}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></label>
         </section>
+        {orgId && canPerformAction(store.currentUser,'escala','approve') && <Link className="nv-button-secondary"
+          href={'/escala/presenca?' + new URLSearchParams({ org:orgId, from_day:bounds.start, through_day:bounds.end, unit:unitId })}>Relatório de presença</Link>}
 
         <section className="grid overflow-hidden nv-panel sm:grid-cols-2 lg:grid-cols-4" aria-label="Resumo do período">
           <div className="p-5"><p className="text-xs text-text-muted">Período selecionado</p><p className="mt-2 font-semibold tabular-nums">{displayDate(bounds.start)} – {displayDate(bounds.end)}</p></div>

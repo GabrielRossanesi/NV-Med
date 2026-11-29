@@ -1,6 +1,7 @@
 export const scheduleAuditLabels: Record<string, string> = {
   shift_approved: 'Aprovou plantão', shift_approval_invalidated: 'Invalidou confirmação',
   shift_retroactively_edited: 'Editou plantão encerrado',
+  attendance_regularized: 'Regularizou presença',
   shift_created: 'Criou plantão', shift_edited: 'Alterou plantão', shift_deleted: 'Excluiu plantão', shift_cancelled: 'Cancelou plantão',
   vacancy_opened: 'Removeu médico / abriu vaga', vacancy_filled: 'Preencheu vaga', doctor_replaced: 'Substituiu médico',
   rule_created: 'Criou recorrência', rule_edited: 'Alterou recorrência', rule_suspended: 'Suspendeu recorrência', rule_ended: 'Encerrou recorrência', rule_active: 'Reativou recorrência',

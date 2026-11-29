@@ -16,7 +16,9 @@ const messages = {
   unavailable: 'Consulta de CEP indisponível. Você pode preencher o endereço manualmente.',
 };
 
-export default function DoctorAddressFields({ initialAddress = '', required }: { initialAddress?: string | null; required: boolean }) {
+export default function DoctorAddressFields({ initialAddress = '', required, structuredOnly = false }: {
+  initialAddress?: string | null; required: boolean; structuredOnly?: boolean;
+}) {
   const [draft, setDraft] = useState(() => {
     const initial = initialAddress ?? '';
     const parsed = parseDoctorAddress(initial);
@@ -24,7 +26,7 @@ export default function DoctorAddressFields({ initialAddress = '', required }: {
       fields: parsed || emptyDoctorAddress,
       confirmedCep: parsed?.cep || '',
       freeform: parsed ? '' : initial,
-      structured: Boolean(parsed || !initial),
+      structured: structuredOnly || Boolean(parsed || !initial),
       legacy: Boolean(initial && !parsed),
     };
   });
@@ -109,9 +111,9 @@ export default function DoctorAddressFields({ initialAddress = '', required }: {
           onBlur={() => { if (fields.cep.trim() && !normalizeDoctorCep(fields.cep)) setStatus('invalid'); }}
           aria-invalid={invalidCep || undefined} aria-describedby={feedbackId}/>
       </label>
-      <button type="button" className="min-h-10 text-left text-sm font-semibold text-primary hover:underline" onClick={toggleMode}>
+      {!structuredOnly && <button type="button" className="min-h-10 text-left text-sm font-semibold text-primary hover:underline" onClick={toggleMode}>
         {draft.structured ? 'Usar endereço livre' : 'Usar campos de endereço'}
-      </button>
+      </button>}
     </div>
     <div className={status === 'idle' ? 'sr-only' : 'flex flex-wrap items-center gap-x-3 gap-y-1'}>
       <p id={feedbackId} role="status" className={`text-sm ${invalidCep || status === 'unavailable' ? 'text-danger' : 'text-text-secondary'}`}>{messages[status]}</p>

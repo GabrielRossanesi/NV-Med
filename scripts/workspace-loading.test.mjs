@@ -4,7 +4,7 @@ import {mergeWorkspacePeriods,workspacePlan,workspacePeriod,workspaceTotal,valid
 import {workspaceDocuments} from '../src/lib/workspaceQueries.ts';
 const plan=(path,query='',periods={})=>workspacePlan(path,new URLSearchParams(query),'company-a',periods,'2026-11-26');
 test('account, permissions and server-owned reports do not bootstrap operational collections',()=>{
- for(const path of ['/perfil','/admin/permissoes','/financeiro/empresa','/financeiro/relatorio','/relatorios/plantoes','/escala/presenca']){
+ for(const path of ['/perfil','/admin/permissoes','/financeiro/empresa','/financeiro/relatorio','/relatorios/plantoes']){
   const value=plan(path);for(const key of ['doctors','units','sectors','documents','users','shifts','audit','adminSummary'])assert.equal(value[key],false,`${path}: ${key}`);
  }
 });

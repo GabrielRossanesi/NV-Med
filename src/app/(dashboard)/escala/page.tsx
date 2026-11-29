@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, ArrowRightLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, History, List, LoaderCircle, Moon, Plus, Repeat2, Sun, Trash2, UserRoundPlus, Users } from 'lucide-react';
 import AccessGuard from '@/components/AccessGuard';
@@ -26,6 +27,7 @@ import { isCriticalCoverage, scheduleConflictIds, type ScheduleCoverageFilter as
 import ScheduleDeleteDialog from '@/components/schedule/ScheduleDeleteDialog';
 import ShiftSelectionPanel from '@/components/schedule/ShiftSelectionPanel';
 import PresencePanel from '@/components/schedule/PresencePanel';
+import { ShiftDoctorPhone } from '@/components/DoctorPhoneContact';
 import { ShiftAgreementFields, ShiftFinancialDetails, ShiftPaymentHistory, useShiftRates } from '@/components/schedule/ShiftFinancialDetails';
 import ShiftCashPaymentFields from '@/components/schedule/ShiftCashPaymentFields';
 import { readCashPayment } from '@/lib/shiftCashPayment';
@@ -49,6 +51,7 @@ import { useWorkspaceOverview } from '@/components/WorkspaceOverviewProvider';
 import type { CoveragePeriodKind, CoveragePlan, Doctor, EmploymentType, Sector, Shift, ShiftWrite, Unit } from '@/types';
 
 type ViewMode = 'week' | 'day' | 'month' | 'doctor' | 'specialty' | 'list';
+const ShiftAttendancePanel = dynamic(() => import('@/components/schedule/ShiftAttendancePanel'), { ssr: false });
 type MobileViewMode = 'month' | 'week' | 'day' | 'list';
 type CoverageEditor = { key: string; initial: Shift; original?: Shift; vacancy?: CoverageSpan };
 type SegmentDraft = { editor: CoverageEditor; form: Shift; preview: Shift; hourlyRate: string; agreement: ReturnType<typeof initialAgreementDraft> };
@@ -202,6 +205,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const [checkingCoverage, setCheckingCoverage] = useState(false);
   const [coverageRoot, setCoverageRoot] = useState<Shift>();
   const [coveragePanelOpen, setCoveragePanelOpen] = useState(false);
+  const [presencePanel, setPresencePanel] = useState<'open' | 'hidden'>();
+  const presenceToggle = useRef<HTMLButtonElement>(null);
   const [previousGapPreview, setPreviousGapPreview] = useState(false);
   const [requestRetroReason, setRequestRetroReason] = useState(false);
   const coverageToggle = useRef<HTMLButtonElement>(null);
@@ -415,6 +420,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setCoveragePlan(null);
     setCoverageEdits([]);
     setCoveragePanelOpen(Boolean(shift));
+    setPresencePanel(undefined);
     setPreviousGapPreview(false);
     setRequestRetroReason(false);
     setDraftShiftId(shift ? '' : crypto.randomUUID());
@@ -1224,21 +1230,34 @@ function Schedule({ params }: { params: URLSearchParams }) {
         try { await refreshMasterShifts(); }
         catch { notify.warning('Atualize a página para consultar a aprovação.'); }
       }}/>}
-    {form && <Dialog title={formTitle} closeDisabled={store.saving || cashBusy || checkingCoverage}
-      headerActions={<>
-        {canViewCoverage && <button type="button" ref={coverageToggle} aria-expanded={coveragePanelOpen}
-          aria-controls={coveragePanelOpen ? 'shift-coverage-panel' : undefined} onClick={() => setCoveragePanelOpen(!coveragePanelOpen)}
+    {form && <Dialog title={formTitle} closeDisabled={store.saving || cashBusy || checkingCoverage} stackHeaderOnMobile
+      headerActions={<div className="flex flex-wrap gap-1 sm:justify-end">
+        {canViewCoverage && <button type="button" ref={coverageToggle} aria-expanded={coveragePanelOpen && presencePanel !== 'open'}
+          aria-controls={coveragePanelOpen && presencePanel !== 'open' ? 'shift-coverage-panel' : undefined} onClick={() => {
+            if (presencePanel === 'open') { setPresencePanel('hidden'); setCoveragePanelOpen(true); }
+            else setCoveragePanelOpen(!coveragePanelOpen);
+          }}
           className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">Cobertura</button>}
+        {coverageRoot && canPerformAction(store.currentUser,'escala','approve') && <button type="button" ref={presenceToggle}
+          aria-expanded={presencePanel === 'open'} aria-controls={presencePanel === 'open' ? 'shift-attendance-panel' : undefined}
+          onClick={() => setPresencePanel(presencePanel === 'open' ? 'hidden' : 'open')}
+          className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">Check-in / Check-out</button>}
         {openedShift && canPerformAction(store.currentUser, 'escala', 'history') && <button type="button" onClick={() => setHistoryTarget({ shiftId: openedShift.id })}
           className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">
           <History size={15} aria-hidden="true" className="hidden sm:block"/>Ver histórico</button>}
-      </>}
-      aside={canViewCoverage && coveragePanelOpen && plan && formKind ? <ShiftCoverageTimeline
-        result={panelCoverage || null} doctors={doctors} timeZone={coverageZone} kind={formKind}
-        selectedKey={coverageEditor?.key} selectedId={activeId}
-        onClose={() => { setCoveragePanelOpen(false); coverageToggle.current?.focus(); }}
-        canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving || cashBusy || checkingCoverage}
-        restriction={coverageRestriction} onSelect={selectCoverage}/> : undefined}
+      </div>}
+      aside={presencePanel === 'open' || canViewCoverage && coveragePanelOpen && plan && formKind ? <div className="min-w-0">
+        {presencePanel && coverageRoot && canPerformAction(store.currentUser,'escala','approve') && <div hidden={presencePanel !== 'open'}>
+          <ShiftAttendancePanel active={presencePanel === 'open'} target={coverageRoot.id} selectedId={openedShift?.doctorId === form.doctorId ? openedShift?.id : undefined}
+            onClose={() => { setPresencePanel('hidden'); presenceToggle.current?.focus(); }}/>
+        </div>}
+        {canViewCoverage && coveragePanelOpen && plan && formKind && <div hidden={presencePanel === 'open'}><ShiftCoverageTimeline
+          result={panelCoverage || null} doctors={doctors} timeZone={coverageZone} kind={formKind}
+          selectedKey={coverageEditor?.key} selectedId={activeId}
+          onClose={() => { setCoveragePanelOpen(false); coverageToggle.current?.focus(); }}
+          canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving || cashBusy || checkingCoverage}
+          restriction={coverageRestriction} onSelect={selectCoverage}/></div>}
+      </div> : undefined}
       onClose={() => !store.saving && !cashBusy && !checkingCoverage && editGuard.transition(() => setForm(null))}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="nv-button-secondary" onClick={() => editGuard.transition(() => setForm(null))} disabled={store.saving || cashBusy || checkingCoverage}>Cancelar</button>
@@ -1306,6 +1325,9 @@ function Schedule({ params }: { params: URLSearchParams }) {
             {form.doctorId && !eligibleDoctors.some(item => item.id === form.doctorId) && <option value={form.doctorId} disabled>{doctors.find(item => item.id === form.doctorId)?.name || 'Médico selecionado'}</option>}
             {eligibleDoctors.map(doctor => { const compliance = doctorDocumentState.get(doctor.id); const recorded = unchangedAssignment && form.doctorId === doctor.id && !eligibility?.ids.includes(doctor.id); return <option key={doctor.id} value={doctor.id} disabled={recorded}>{doctor.name}{recorded ? ' · responsável registrado' : compliance?.warning ? ' · atenção documental' : ''}</option>; })}
           </select>{!eligibilityReady && <span role="status" className="mt-2 block text-xs text-text-muted">{eligibility?.key === eligibilityKey && eligibility.error ? <>{eligibility.error}<button type="button" className="ml-2 text-primary underline" onClick={() => setEligibilityRevision(value => value + 1)}>Tentar novamente</button></> : 'Consultando médicos elegíveis…'}</span>}{eligibilityReady && !eligibleDoctors.length && !assignmentProblem && <span className="mt-2 block text-xs font-normal text-text-muted">Nenhum médico elegível para este intervalo.</span>}{formDoctorChanged && !assignmentProblem && <span className="mt-1.5 block text-xs font-normal text-warning">O novo médico ficará aguardando confirmação após salvar.</span>}</label>
+          </fieldset>
+          {form.doctorId && canPerformAction(store.currentUser,'medicos','approve') && <ShiftDoctorPhone organization={form.organizationId} doctor={form.doctorId}/>}
+          <fieldset disabled={!canSaveShift || store.saving || cashBusy || checkingCoverage} className="min-w-0 space-y-4">
           {form.doctorId && doctorDocumentState.get(form.doctorId)?.warning && <div className={`flex items-start justify-between gap-3 rounded-xl border px-3 py-2 text-xs ${assignmentProblem && doctorDocumentState.get(form.doctorId)?.blocked ? 'border-danger/30 bg-danger/5 text-danger' : 'border-warning/30 bg-warning/5 text-warning'}`}><span className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true"/>Confira as pendências documentais do médico.</span><Link href={`/documentos/${form.doctorId}`} className="shrink-0 font-semibold underline">Abrir pasta</Link></div>}
           <div className="grid grid-cols-2 gap-3">
             <label className="nv-label min-w-0">{form.doctorId ? 'Início do médico' : 'Início da vaga'}

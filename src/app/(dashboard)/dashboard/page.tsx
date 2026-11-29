@@ -4,11 +4,12 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Clock3, type LucideIcon } from 'lucide-react';
 import OperationalIndicators, { useOperationalCounts } from '@/components/OperationalIndicators';
+import AttendanceIndicators from '@/components/schedule/AttendanceIndicators';
 import UserAvatar from '@/components/UserAvatar';
 import { coverageDays, coverageWeeks, dashboardAgenda, dashboardRange, dashboardShiftMatches, moveDashboardMonth, shiftScheduleHref, type DashboardPeriod } from '@/lib/dashboardOverview';
 import { coverageDate, coverageDuration, coverageGroups, summarizeRegisteredCoverage } from '@/lib/fractionalCoverage';
 import { saoPauloDate } from '@/lib/financeState';
-import { canViewPermission } from '@/lib/permissions';
+import { canPerformAction, canViewPermission } from '@/lib/permissions';
 import { employmentLabels, localDate, shiftInterval } from '@/lib/scheduling';
 import { useStore } from '@/store/useStore';
 import { useWorkspacePeriod } from '@/components/WorkspaceDataBoundary';
@@ -256,9 +257,10 @@ function UpcomingPanel({ today, shifts, unitById, doctorById, filters }: {
   </section>;
 }
 
-function PendingPanel({ units, issues, canSeeDocuments, checkins, checkinHref }: {
+function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence }: {
   units: Unit[]; issues: DocumentOverview['issues']; canSeeDocuments: boolean;
-  checkins?: number | null; checkinHref?: string;
+  documentStatus?: { message: string; retry?: () => void };
+  presence?: React.ReactNode;
 }) {
   const [unit, setUnit] = useState('');
   const [specialty, setSpecialty] = useState('');
@@ -273,7 +275,11 @@ function PendingPanel({ units, issues, canSeeDocuments, checkins, checkinHref }:
 
   return <section id="pendencias" tabIndex={-1} aria-labelledby="pending-title" className="nv-panel self-start rounded-[1.375rem] p-4 sm:p-6">
     <h2 id="pending-title" className="nv-section-title">Pendências</h2>
-    {canSeeDocuments && <>
+    {canSeeDocuments && documentStatus && <>
+      <p role={documentStatus.retry ? 'alert' : 'status'} className="mt-3 text-sm">{documentStatus.message}</p>
+      {documentStatus.retry && <button className="nv-button-secondary mt-3" onClick={documentStatus.retry}>Tentar novamente</button>}
+    </>}
+    {canSeeDocuments && !documentStatus && <>
       {issues.length > 0 && <details className="mt-3 rounded-lg border border-border px-3">
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium text-text-secondary">Filtrar documentação{(unit || specialty) && <span className="ml-2 text-xs text-primary">({Number(Boolean(unit)) + Number(Boolean(specialty))})</span>}</summary>
         <div className="grid gap-2 pb-3 min-[390px]:grid-cols-2">
@@ -300,11 +306,8 @@ function PendingPanel({ units, issues, canSeeDocuments, checkins, checkinHref }:
       </ul> : <p className="rounded-lg bg-surface-muted/55 p-3 text-sm text-text-muted">Nenhum médico com pendência para os filtros selecionados.</p>}
       <div className="mt-2"><TextLink href={`/documentos?${docsQuery}`}>Ver pastas pendentes</TextLink></div>
     </>}
-    {checkins != null && <div className="mt-4 rounded-xl bg-surface-muted/55 px-3 py-2.5">
-      <p className="text-sm font-semibold">{checkins} {checkins === 1 ? 'check-in pendente' : 'check-ins pendentes'} hoje</p>
-      {checkinHref && <TextLink href={checkinHref}>Ver relatório de presença</TextLink>}
-    </div>}
-    {!canSeeDocuments && checkins == null && <p className="mt-4 text-sm text-text-muted">Nenhuma fila de pendências disponível para este acesso.</p>}
+    {presence}
+    {!canSeeDocuments && !presence && <p className="mt-4 text-sm text-text-muted">Nenhuma fila de pendências disponível para este acesso.</p>}
   </section>;
 }
 
@@ -343,7 +346,6 @@ function DashboardContent({ organization }: { organization: string }) {
   const canSeeDoctors = canViewPermission(currentUser, 'medicos');
   const canSeeDocuments = canViewPermission(currentUser, 'documentos');
   const canSeeFinance = canViewPermission(currentUser, 'financeiro');
-  const canSeeReports = canViewPermission(currentUser, 'relatorios');
   const canSeeUnits = canViewPermission(currentUser, 'unidades');
   const canSeeSettings = canViewPermission(currentUser, 'configuracoes');
   const [referenceTime] = useState(Date.now);
@@ -366,9 +368,10 @@ function DashboardContent({ organization }: { organization: string }) {
   const specialties = useMemo(() => [...new Set([...orgSectors.flatMap(sector => sector.specialties), ...orgShifts.map(shift => shift.specialty || ''), ...orgDoctors.map(doctor => doctor.specialty)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [orgDoctors, orgSectors, orgShifts]);
   const [todayCoverage] = useMemo(() => coverageDays(today, activeSectors, orgShifts, 1), [today, activeSectors, orgShifts]);
   const issues = overview.documents.data?.issues || [];
-  const checkins = canSeeSchedule ? result?.counts?.checkins_pending : null;
-  const reportDay = result?.counts?.today || today;
-  const checkinHref = canSeeReports ? '/relatorios/plantoes?' + new URLSearchParams({ empresa: organization, inicio: reportDay, fim: reportDay, presenca: 'pending' }) : undefined;
+  const presence = canPerformAction(currentUser,'escala','approve') && <AttendanceIndicators organization={organization} day={today}
+    unit={scheduleFilters.unit} specialty={scheduleFilters.specialty} employment={scheduleFilters.employment}/>;
+  const pendingDocumentStatus = !overview.documents.data ? { message:overview.documents.error || 'Carregando pendências…',
+    retry:overview.documents.error ? overview.reload : undefined } : undefined;
 
   return <div className="nv-overview mx-auto max-w-[104rem] space-y-6 max-md:space-y-4 lg:space-y-7">
     <header className="flex flex-wrap items-end justify-between gap-3 max-md:gap-2">
@@ -400,7 +403,7 @@ function DashboardContent({ organization }: { organization: string }) {
         </div>
       </section>}
       <div className="nv-overview-grid grid gap-4 lg:gap-5">
-        {canSeeDocuments&&!overview.documents.data?<section className="nv-panel p-5"><h2 className="nv-section-title">Pendências</h2><p role={overview.documents.error?'alert':'status'} className="mt-3 text-sm">{overview.documents.error||'Carregando pendências…'}</p>{overview.documents.error&&<button className="nv-button-secondary mt-3" onClick={overview.reload}>Tentar novamente</button>}</section>:<PendingPanel units={orgUnits} issues={issues} canSeeDocuments={canSeeDocuments} checkins={checkins} checkinHref={checkinHref} />}
+        <PendingPanel units={orgUnits} issues={issues} canSeeDocuments={canSeeDocuments} documentStatus={pendingDocumentStatus} presence={presence}/>
         {canSeeFinance && <FinancePanel />}
       </div>
     </> : <section id="pendencias"><EmptyState icon={Building2} title="Nenhuma empresa selecionada" detail="Selecione uma empresa disponível para acompanhar a operação." /></section>}

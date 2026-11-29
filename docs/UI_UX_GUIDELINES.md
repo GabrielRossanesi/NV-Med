@@ -30,6 +30,8 @@
 - Use os campos principais da ficha para editar o intervalo selecionado. Indique **Editar alocação** ou **Preencher vaga**, preencha os horários do trecho e deixe o médico vazio nas vagas. Em **Adicionar médico**, sugira uma vaga ou ofereça dividir ou substituir uma alocação. A divisão preserva o primeiro médico e aceita uma vaga como segundo trecho. Mantenha a capacidade contratada e o período previsto em Dados operacionais.
 - Preserve o rascunho de cada intervalo ao mudar a seleção e atualize a barra, os totais e a lista à medida que as edições válidas forem feitas. **Salvar plantão** grava o conjunto em uma operação. Ao fechar com rascunho, use a confirmação padrão. Reavalie a elegibilidade ao mudar o intervalo e mantenha os avisos documentais separados dos bloqueios.
 - Mostre cada vaga gerada como um item vermelho e clicável na Escala Geral, com horário exato e duração quando houver espaço. Preserve a data operacional do posto e ordene seus trechos pelo horário efetivo, inclusive depois da meia-noite. Indique a publicação no Portal Médico na ficha, junto à ação disponível para o perfil.
+- Use **Check-in / Check-out** no cabeçalho da ficha para alternar o conteúdo do mesmo painel lateral. Preserve o rascunho do plantão e mostre a presença do trecho selecionado. Use texto para distinguir presença, aprovação e situação financeira.
+- Exiba os controles de contato junto ao médico selecionado para perfis autorizados. O WhatsApp abre a conversa em outra aba. Use a indicação de telefone ausente quando o campo estiver vazio ou inválido.
 
 ## Responsividade e acessibilidade
 

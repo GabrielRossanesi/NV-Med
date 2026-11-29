@@ -4,24 +4,18 @@ import { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { portalError } from '@/lib/doctorPortal';
-import { requestShiftLocation } from '@/lib/shiftAttendance';
+import { attendanceOrigin, attendanceStatus, attendanceTime, requestShiftLocation, type AttendanceSummary, type AttendanceKind } from '@/lib/shiftAttendance';
+import { notify } from '@/lib/notifications';
 
-type Kind = 'check_in' | 'check_out';
-type Summary = {
-  configured: boolean; allow_manual: boolean; can_record: boolean;
-  events: { kind: Kind; at: string; result: 'inside_perimeter' | 'manual_approved' | 'gps_confirmed' }[];
-  requests: { id?: string; kind: Kind; source?: 'manual' | 'gps'; status: 'pending' | 'approved' | 'rejected' | 'superseded'; review_note?: string }[];
-};
 export const presenceLabels = { check_in: 'Check-in', check_out: 'Check-out' } as const;
 const requestLabels = { pending: 'aguardando análise', approved: 'aprovada', rejected: 'rejeitada', superseded: 'encerrada' } as const;
 
 export default function PresencePanel({ shiftId, doctor = false }: { shiftId: string; doctor?: boolean }) {
-  const [data, setData] = useState<Summary | null>(null);
+  const [data, setData] = useState<AttendanceSummary | null>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [manual, setManual] = useState(false);
-  const [kind, setKind] = useState<Kind>('check_in');
+  const [kind, setKind] = useState<AttendanceKind>('check_in');
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
@@ -34,18 +28,18 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
     });
     return () => { active = false; };
   }, [shiftId, revision]);
-  async function record(eventKind: Kind) {
+  async function record(eventKind: AttendanceKind) {
+    if (busy || !data) return;
     setError('');
-    setNotice('');
     setBusy(true);
     try {
-      const location = await requestShiftLocation(navigator.geolocation, window.isSecureContext);
+      const location = data.geofence_required === false ? null : await requestShiftLocation(navigator.geolocation, window.isSecureContext);
       const result = await createClient()?.rpc('nv_record_attendance', {
-        target: shiftId, event_kind: eventKind, lat: location.latitude, lon: location.longitude, precision_m: location.accuracy,
+        target: shiftId, event_kind: eventKind, lat: location?.latitude ?? null, lon: location?.longitude ?? null, precision_m: location?.accuracy ?? null,
       });
       if (!result) throw new Error('Conexão indisponível.');
       if (result.error) throw new Error(portalError(result.error));
-      setNotice(eventKind === 'check_out' ? 'Check-out enviado para confirmação da coordenação.' : 'Check-in declarado.');
+      notify.success(eventKind === 'check_out' ? 'Check-out enviado para confirmação da coordenação.' : 'Check-in registrado.', { withinDialog: true });
       setRevision(value => value + 1);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível registrar a presença.');
@@ -56,7 +50,6 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
   async function requestManual(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
-    setNotice('');
     setBusy(true);
     try {
       const result = await createClient()?.rpc('nv_request_attendance_exception', {
@@ -64,7 +57,7 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
       });
       if (!result) throw new Error('Conexão indisponível.');
       if (result.error) throw new Error(portalError(result.error));
-      setNotice('Solicitação enviada à coordenação.');
+      notify.success('Solicitação enviada à coordenação.', { withinDialog: true });
       setManual(false);
       setRevision(value => value + 1);
     } catch (failure) {
@@ -80,18 +73,19 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
   const canManual = canRecord && data.allow_manual;
   return <section className="space-y-3 border-t border-border pt-4">
     <h3 className="flex items-center gap-2 text-sm font-semibold"><MapPin size={17} className="text-primary"/>Presença</h3>
+    {data?.status && <p className="text-sm font-medium">{attendanceStatus[data.status]}</p>}
     {!data && !error && <p className="text-sm text-text-muted">Carregando presença…</p>}
     {data && !data.events.length && !data.requests.length && <p className="text-sm text-text-muted">Nenhum registro de presença.</p>}
     {data?.events.map(item => <p key={item.kind} className="text-sm">
-      {presenceLabels[item.kind]} · {new Date(item.at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
-      {item.kind === 'check_in' && item.result === 'inside_perimeter' && ' · Localização declarada'}
-      {item.result === 'gps_confirmed' && ' · Confirmado pela coordenação'}
-      {item.result === 'manual_approved' && ' · Registro manual aprovado'}
+      {presenceLabels[item.kind]} · {attendanceTime(item.at,data.time_zone)} · {attendanceOrigin[item.result]}
     </p>)}
     {data?.requests.map((item, index) => <p key={item.id ?? index} className="text-sm text-text-muted">
       {item.source === 'gps' ? 'Declaração de check-out' : `Solicitação manual de ${presenceLabels[item.kind].toLowerCase()}`} {requestLabels[item.status]}{item.review_note && ' · ' + item.review_note}
     </p>)}
     {doctor && data?.can_record && !data.configured && <p className="text-sm text-text-muted">A unidade ainda precisa configurar o registro de presença.</p>}
+    {canRecord && data.geofence_required !== false && <p className="text-xs text-text-secondary">
+      A localização é coletada quando você registra presença para validar o perímetro da unidade.
+    </p>}
     {canRecord && <div className="flex flex-wrap gap-2">
       <button className="nv-button" type="button" disabled={busy} onClick={() => void record(hasIn ? 'check_out' : 'check_in')}>
         {busy ? 'Registrando…' : hasIn ? 'Declarar check-out' : 'Declarar check-in'}
@@ -99,13 +93,12 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
       {canManual && <button className="nv-button-secondary" type="button" onClick={() => setManual(value => !value)}>Solicitar registro manual</button>}
     </div>}
     {canManual && manual && <form onSubmit={requestManual} className="space-y-3">
-      <label className="nv-label">Tipo de registro<select className="nv-input" value={hasIn ? "check_out" : kind} onChange={event => setKind(event.target.value as Kind)}>
+      <label className="nv-label">Tipo de registro<select className="nv-input" value={hasIn ? "check_out" : kind} onChange={event => setKind(event.target.value as AttendanceKind)}>
         {!hasIn && <option value="check_in">Check-in</option>}<option value="check_out">Check-out</option>
       </select></label>
       <label className="nv-label">Justificativa<textarea className="nv-input" name="reason" required minLength={10} maxLength={1000} rows={3}/></label>
       <button className="nv-button-secondary" disabled={busy}>Enviar à coordenação</button>
     </form>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {notice && <p role="status" className="text-sm text-success">{notice}</p>}
   </section>;
 }

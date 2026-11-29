@@ -1,5 +1,7 @@
 'use client';
 
+import { DoctorPhoneContact } from '@/components/DoctorPhoneContact';
+
 import { use, useEffect, useRef, useState } from 'react';
 import { mapDoctorFromDb, openDocument } from '@/services/supabaseService';
 import { useStore } from '@/store/useStore';
@@ -17,7 +19,6 @@ import {
   ShieldCheck,
   MapPin,
   Mail,
-  Phone,
   FileCheck,
   FolderOpen,
   Pencil
@@ -298,12 +299,9 @@ export default function DoctorDetailPage({ params }: { params: Promise<{ id: str
                 </div>
               </div>}
 
-              {personalData?.phone && <div className="flex items-start gap-2.5">
-                <Phone className="h-4 w-4 text-text-muted flex-shrink-0" />
-                <div>
-                  <span className="block text-[10px] text-text-muted uppercase font-bold">Telefone</span>
-                  <span>{personalData.phone}</span>
-                </div>
+              {personalData && <div>
+                <span className="block text-xs font-medium text-text-muted">Telefone celular</span>
+                <DoctorPhoneContact phone={personalData.phone}/>
               </div>}
 
               {personalData?.address && <div className="flex items-start gap-2.5">
