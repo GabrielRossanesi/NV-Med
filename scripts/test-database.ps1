@@ -177,6 +177,10 @@ CREATE POLICY "Public Read Medical Documents" ON storage.objects FOR SELECT TO a
   Invoke-LabSql -Arguments @('-f', (Join-Path $sqlDir 'workspace-loading.verify.sql'))
   Invoke-LabSql -Arguments @('-f', (Join-Path $sqlDir '61_attendance_geolocation.sql'))
   Invoke-LabSql -Arguments @('-f', (Join-Path $sqlDir 'attendance-geolocation.verify.sql'))
+  $hourlyPricingVerify = Join-Path $sqlDir 'hourly-shift-pricing.verify.sql'
+  Invoke-LabSql -Arguments @('-v', 'seed_legacy_pricing=1', '-f', $hourlyPricingVerify,
+    '-f', (Join-Path $sqlDir 'hourly-shift-pricing.preflight.sql'),
+    '-f', (Join-Path $sqlDir '62_hourly_shift_pricing.sql'), '-c', '\unset seed_legacy_pricing', '-f', $hourlyPricingVerify)
   $env:NVMED_STORAGE_PROJECT = 'local'
   $env:NVMED_STORAGE_PSQL = $psql
   $env:PGHOST = '127.0.0.1'
@@ -185,7 +189,7 @@ CREATE POLICY "Public Read Medical Documents" ON storage.objects FOR SELECT TO a
   $env:PGDATABASE = 'postgres'
   & node (Join-Path $PSScriptRoot 'medical-storage.lab.mjs')
   if ($LASTEXITCODE -ne 0) { throw 'Falha no dry-run ou na recuperação em lote no laboratório.' }
-  Write-Output 'PASS: baseline, segurança, migrations até 61 e suítes SQL.'
+  Write-Output 'PASS: baseline, segurança, migrations até 62 e suítes SQL.'
 } finally {
   if ($startAttempted -and (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid'))) {
     & $pgCtl -D $cluster -m fast -w stop | Out-Null

@@ -1,5 +1,7 @@
 # Banco de dados do NV Med
 
+O repasse por hora médica usa a migration `62_hourly_shift_pricing.sql`, após a 61. Confira o [inventário prévio](hourly-shift-pricing.preflight.sql) e o [guia de regras e ativação](../docs/valor-hora-plantoes.md).
+
 A correção de status cadastral utiliza `53_doctor_status.sql` após a 52. Ela grava apenas o status, preserva as validações existentes e registra estado anterior/novo na auditoria. Não aplicar em produção nem publicar sem autorização. Consulte o [diagnóstico e padrão de confirmações](../docs/correcao-status-medicos.md).
 
 ## Provisionamento seguro

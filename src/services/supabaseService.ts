@@ -144,6 +144,8 @@ interface DbDocumentAudit {
 
 interface DbShift {
   coverage_post?: Shift['coveragePost'] | null;
+  shift_time_zone?: string;
+  approval_started_at?: string;
   approval_source?: Shift['approvalSource'];
   approval_revision?: number;
   approval_ended_at?: string;
@@ -315,6 +317,8 @@ function mapDocumentAuditFromDb(row: DbDocumentAudit): DocumentAuditEntry {
 export function mapShiftFromDb(row: DbShift): Shift {
   return {
     coveragePost: row.coverage_post || undefined,
+    timeZone: row.shift_time_zone,
+    approvalStartedAt: row.approval_started_at,
     approvalSource: row.approval_source ?? undefined,
     approvalRevision: row.approval_revision,
     approvalEndedAt: row.approval_ended_at,
@@ -753,7 +757,7 @@ export async function fetchShiftRates(organization: string) {
   return data as ShiftRateRow[];
 }
 
-export async function saveShiftRate(organization: string, target: string | null, rule: Omit<ShiftRate, 'organization_id' | 'id'>) {
+export async function saveShiftRate(organization: string, target: string | null, rule: Omit<ShiftRate, 'organization_id' | 'id' | 'amount_cents'>) {
   const client = createClient();
   if (!client) throw new Error('Conexão não configurada.');
   const { error } = await client.rpc('nv_save_shift_rate', { org: organization, target, rule });

@@ -42,7 +42,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fetchShiftRates } from '@/services/supabaseService';
 import type { ScheduleDeletionScope, ScheduleDeletionSelection } from '@/lib/scheduleDeletion';
 import { buildRecurringDates, copyableRegularShifts, coverageKindForShift, coveragePeriodLabel, employmentLabels, hasConflict, localDate, paymentFrequencyLabels, sectorCoveragePeriods, shiftInterval, statusAfterDoctorSelection, summarizeSectorCoverage, type ShiftRecurrence } from '@/lib/scheduling';
-import { buildAgreementSelection, buildRequiredPjAgreement, chooseShiftRate, formatShiftMoney, formatShiftMoneyInput, initialAgreementDraft, parseMoneyCents, sectorFinanceDefaults, shiftTypeLabels as typeLabels } from '@/lib/shiftPricing';
+import { agreementForecast, allocationMinutes, buildAgreementSelection, buildRequiredPjAgreement, chooseShiftRate, formatShiftMoney, formatShiftMoneyInput, initialAgreementDraft, sectorFinanceDefaults, shiftTypeLabels as typeLabels } from '@/lib/shiftPricing';
 import { canEditPermission, canPerformAction, canViewPermission } from '@/lib/permissions';
 import { doctorScheduleCompliance } from '@/lib/documentGovernance';
 import { useStore } from '@/store/useStore';
@@ -54,13 +54,13 @@ type ViewMode = 'week' | 'day' | 'month' | 'doctor' | 'specialty' | 'list';
 const ShiftAttendancePanel = dynamic(() => import('@/components/schedule/ShiftAttendancePanel'), { ssr: false });
 type MobileViewMode = 'month' | 'week' | 'day' | 'list';
 type CoverageEditor = { key: string; initial: Shift; original?: Shift; vacancy?: CoverageSpan };
-type SegmentDraft = { editor: CoverageEditor; form: Shift; preview: Shift; hourlyRate: string; agreement: ReturnType<typeof initialAgreementDraft> };
-function ShiftFormSection({ title, children, sectionRef }: {
-  title: string; children: React.ReactNode; sectionRef?: React.Ref<HTMLDetailsElement>;
+type SegmentDraft = { editor: CoverageEditor; form: Shift; preview: Shift; agreement: ReturnType<typeof initialAgreementDraft> };
+function ShiftFormSection({ title, children, sectionRef, summary }: {
+  title: string; children: React.ReactNode; sectionRef?: React.Ref<HTMLDetailsElement>; summary?: string;
 }) {
   return <details ref={sectionRef} className="group border-t border-border">
     <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded py-2 text-sm font-medium text-text-secondary hover:text-text-primary [&::-webkit-details-marker]:hidden">
-      {title}<ChevronDown size={15} className="shrink-0 group-open:rotate-180" aria-hidden="true"/>
+      {title}<span className="ml-auto flex items-center gap-2">{summary && <span className="font-semibold tabular-nums text-text-primary" aria-live="polite">{summary}</span>}<ChevronDown size={15} className="shrink-0 group-open:rotate-180" aria-hidden="true"/></span>
     </summary>
     <div className="space-y-3 pb-4 pt-1">{children}</div>
   </details>;
@@ -214,7 +214,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const operationalSection = useRef<HTMLDetailsElement>(null);
   const financialSection = useRef<HTMLDetailsElement>(null);
   const [draftShiftId, setDraftShiftId] = useState('');
-  const [hourlyRate, setHourlyRate] = useState('');
   const criticalDetails = useRef<HTMLDetailsElement>(null);
   const [historyTarget, setHistoryTarget] = useState<{ shiftId?: string } | null>(null);
   const [sectorEditorOpen, setSectorEditorOpen] = useState(false);
@@ -305,9 +304,11 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const contextualRestriction = coverageEditor && segmentRestriction(coverageEditor.original);
   const canSaveShift = coverageEditor ? canEditSchedule && !contextualRestriction
     : form?.id ? canEditSchedule && !editRestriction && !openedShift?.coveragePost?.cancelled : canCreateSchedule;
-  const newPjAgreement = form?.employmentType === 'pj' && (!openedShift || openedShift.employmentType !== 'pj'
+  const newPjAgreement = Boolean(form?.doctorId) && form?.employmentType === 'pj' && (!openedShift || openedShift.employmentType !== 'pj'
     || Boolean(form.doctorId && form.doctorId !== openedShift.doctorId));
-  const showAgreementFields = canEditFinancial && canSaveShift && form?.employmentType === 'pj' && openedShift?.paymentStatus !== 'paid';
+  const showAgreementFields = canEditFinancial && canSaveShift && Boolean(form?.doctorId) && form?.employmentType === 'pj'
+    && openedShift?.paymentStatus !== 'paid' && openedShift?.paidAmount == null && !openedShift?.paidAt
+    && (newPjAgreement || (openedShift?.approvalSource !== 'doctor' && openedShift?.approvalSource !== 'legacy'));
   const rateQuery = useShiftRates(orgId, canSeeFinancial && Boolean(form));
   const units = store.units.filter(item => item.organizationId === orgId && item.status === 'active');
   const sectors = store.sectors.filter(item => item.organizationId === orgId && item.status === 'active');
@@ -424,7 +425,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setPreviousGapPreview(false);
     setRequestRetroReason(false);
     setDraftShiftId(shift ? '' : crypto.randomUUID());
-    setHourlyRate(shift?.paymentAgreement?.hourly_rate_cents != null ? formatShiftMoneyInput(shift.paymentAgreement.hourly_rate_cents) : '');
     setAgreementDraft(initialAgreementDraft(shift));
     setRetroReason('');
     setCashRequest('');
@@ -505,12 +505,10 @@ function Schedule({ params }: { params: URLSearchParams }) {
     if (startingAssignment?.doctorId === nextDoctorId) {
       const original = coverageEditor?.original;
       setAgreementDraft(initialAgreementDraft(original));
-      setHourlyRate(original?.paymentAgreement?.hourly_rate_cents == null ? '' : formatShiftMoneyInput(original.paymentAgreement.hourly_rate_cents));
       setForm({ ...form, doctorId: nextDoctorId, status: startingAssignment.status });
       return;
     }
     setAgreementDraft(initialAgreementDraft());
-    setHourlyRate('');
     setForm({ ...form, doctorId: nextDoctorId, employmentType: coverageEditor ? form.employmentType : undefined, employerName: coverageEditor ? form.employerName : '',
       status: statusAfterDoctorSelection(form.status, form.doctorId, nextDoctorId) });
   }
@@ -568,14 +566,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     }
     const normalized: ShiftWrite = { ...form, coveragePlan: writePlan, coverageMode: form.coverageMode || 'regular', coverageReason: form.coverageMode === 'adhoc' ? form.coverageReason?.trim() : undefined, sector: sector?.name, sectorId: sector?.id, status: form.doctorId ? (form.status === 'open' ? 'pending' : form.status) : 'open', employmentType: form.employmentType, employerName: form.employerName?.trim() || undefined };
     if (openedShift && endedShift) normalized.retroReason = retroReason.trim();
-    if (hasHourlyRate) {
-      if (hourlyCents == null || hourlyCents > 9_999_999_999) {
-        if (financialSection.current) financialSection.current.open = true;
-        return setFormError('Informe um valor por hora válido.');
-      }
-      normalized.coverageHourlyRateCents = hourlyCents;
-      normalized.paymentFrequency = effectiveDraft.frequency;
-    } else if (showAgreementFields) {
+    if (showAgreementFields) {
       const changing = effectiveDraft.mode !== 'keep' || effectiveDraft.frequency !== (openedShift?.paymentFrequency || 'on_delivery');
       if (changing && !rateQuery.ready) {
         if (financialSection.current) financialSection.current.open = true;
@@ -584,7 +575,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       try {
         normalized.agreement = newPjAgreement
           ? buildRequiredPjAgreement(effectiveDraft, formRate)
-          : buildAgreementSelection(effectiveDraft, formRate, openedShift);
+          : buildAgreementSelection(effectiveDraft, formRate, openedShift, false, true);
       }
       catch (error) {
         if (financialSection.current) financialSection.current.open = true;
@@ -604,6 +595,18 @@ function Schedule({ params }: { params: URLSearchParams }) {
     if (!dates.length) return setFormError('Selecione pelo menos um dia da semana dentro do período.');
     if (!form.doctorId && dates.length * vacancyCount > 500) return setFormError('Crie até 500 vagas por vez. Reduza a quantidade ou o período.');
     const candidates = dates.map((candidateDate, index) => ({ ...normalized, id: normalized.id || `recurring-${index}`, date: candidateDate }));
+    if (newPjAgreement && dates.length > 1) {
+      try {
+        for (const entry of candidates) {
+          if (allocationMinutes(entry, coverageZone) == null) throw new Error('Confira os horários das datas selecionadas no fuso da unidade.');
+          entry.agreement = buildRequiredPjAgreement(effectiveDraft, chooseShiftRate(rateQuery.rates, entry, formSector,
+            doctors.find(doctor => doctor.id === entry.doctorId)?.specialty, coverageZone));
+        }
+      } catch (error) {
+        if (financialSection.current) financialSection.current.open = true;
+        return setFormError(error instanceof Error ? error.message : 'Confira os acordos financeiros.');
+      }
+    }
     const duplicate = normalized.doctorId ? candidates.find(candidate => shifts.some(item => item.id !== candidate.id && item.status !== 'cancelled' && item.sectorId === candidate.sectorId && item.date === candidate.date && item.startTime === candidate.startTime && item.endTime === candidate.endTime && item.doctorId === candidate.doctorId)) : undefined;
     if (duplicate) return setFormError(`Já existe um plantão igual em ${new Date(duplicate.date + 'T12:00:00').toLocaleDateString('pt-BR')}.`);
     const conflict = candidates.find(candidate => hasConflict(candidate, shifts));
@@ -673,20 +676,25 @@ function Schedule({ params }: { params: URLSearchParams }) {
       return false;
     }
     const pj = clones.filter(item => item.employmentType === 'pj');
-    if (pj.some(item => item.paymentAmount == null) || (pj.length && !canEditFinancial)) {
-      setPageError('Copiar plantões PJ exige valores registrados e permissão financeira.');
+    if (pj.some(item => item.doctorId) && !canEditFinancial) {
+      setPageError('Copiar alocações PJ exige permissão financeira.');
       return false;
     }
     try {
       const rates = pj.length ? await fetchShiftRates(orgId) : [];
       return Boolean(await editGuard.run(() => store.addShifts(clones.map(item => {
-        if (item.employmentType !== 'pj') return toNewShift(item);
-        const rate = chooseShiftRate(rates, item, sectors.find(sector => sector.id === item.sectorId), doctors.find(doctor => doctor.id === item.doctorId)?.specialty);
-        const cents = Math.round(item.paymentAmount! * 100);
+        if (item.employmentType !== 'pj' || !item.doctorId) return toNewShift(item);
+        const rate = chooseShiftRate(rates, item, sectors.find(sector => sector.id === item.sectorId),
+          doctors.find(doctor => doctor.id === item.doctorId)?.specialty, units.find(unit => unit.id === item.unitId)?.timeZone);
+        const fixed = item.paymentAmount != null && item.paymentAgreement?.mode === 'override'
+          && item.paymentAgreement.origin !== 'negotiated_hourly'
+          && (item.paymentAgreement.origin != null || item.paymentAgreement.hourly_rate_cents == null);
+        const confirmedZero = fixed && item.paymentAmount === 0;
+        if (confirmedZero) throw new Error('Use a ficha de cada nova alocação para confirmar valores zerados.');
         const draft = {
           ...initialAgreementDraft(), frequency: item.paymentFrequency || 'on_delivery' as const,
-          amount: formatShiftMoneyInput(cents),
-          mode: rate ? (rate.amount_cents === cents ? 'default' : 'override') : 'manual',
+          amount: fixed ? formatShiftMoneyInput(Math.round(item.paymentAmount! * 100)) : '',
+          mode: fixed ? 'override' : 'default',
           overrideReason: item.paymentAgreement?.override_reason || 'Valor do plantão de origem confirmado na cópia.',
         } as const;
         return toNewShift({ ...item, agreement: buildRequiredPjAgreement(draft, rate) });
@@ -715,7 +723,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const eligibleDoctors = form ? doctors.filter(doctor => (eligibilityReady && eligibility?.ids.includes(doctor.id))
     || (unchangedAssignment && doctor.id === form.doctorId)) : [];
   const formSector = form ? sectors.find(item => item.id === form.sectorId) : undefined;
-  const formRate = form && showAgreementFields ? chooseShiftRate(rateQuery.rates, form, formSector, doctors.find(doctor => doctor.id === form.doctorId)?.specialty) : undefined;
   const postDefaults = sectorFinanceDefaults(rateQuery.rates, form?.sectorId);
   const effectiveDraft = newPjAgreement && !agreementDraft.frequencyEdited && postDefaults.frequency
     ? { ...agreementDraft, frequency: postDefaults.frequency } : agreementDraft;
@@ -728,8 +735,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
       || (openedShift.paidAmount || 0) < openedShift.paymentAmount);
   const formPeriods = formSector ? sectorCoveragePeriods(formSector) : [];
   const recurrenceDates = form && !form.id ? buildRecurringDates(form.date, repeatUntil, recurrence, customWeekdays) : [];
-  const storedFormRate = openedShift && canSeeFinancial ? chooseShiftRate(rateQuery.rates, openedShift,
-    sectors.find(item => item.id === openedShift.sectorId), doctors.find(item => item.id === openedShift.doctorId)?.specialty) : undefined;
   const originalFormShift = form?.id ? shifts.find(item => item.id === form.id) : undefined;
   const formDoctorChanged = Boolean(originalFormShift?.doctorId && originalFormShift.doctorId !== form?.doctorId);
   const currentSegment = openedShift && shifts.find(shift => shift.id === openedShift.id);
@@ -744,9 +749,16 @@ function Schedule({ params }: { params: URLSearchParams }) {
   function coverageContextDate() { return coverageSession?.plan.date || (coverageEdits.length ? coverageRoot?.date : form?.date) || date; }
   const plan = coverageSession?.plan || coveragePlan || baseline || undefined;
   const writePlan = form ? fractionalWritePlan(form, endedShift ? undefined : baseline || undefined, coveragePlan, Boolean(existingPost)) : undefined;
-  const hasHourlyRate = Boolean((writePlan || existingPost) && showAgreementFields && form?.doctorId && hourlyRate.trim());
-  const hourlyCents = hasHourlyRate ? parseMoneyCents(hourlyRate) : null;
-  const coverageZone = existingPost?.timeZone || formUnit?.timeZone || 'America/Sao_Paulo';
+  const coverageZone = existingPost?.timeZone || (openedShift?.unitId === form?.unitId ? openedShift?.timeZone : undefined) || formUnit?.timeZone || 'America/Sao_Paulo';
+  const fullDay = Boolean(writePlan || existingPost);
+  const formMinutes = form && form.doctorId ? allocationMinutes(form, coverageZone, fullDay) : undefined;
+  const priorAgreementShift = newPjAgreement ? undefined : openedShift;
+  const mayResizeAgreement = showAgreementFields && !endedShift && openedShift?.status !== 'completed';
+  const formRate = form && showAgreementFields ? chooseShiftRate(rateQuery.rates, form, formSector,
+    doctors.find(doctor => doctor.id === form.doctorId)?.specialty, coverageZone, fullDay) : undefined;
+  const forecast = showAgreementFields && formMinutes != null ? agreementForecast(effectiveDraft, formRate, priorAgreementShift, formMinutes, mayResizeAgreement) : undefined;
+  const summaryCents = showAgreementFields ? forecast?.final : openedShift?.doctorId && openedShift.paymentAmount != null
+    ? Math.round(openedShift.paymentAmount * 100) : undefined;
   const plannedInterval = existingPost && !coveragePlan ? { start: Date.parse(existingPost.startsAt), end: Date.parse(existingPost.endsAt) }
     : plan && coveragePlanInterval(plan, coverageZone);
   const draftInterval = form && plan ? coveragePlanInterval(form, coverageZone) : undefined;
@@ -805,15 +817,14 @@ function Schedule({ params }: { params: URLSearchParams }) {
     if (!coverageSession && !existingPost && coverageRoot && form?.date !== coverageRoot.date) return 'Salve a nova data antes de editar a cobertura.';
   }
 
-  const ordinaryFingerprint = form ? JSON.stringify([form, coveragePlan, hourlyRate, agreementDraft, vacancyCount, recurrence, customWeekdays, repeatUntil]) : '';
+  const ordinaryFingerprint = form ? JSON.stringify([form, coveragePlan, agreementDraft, vacancyCount, recurrence, customWeekdays, repeatUntil]) : '';
   const activeEntry: SegmentDraft | undefined = coverageEditor && candidate ? {
     editor: coverageEditor, form: candidate, preview: proposedCoverage && previewCandidate ? previewCandidate : coverageEditor.initial,
-    hourlyRate, agreement: agreementDraft,
+    agreement: agreementDraft,
   } : undefined;
   const draftEntries = activeEntry ? [...otherDrafts, activeEntry] : otherDrafts;
   const changedDrafts = draftEntries.filter(entry => coverageSegmentChanged(entry.editor.initial, entry.form)
-    || JSON.stringify(entry.agreement) !== JSON.stringify(initialAgreementDraft(entry.editor.original))
-    || entry.hourlyRate !== (entry.editor.original?.paymentAgreement?.hourly_rate_cents == null ? '' : formatShiftMoneyInput(entry.editor.original.paymentAgreement.hourly_rate_cents)));
+    || JSON.stringify(entry.agreement) !== JSON.stringify(initialAgreementDraft(entry.editor.original)));
   const hasCoverageChanges = Boolean(coverageEdits.length || changedDrafts.length);
 
   function selectCoverage(segment: CoverageDraftSegment, split = false) {
@@ -834,7 +845,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       }, original: openedShift, vacancy: openedShift.doctorId ? undefined : coveragePlanInterval(openedShift, coverageZone) },
       form: panelAnchor.doctorId ? panelAnchor : { ...panelAnchor, ...vacancyDefaults },
       preview: panelAnchor.doctorId && !unchangedAssignment && (!eligibilityReady || assignmentProblem || !proposedCoverage)
-        ? openedShift : panelAnchor, hourlyRate, agreement: agreementDraft,
+        ? openedShift : panelAnchor, agreement: agreementDraft,
     } : undefined;
     const outgoing = activeEntry || firstEntry;
     if (outgoing) setSegmentDrafts(previous => ({ ...previous, [outgoing.form.id]: outgoing }));
@@ -846,7 +857,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setCoverageEditor({ ...editor, key: segment.key });
     setOpenedShift(editor.original);
     setForm(selected?.form || initial);
-    setHourlyRate(selected?.hourlyRate ?? (editor.original?.paymentAgreement?.hourly_rate_cents == null ? '' : formatShiftMoneyInput(editor.original.paymentAgreement.hourly_rate_cents)));
     setAgreementDraft(selected?.agreement || initialAgreementDraft(editor.original));
     setRequestRetroReason(false);
     setRetroReason('');
@@ -896,18 +906,14 @@ function Schedule({ params }: { params: URLSearchParams }) {
         if ((!original || coverageAssignmentChanged(original, item)) && !canEditFinancial) {
           return setFormError('A confirmação de um acordo PJ exige permissão financeira.');
         }
-        const initialHourly = original?.paymentAgreement?.hourly_rate_cents;
-        if (entry.hourlyRate.trim() && entry.hourlyRate !== (initialHourly == null ? '' : formatShiftMoneyInput(initialHourly))) {
-          const hourly = parseMoneyCents(entry.hourlyRate);
-          if (hourly == null || hourly > 9_999_999_999) return setFormError('Informe um valor por hora válido.');
-          item.coverageHourlyRateCents = hourly;
-          item.paymentFrequency = entry.agreement.frequency;
-        } else if (JSON.stringify(entry.agreement) !== JSON.stringify(initialAgreementDraft(original))) {
+        const needsAgreement = !original || original.employmentType !== 'pj' || original.doctorId !== item.doctorId;
+        if (needsAgreement || JSON.stringify(entry.agreement) !== JSON.stringify(initialAgreementDraft(original))) {
           if (!rateQuery.ready) return setFormError('Aguarde a consulta dos valores padrão.');
-          const rate = chooseShiftRate(rateQuery.rates, item, formSector, doctors.find(doctor => doctor.id === item.doctorId)?.specialty);
+          const rate = chooseShiftRate(rateQuery.rates, item, formSector, doctors.find(doctor => doctor.id === item.doctorId)?.specialty, coverageZone, true);
           try {
-            const needsAgreement = !original || original.employmentType !== 'pj' || original.doctorId !== item.doctorId;
-            item.agreement = needsAgreement ? buildRequiredPjAgreement(entry.agreement, rate) : buildAgreementSelection(entry.agreement, rate, original);
+            const draft = needsAgreement && entry.agreement.mode === 'keep'
+              ? { ...initialAgreementDraft(), frequency: entry.agreement.frequency } : entry.agreement;
+            item.agreement = needsAgreement ? buildRequiredPjAgreement(draft, rate) : buildAgreementSelection(draft, rate, original, false, true);
           } catch (error) { return setFormError(error instanceof Error ? error.message : 'Confira o acordo financeiro.'); }
         }
       }
@@ -994,7 +1000,9 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const formKind = form && (form.id ? coverageKindForShift(coverageRoot || form, formPeriods) : coverageKind);
   const plannedClocks = plan && `${plan.startTime}–${plan.endTime}`;
   const canSetCapacity = !coverageSession && canSaveShift && (!endedShift || Boolean(existingPost));
-  const showFinancialSection = canSeeFinancial && Boolean(cashEligible || showAgreementFields || openedShift);
+  const hasStoredFinancial = Boolean(openedShift && (openedShift.employmentType === 'pj'
+    || openedShift.paymentAgreement || openedShift.paymentAmount != null || openedShift.paidAt));
+  const showFinancialSection = canSeeFinancial && (showAgreementFields || hasStoredFinancial);
   const formTitle = coverageRoot
     ? coverageRoot.doctorId ? 'Ficha do plantão' : coverageRoot.coveragePost || availableVacancies.ids.has(coverageRoot.id) ? 'Ficha da vaga' : 'Ficha do posto'
     : form?.coverageMode === 'adhoc' ? 'Novo plantão avulso' : form?.doctorId ? 'Novo plantão' : 'Nova vaga';
@@ -1419,40 +1427,29 @@ function Schedule({ params }: { params: URLSearchParams }) {
             {canDeleteSchedule && existingPost && !existingPost.cancelled && !coveragePreview && <button type="button"
               className="min-h-10 rounded text-sm font-medium text-danger hover:underline" onClick={() => setCancelCoverageOpen(true)}>Cancelar posto</button>}
           </ShiftFormSection>
-          {showFinancialSection && <ShiftFormSection title="Dados financeiros" sectionRef={financialSection}>
-            {cashEligible && <section className="space-y-3">
-        <label className="nv-label flex items-center gap-2">
-          <input type="checkbox" checked={Boolean(cashRequest)}
-            onChange={event => setCashRequest(event.target.checked ? crypto.randomUUID() : '')}/>
-          Plantão pago à vista
-        </label>
-        {cashRequest && <ShiftCashPaymentFields amount={openedShift?.paymentAmount == null ? undefined
-          : Math.max(0, openedShift.paymentAmount - (openedShift.paidAmount || 0))}/>}
-      </section>}
-      {canSeeFinancial && openedShift && (openedShift.employmentType === 'pj' || openedShift.paymentAgreement || openedShift.paymentAmount != null || openedShift.paidAt) && <>
-        <ShiftFinancialDetails shift={openedShift} applicableRate={storedFormRate} />
-        <ShiftPaymentHistory key={openedShift.id} shiftId={openedShift.id} />
-        {openedShift.employmentType === 'pj' && (openedShift.doctorId || openedShift.paymentAgreement) && <Link className="nv-button-secondary" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: openedShift.id })}>Abrir ficha no financeiro</Link>}
-      </>}
-      {(writePlan || existingPost) && (!coverageEditor || coverageEditor.original) && showAgreementFields && form.doctorId && <div className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-2">
-        <label className="nv-label">Valor por hora (R$)
-          <input className="nv-input" value={hourlyRate} inputMode="decimal" placeholder="Opcional"
-            onChange={event => setHourlyRate(event.target.value)}/>
-        </label>
-        {hasHourlyRate && <label className="nv-label">Frequência de pagamento
-          <select className="nv-input" value={effectiveDraft.frequency}
-            onChange={event => setAgreementDraft({ ...effectiveDraft, frequency: event.target.value as Shift['paymentFrequency'] || 'on_delivery', frequencyEdited: true })}>
-            {Object.entries(paymentFrequencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>}
-        {hourlyCents != null && draftInterval && <p className="text-sm font-medium sm:col-span-2">Valor previsto da alocação {formatShiftMoney(Math.round(hourlyCents * coverageMinutes(draftInterval) / 60))}</p>}
-      </div>}
-      {showAgreementFields && !hasHourlyRate && (rateQuery.ready
-        ? <ShiftAgreementFields draft={effectiveDraft} onChange={setAgreementDraft} rate={formRate} previous={newPjAgreement ? undefined : openedShift} requireAmount={Boolean(newPjAgreement)} dueFor={form} />
-        : <div className="space-y-1 text-sm text-text-muted" role="status">
-          <p>{rateQuery.error || 'Consultando valores padrão…'}</p>
-          {rateQuery.error && <button type="button" className="text-primary underline" onClick={rateQuery.reload}>Tentar novamente</button>}
-        </div>)}
+          {showFinancialSection && <ShiftFormSection title="Dados financeiros" sectionRef={financialSection} summary={summaryCents == null ? undefined : formatShiftMoney(summaryCents)}>
+            {showAgreementFields && (rateQuery.ready
+              ? <ShiftAgreementFields draft={effectiveDraft} onChange={setAgreementDraft} rate={formRate} previous={priorAgreementShift}
+                dueFor={form} minutes={formMinutes} allowResize={mayResizeAgreement} mayRefresh={Boolean(mayResizeAgreement
+                  && openedShift?.approvalStartedAt && Date.parse(openedShift.approvalStartedAt) > referenceTime)} />
+              : <div className="space-y-1 text-sm text-text-muted" role="status">
+                <p>{rateQuery.error || 'Consultando valores padrão…'}</p>
+                {rateQuery.error && <button type="button" className="text-primary underline" onClick={rateQuery.reload}>Tentar novamente</button>}
+              </div>)}
+            {cashEligible && (cashRequest || (summaryCents ?? 0) > Math.round((openedShift?.paidAmount || 0) * 100)) && <section className="space-y-3">
+              <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+                <input type="checkbox" checked={Boolean(cashRequest)}
+                  onChange={event => setCashRequest(event.target.checked ? crypto.randomUUID() : '')}/>
+                Plantão pago à vista
+              </label>
+              {cashRequest && <ShiftCashPaymentFields amount={summaryCents == null ? undefined
+                : Math.max(0, summaryCents / 100 - (openedShift?.paidAmount || 0))}/>}
+            </section>}
+            {canSeeFinancial && openedShift && hasStoredFinancial && <>
+              <ShiftFinancialDetails shift={openedShift} showAgreement={!showAgreementFields || !rateQuery.ready} />
+              <ShiftPaymentHistory key={openedShift.id} shiftId={openedShift.id} />
+              {openedShift.employmentType === 'pj' && (openedShift.doctorId || openedShift.paymentAgreement) && <Link className="nv-button-secondary" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: openedShift.id })}>Abrir ficha no financeiro</Link>}
+            </>}
           </ShiftFormSection>}
           {openedShift && canApproveSchedule && <ShiftFormSection title="Candidaturas e trocas">
             <button type="button" className="min-h-10 text-sm font-medium text-primary underline"

@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Dialog from '@/components/Dialog';
 import { ShiftAgreementFields, useShiftRates } from './ShiftFinancialDetails';
-import { buildRequiredPjAgreement, chooseShiftRate, initialAgreementDraft } from '@/lib/shiftPricing';
+import { allocationMinutes, buildRequiredPjAgreement, chooseShiftRate, formatShiftMoneyInput, initialAgreementDraft, sectorFinanceDefaults } from '@/lib/shiftPricing';
 import { localDate, employmentLabels } from '@/lib/scheduling';
 import { masterDates, type MasterDefinition, type MasterRule } from '@/lib/masterSchedule';
 import { saveMasterRule } from '@/services/masterScheduleService';
 import { notify } from '@/lib/notifications';
-import type { Doctor, Sector, Shift, Unit } from '@/types';
+import type { Doctor, Sector, Shift, ShiftPaymentAgreement, Unit } from '@/types';
 import { useScheduleEdit, useScheduleDraft } from './ScheduleEditGuard';
 
 export default function MasterRuleEditor({ organization, unitId, sectorId, doctors, units, sectors, rule, effectiveDate, canFinance, onClose, onSaved }: {
@@ -26,16 +26,39 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
   });
   const [since, setSince] = useState([today, rule?.effective_from || '', effectiveDate || ''].sort().at(-1)!);
   const [horizon, setHorizon] = useState(rule?.horizon_months || 3);
-  const [agreement, setAgreement] = useState(() => initialAgreementDraft());
+  const [agreement, setAgreement] = useState(() => {
+    const draft = initialAgreementDraft();
+    const existing = rule?.finance?.payment_agreement as ShiftPaymentAgreement | undefined;
+    const amount = rule?.finance?.payment_amount;
+    const frequency = rule?.finance?.payment_frequency;
+    if (frequency === 'monthly' || frequency === 'on_delivery') {
+      draft.frequency = frequency;
+      draft.frequencyEdited = true;
+    }
+    if ((existing?.mode === 'override' || existing?.mode === 'manual') && typeof amount === 'number') {
+      draft.mode = 'override';
+      draft.amount = formatShiftMoneyInput(Math.round(amount * 100));
+      draft.overrideReason = existing.override_reason || existing.reason || '';
+    }
+    return draft;
+  });
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useScheduleDraft(`master-rule:${rule?.id || 'new'}`, JSON.stringify([spec, since, horizon, agreement]), busy, onClose);
   const rates = useShiftRates(organization, canFinance && spec.employment_type === 'pj');
+  const firstDate = [since, spec.start_date].sort().at(-1)!;
+  const planned = spec.coverage_plan;
+  const nextDay = planned && planned.end_time <= planned.start_time && spec.start_time < planned.start_time;
+  const shiftDate = nextDay ? new Date(Date.parse(firstDate + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10) : firstDate;
   const prototype: Shift = { id: '', organizationId: organization, doctorId: spec.doctor_id, unitId: spec.unit_id,
-    sectorId: spec.sector_id, specialty: spec.specialty, date: since, startTime: spec.start_time, endTime: spec.end_time, type: spec.type, status: 'pending' };
+    sectorId: spec.sector_id, specialty: spec.specialty, date: shiftDate, startTime: spec.start_time, endTime: spec.end_time, type: spec.type, status: 'pending' };
   const selectedSector = sectors.find(item => item.id === spec.sector_id);
-  const rate = chooseShiftRate(rates.rates, prototype, selectedSector);
+  const zone = units.find(unit => unit.id === spec.unit_id)?.timeZone;
+  const minutes = spec.doctor_id ? allocationMinutes(prototype, zone, Boolean(planned)) : undefined;
+  const rate = minutes == null ? undefined : chooseShiftRate(rates.rates, prototype, selectedSector, undefined, zone, Boolean(planned));
+  const postFrequency = sectorFinanceDefaults(rates.rates, spec.sector_id).frequency;
+  const effectiveAgreement = !agreement.frequencyEdited && postFrequency ? { ...agreement, frequency: postFrequency } : agreement;
   const end = new Date(`${today}T12:00:00`); end.setMonth(end.getMonth() + horizon + 1, 0);
   const dates = masterDates(spec, rule ? since : today, localDate(end));
   async function save(event: React.FormEvent) {
@@ -43,7 +66,8 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
     const finishSaving = notify.saving();
     try {
       if (!spec.weekdays.length) throw new Error('Selecione pelo menos um dia da semana.');
-      const finance = spec.employment_type === 'pj' ? buildRequiredPjAgreement(agreement, rate) : null;
+      if (spec.employment_type === 'pj' && (!rates.ready || minutes == null)) throw new Error('Confira os horários e aguarde a consulta dos valores padrão.');
+      const finance = spec.employment_type === 'pj' ? buildRequiredPjAgreement(effectiveAgreement, rate) : null;
       const result = await guard.run(() => saveMasterRule(organization, rule?.id || null, spec, rule?.revision || 0, rule ? since : spec.start_date, horizon, finance, confirmed));
       if (!result) return;
       await onSaved();
@@ -100,7 +124,7 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
         <label className="nv-label">Modalidade do plantão<select className="nv-input" value={spec.type} onChange={e => setSpec({ ...spec, type: e.target.value as MasterDefinition['type'] })}><option value="onsite">Presencial</option><option value="oncall">Sobreaviso</option><option value="telemedicine">Telemedicina</option></select></label></div>
       {spec.employment_type === 'pj' && <>
         <label className="nv-label">Empresa PJ<input className="nv-input" required maxLength={150} value={spec.employer_name || ''} onChange={e => setSpec({ ...spec, employer_name: e.target.value })}/></label>
-        {canFinance ? <ShiftAgreementFields draft={agreement} onChange={setAgreement} rate={rate} requireAmount/> : <p role="alert" className="text-sm text-warning">A criação ou revisão de recorrências PJ exige edição financeira.</p>}
+        {canFinance ? <ShiftAgreementFields draft={effectiveAgreement} onChange={setAgreement} rate={rate} minutes={minutes} /> : <p role="alert" className="text-sm text-warning">A criação ou revisão de recorrências PJ exige edição financeira.</p>}
         {rates.error && <p role="alert" className="text-sm text-danger">{rates.error}</p>}
       </>}
       {rule && <label className="nv-label">Alterar ocorrências a partir de<input className="nv-input" type="date" min={[today, rule.effective_from].sort().at(-1)} required value={since} onChange={e => setSince(e.target.value)}/></label>}

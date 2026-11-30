@@ -10,7 +10,7 @@ import { notify } from '@/lib/notifications';
 import { employmentLabel, employmentLabels, paymentFrequencyLabels } from '@/lib/scheduling';
 import { canEditPermission, canPerformAction } from '@/lib/permissions';
 import { useScheduleEdit, useScheduleDraft } from './ScheduleEditGuard';
-import { buildRequiredPjAgreement, chooseShiftRate, formatShiftMoney, initialAgreementDraft, sectorFinanceDefaults } from '@/lib/shiftPricing';
+import { allocationMinutes, buildRequiredPjAgreement, chooseShiftRate, formatShiftMoney, initialAgreementDraft, sectorFinanceDefaults } from '@/lib/shiftPricing';
 import { useStore } from '@/store/useStore';
 import type { EmploymentType, Shift, ShiftType } from '@/types';
 import EmploymentBadge from './EmploymentBadge';
@@ -38,11 +38,15 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
   const [error, setError] = useState('');
   useScheduleDraft(`approval:${item.id}`, JSON.stringify([candidate, employment, employer, draft]), busy, () => { setCandidate(''); setEmployment(''); setEmployer(''); setDraft(initialAgreementDraft()); });
   const candidateSpecialty = useStore(state => state.doctors.find(doctor => doctor.id === candidate && doctor.organizationId === organization)?.specialty);
+  const targetShift = useStore(state => state.shifts.find(shift => shift.id === item.shift_id && shift.organizationId === organization));
+  const zone = useStore(state => state.units.find(unit => unit.id === item.unit_id && unit.organizationId === organization)?.timeZone);
   const proposed: Shift = {
     id: item.shift_id, organizationId: organization, unitId: item.unit_id, sectorId: item.sector_id, doctorId: candidate,
     specialty: item.specialty, date: item.date, startTime: item.start_time, endTime: item.end_time, type: item.shift_type, status: 'confirmed',
+    timeZone: targetShift?.timeZone, coveragePost: targetShift?.coveragePost,
   };
-  const reference = chooseShiftRate(rates.rates, proposed, sector, candidateSpecialty);
+  const minutes = candidate ? allocationMinutes(proposed, targetShift?.timeZone || zone) : undefined;
+  const reference = minutes == null ? undefined : chooseShiftRate(rates.rates, proposed, sector, candidateSpecialty, targetShift?.timeZone || zone);
   const frequency = sectorFinanceDefaults(rates.rates, item.sector_id).frequency;
   const agreementDraft = !draft.frequencyEdited && frequency ? { ...draft, frequency } : draft;
 
@@ -126,7 +130,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
         <label className="nv-label">Empregador<input className="nv-input" name="employer" maxLength={150} value={employer} onChange={event => setEmployer(event.target.value)} required={employment === 'pj'}/></label>
       </div>
       {employment === 'pj' && (canEditFinance ? (rates.ready
-        ? <ShiftAgreementFields draft={agreementDraft} onChange={setDraft} rate={reference} requireAmount dueFor={proposed}/>
+        ? <ShiftAgreementFields draft={agreementDraft} onChange={setDraft} rate={reference} minutes={minutes} dueFor={proposed}/>
         : <p className="text-sm text-text-muted" role="status">{rates.error || 'Consultando valores padrão…'}{rates.error && <button type="button" className="ml-2 underline" onClick={rates.reload}>Tentar novamente</button>}</p>)
         : <p className="text-sm text-warning">A confirmação de um acordo PJ exige permissão financeira.</p>)}
       <button className="nv-button" disabled={busy || item.settled || (employment === 'pj' && (!canEditFinance || !rates.ready))}>{busy ? 'Registrando…' : 'Aprovar candidato'}</button>

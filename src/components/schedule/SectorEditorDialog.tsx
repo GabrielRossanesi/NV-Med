@@ -5,7 +5,7 @@ import Dialog from '@/components/Dialog';
 import { useScheduleEdit, useScheduleDraft } from './ScheduleEditGuard';
 import { canEditPermission, canPerformAction, canViewPermission } from '@/lib/permissions';
 import { coveragePeriodLabel, paymentFrequencyLabels, sectorCoveragePeriods } from '@/lib/scheduling';
-import { formatShiftMoneyInput, parseMoneyCents, sectorFinanceDefaults } from '@/lib/shiftPricing';
+import { formatHourlyInput, parseHourlyCents, sectorFinanceDefaults } from '@/lib/shiftPricing';
 import { useShiftRates } from '@/components/schedule/ShiftFinancialDetails';
 import { useStore } from '@/store/useStore';
 import type { CoveragePeriodKind, PaymentFrequency, Sector, SectorFinanceDefaults, Unit } from '@/types';
@@ -18,7 +18,7 @@ const defaultCoverage = (kind: CoveragePeriodKind): Sector['coveragePeriods'][nu
   kind, startTime: kind === 'day' ? '07:00' : '19:00', endTime: kind === 'day' ? '19:00' : '07:00', requiredDoctors: 1,
 });
 type FinanceDraft = { amount: string; day: string; night: string; frequency: PaymentFrequency | ''; notes: string };
-const moneyInput = (cents: number | null) => cents == null ? '' : formatShiftMoneyInput(cents);
+const moneyInput = (cents: number | null) => cents == null ? '' : formatHourlyInput(cents);
 
 export default function SectorEditorDialog({ unit, organizationName, specialties, sector, initialSpecialty, initialPeriod, onClose, onSaved, scheduleContext = false }: Props) {
   const id = useId();
@@ -63,13 +63,13 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
     const updated = sector && { ...payload, id: sector.id, organizationId: sector.organizationId };
     let defaults: SectorFinanceDefaults | undefined;
     if (financialDraft && canEditFinance) {
-      const value = (text: string) => text.trim() ? parseMoneyCents(text) : null;
+      const value = (text: string) => text.trim() ? parseHourlyCents(text) : null;
       const day = periods.some(period => period.kind === 'day') ? finance.day : '';
       const night = periods.some(period => period.kind === 'night') ? finance.night : '';
       if ([finance.amount, day, night].some(text => text.trim() && value(text) == null)) {
-        return setError('Informe os valores em reais, com até duas casas decimais.');
+        return setError('Informe valores por hora maiores que zero, com até duas casas decimais.');
       }
-      defaults = { amount_cents: value(finance.amount), day_cents: value(day), night_cents: value(night), frequency: finance.frequency || null, notes: finance.notes.trim() };
+      defaults = { pricing: 'hourly', amount_cents: value(finance.amount), day_cents: value(day), night_cents: value(night), frequency: finance.frequency || null, notes: finance.notes.trim() };
     }
     async function persist() {
       if (updated) return await store.updateSector(updated, defaults) ? updated : null;
@@ -115,9 +115,9 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
         {sector && !rateQuery.ready ? <p role="status" className="text-xs text-text-muted">{rateQuery.error || 'Carregando referências…'}{rateQuery.error && <button type="button" className="ml-2 text-primary underline" onClick={rateQuery.reload}>Tentar novamente</button>}</p> :
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="nv-label">Valor padrão do plantão (R$)<input className="nv-input" inputMode="decimal" placeholder="Sem valor padrão" readOnly={!canEditFinance} value={finance.amount} onChange={event => changeFinance({ amount: event.target.value })}/></label>
+              <label className="nv-label">Valor padrão por hora (R$)<input className="nv-input" inputMode="decimal" placeholder="Sem valor padrão" readOnly={!canEditFinance} value={finance.amount} onChange={event => changeFinance({ amount: event.target.value })}/></label>
               <label className="nv-label">Modalidade padrão<select aria-label="Modalidade padrão" className="nv-input" disabled={!canEditFinance} value={finance.frequency} onChange={event => changeFinance({ frequency: event.target.value as FinanceDraft['frequency'] })}><option value="">Sem modalidade padrão</option>{Object.entries(paymentFrequencyLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-              {(['day', 'night'] as const).filter(kind => periods.some(period => period.kind === kind)).map(kind => <label key={kind} className="nv-label">Valor {coveragePeriodLabel(kind).toLowerCase()} (R$)
+              {(['day', 'night'] as const).filter(kind => periods.some(period => period.kind === kind)).map(kind => <label key={kind} className="nv-label">Valor por hora {coveragePeriodLabel(kind).toLowerCase()} (R$)
                 <input className="nv-input" inputMode="decimal" placeholder="Usar valor padrão" readOnly={!canEditFinance} value={finance[kind]} onChange={event => changeFinance({ [kind]: event.target.value })}/></label>)}
             </div>
             <label className="nv-label">Observações financeiras<textarea className="nv-input" maxLength={1000} rows={2} placeholder="Opcional" readOnly={!canEditFinance} value={finance.notes} onChange={event => changeFinance({ notes: event.target.value })}/></label>

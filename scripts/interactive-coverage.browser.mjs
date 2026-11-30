@@ -19,6 +19,7 @@ const pageUrl = 'http://127.0.0.1:3119';
 const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
 const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
+const pricingOnly = process.env.NVMED_HOURLY_PRICING_BROWSER === '1';
 const today = coverageLocalDate(Date.now(), zone);
 const day = coverageLocalDate(Date.now() + 90 * 86_400_000, zone);
 const nextDay = coverageLocalDate(Date.parse(`${day}T12:00:00Z`) + 86_400_000, zone);
@@ -44,9 +45,13 @@ function withPost(row, id, revision, plan) {
   } };
 }
 const plan = {date:day,start_time:'07:00',end_time:'19:00',capacity:1};
+const rateRows = [{ id:'hourly-general',organization_id:org.id,unit_id:unit.id,sector_id:null,turn:null,specialty:null,shift_type:null,
+  duration_minutes:null,hourly_cents:12500,amount_cents:null,active:true }];
+const rateWrites = [];
 let rows = [];
 let writes = [];
 let excludedClock = '';
+let appearance = null;
 const attendanceFixture = {
   calls: [], forms: [], records: [], geofence: true,
   settings: { latitude:-23.55,longitude:-46.63,radius_m:150,max_accuracy_m:50,
@@ -86,6 +91,18 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (pricingOnly) {
+      if (name === 'nv_shift_rates') return send(rateRows);
+      if (name === 'nv_preview_pj_due') return send(null);
+      if (name === 'nv_save_shift_rate') {
+        rateWrites.push(args);
+        const index = rateRows.findIndex(row => row.id === args.target);
+        const saved = { id:args.target || 'hourly-new',organization_id:args.org,amount_cents:null,...args.rule };
+        if (index < 0) rateRows.push(saved);
+        else rateRows[index] = saved;
+        return send(saved);
+      }
+    }
     if (attendanceOnly) {
       attendanceFixture.calls.push(name);
       if (name === 'nv_unit_attendance') return send(attendanceFixture.settings);
@@ -114,7 +131,11 @@ const server = http.createServer(async (request, response) => {
     if (name === 'nv_session_ready') return send(true);
     if (name === 'nv_can_action') return send(true);
     if (name === 'nv_workspace_documents' || name === 'nv_workspace_document_audit') return send([]);
-    if (name === 'nv_account_preferences') return send(null);
+    if (name === 'nv_account_preferences') return send(appearance);
+    if (name === 'nv_save_account_preferences') {
+      appearance = { ...appearance, ...args.changes };
+      return send(appearance);
+    }
     if (name === 'nv_save_coverage_draft') {
       writes.push(args);
       const post = rows.find(r => r.id === args.anchor.id)?.coverage_post;
@@ -144,6 +165,7 @@ const log = await open(path.join(output,'next.log'),'w');
 const web = spawn(process.execPath,[require.resolve('next/dist/bin/next'),'dev','--webpack','--hostname','127.0.0.1','--port','3119'],{env,stdio:['ignore',log.fd,log.fd],windowsHide:true});
 const checks = [];
 let browser;
+let page;
 try {
   for (let i=0;;i++) {
     try { if ((await fetch(`${pageUrl}/login`)).ok) break; } catch { /* wait for Next */ }
@@ -156,7 +178,7 @@ try {
   const expires = Math.floor(Date.now()/1000)+3600;
   const token = `${encoded({alg:'HS256',typ:'JWT'})}.${encoded({sub:actorId,exp:expires,role:'authenticated',aud:'authenticated'})}.localtest`;
   await context.addCookies([{name:'sb-127-auth-token',value:'base64-'+encoded({access_token:token,refresh_token:'local-only',token_type:'bearer',expires_at:expires,user}),domain:'127.0.0.1',path:'/'}]);
-  const page = await context.newPage();
+  page = await context.newPage();
   page.setDefaultTimeout(15_000);
   page.on('pageerror', error => process.stderr.write(`${error.message}\n`));
   const native = [];
@@ -194,7 +216,84 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
-  if (attendanceOnly) {
+  if (pricingOnly) {
+    await page.goto(`${pageUrl}/configuracoes/valores-plantoes`);
+    await page.getByRole('heading',{name:'Valores de plantões'}).waitFor();
+    await page.getByText(/125,00\/h/).waitFor();
+    await page.getByRole('button',{name:'Nova regra'}).click();
+    const rule = page.locator('dialog[open]').filter({hasText:'Nova regra financeira'});
+    await rule.getByRole('combobox',{name:'Unidade',exact:true}).selectOption(unit.id);
+    await rule.getByRole('combobox',{name:/Duração do plantão/}).selectOption('exact');
+    await rule.getByLabel('Horas',{exact:true}).fill('6');
+    await rule.getByLabel('Minutos adicionais').fill('30');
+    await rule.getByLabel('Valor por hora (R$)').fill('1.250,10');
+    assert.equal(await rule.getByText(/simula|720 minutos/i).count(),0);
+    await capture('01-regra-fracionada-claro');
+    await rule.getByRole('button',{name:'Salvar regra'}).click();
+    await page.getByText(/1\.250,10\/h/).waitFor();
+    assert.equal(rateWrites[0].rule.duration_minutes,390);
+    assert.equal(rateWrites[0].rule.hourly_cents,125010);
+    await page.getByRole('listitem').filter({hasText:'6h30min'}).getByRole('button',{name:'Editar regra'}).click();
+    const edit = page.locator('dialog[open]').filter({hasText:'Editar regra financeira'});
+    assert.equal(await edit.getByLabel('Horas',{exact:true}).inputValue(),'6');
+    assert.equal(await edit.getByLabel('Minutos adicionais').inputValue(),'30');
+    await edit.getByRole('combobox',{name:/Duração do plantão/}).selectOption('any');
+    await edit.getByRole('combobox',{name:'Unidade',exact:true}).selectOption('');
+    await edit.getByRole('button',{name:'Salvar regra'}).click();
+    await edit.waitFor({state:'hidden'});
+    assert.equal(rateWrites[1].rule.duration_minutes,null);
+    checks.push('cadastro e edição de valor por hora com máscara, duração específica e qualquer duração');
+
+    const agreement = { mode:'default',hourly_rate_cents:12500,duration_minutes:360,standard_amount_cents:75000,final_amount_cents:75000,
+      origin:'hourly_rule',rate:{...rateRows[0],amount_cents:75000},kind:'agreement',changed_at:new Date().toISOString() };
+    seed([part('first','07:00','13:00','ana',{employment_type:'pj',employer_name:'PJ sintética',payment_amount:750,payment_agreement:agreement}),
+      part('second','13:00','19:00','bruno',{employment_type:'pj',employer_name:'PJ sintética',payment_amount:900,
+        payment_agreement:{...agreement,mode:'override',final_amount_cents:90000,override_reason:'Valor fixo combinado.'}})]);
+    await load();
+    await openRow();
+    const summary = form.locator('summary').filter({hasText:'Dados financeiros'});
+    await summary.getByText(/750,00/).waitFor();
+    assert.equal(await summary.evaluate(element => element.parentElement.open),false);
+    await summary.scrollIntoViewIfNeeded();
+    await capture('02-previsao-recolhida-claro');
+    await summary.click();
+    await form.getByText(/125,00\/h/).waitFor();
+    await form.getByText('Vencimento previsto sem data definida').waitFor();
+    await summary.evaluate(element => element.scrollIntoView({block:'start'}));
+    await capture('03-previsao-expandida-claro');
+    const end = form.getByLabel('Fim do médico');
+    await end.fill('12:30');
+    if (await end.inputValue() !== '12:30') {
+      await end.focus();
+      await end.press('ArrowLeft');
+      await end.press('ArrowDown');
+    }
+    await summary.getByText(/687,50/).waitFor();
+    await bar.getByRole('button',{name:/Bruno Reis, 13:00–19:00/}).click();
+    await summary.getByText(/900,00/).waitFor();
+    if (!await form.getByLabel('Aplicar valor diferenciado').isVisible()) await summary.click();
+    assert.equal(await form.getByLabel('Aplicar valor diferenciado').isChecked(),true);
+    await summary.evaluate(element => element.scrollIntoView({block:'start'}));
+    await capture('04-valor-diferenciado-desktop');
+    checks.push('previsão recolhida com atualização pelos horários e acordo individual por segmento');
+    await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+    await page.getByRole('button',{name:'Descartar e bloquear',exact:true}).click();
+    await page.getByRole('button',{name:/Edição bloqueada/}).waitFor();
+    await page.getByRole('button',{name:'Usar tema escuro'}).click();
+    await page.getByRole('button',{name:/Edição bloqueada/}).click();
+    await page.getByRole('button',{name:'Confirmar desbloqueio',exact:true}).click();
+    await openRow(1);
+    await summary.click();
+    await form.getByLabel('Aplicar valor diferenciado').waitFor();
+    for (const width of [390,360]) {
+      await page.setViewportSize({width,height:844});
+      await page.waitForFunction(() => document.documentElement.classList.contains('dark'));
+      assert.equal(await form.evaluate(element => element.scrollWidth <= element.clientWidth),true);
+      await summary.evaluate(element => element.scrollIntoView({block:'start'}));
+      await capture(`05-valor-diferenciado-escuro-${width}`);
+    }
+    checks.push('ficha financeira responsiva em 1440, 390 e 360 px nos temas claro e escuro');
+  } else if (attendanceOnly) {
     seed([part('earlier','07:00','10:00','bruno'),part('primary','10:00','19:00','ana')]);
     await runAttendanceChecks({ page,context,pageUrl,org,unit,day,location,capture,fixture:attendanceFixture,checks });
   } else {
@@ -375,6 +474,11 @@ try {
 
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);
+} catch (error) {
+  if (pricingOnly && page) {
+    await writeFile(path.join(output,'browser-error.txt'),await page.locator('body').ariaSnapshot());
+  }
+  throw error;
 } finally {
   await browser?.close();
   web.kill();

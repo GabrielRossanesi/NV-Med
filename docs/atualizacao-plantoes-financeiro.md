@@ -1,5 +1,7 @@
 # Atualização de plantões e financeiro empresarial
 
+O [guia de valor por hora médica](valor-hora-plantoes.md) descreve a evolução dos acordos PJ e a migração das referências anteriores.
+
 ## Escopo e componentes
 
 | Migration | Escopo |

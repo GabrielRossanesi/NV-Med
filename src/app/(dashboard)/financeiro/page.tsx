@@ -77,6 +77,7 @@ function PaymentRecordDialog({ shift, organization, unit, sector, doctor, onClos
 }) {
   const { currentUser, saving, updateShiftAgreement } = useStore();
   const [settlementBusy, setSettlementBusy] = useState(false);
+  const [openedAt] = useState(Date.now);
   const [view, setView] = useState<'details' | 'agreement' | 'settlement' | 'adjustment'>('details');
   const [draft, setDraft] = useState(() => initialAgreementDraft(shift));
   const [baseline, setBaseline] = useState(shift);
@@ -86,7 +87,9 @@ function PaymentRecordDialog({ shift, organization, unit, sector, doctor, onClos
   const canEdit = canEditPermission(currentUser, 'financeiro');
   const canAdjust = canEdit && canEditPermission(currentUser, 'configuracoes');
   const adjustment = view === 'adjustment';
-  const editingAgreement = canEdit && ((!paid && view === 'agreement') || (paid && canAdjust && adjustment));
+  const canEditAgreement = canEdit && !paid && shift.paidAmount == null && !shift.paidAt
+    && shift.approvalSource !== 'doctor' && shift.approvalSource !== 'legacy' && !['cancelled', 'completed'].includes(shift.status);
+  const editingAgreement = (canEditAgreement && view === 'agreement') || (paid && canAdjust && adjustment);
   const { rates, ready, error: rateError, reload } = useShiftRates(shift.organizationId, true);
   const rate = chooseShiftRate(rates, shift, sector, doctor?.specialty);
 
@@ -138,10 +141,10 @@ function PaymentRecordDialog({ shift, organization, unit, sector, doctor, onClos
   return <Dialog title="Ficha financeira do plantão" onClose={() => { if (!saving && !settlementBusy) onClose(); }} closeDisabled={settlementBusy}>
     <div className="space-y-4">
       <ShiftRecordSummary shift={shift} organization={organization?.name} unit={unit?.name} sector={sector?.name} doctor={doctor?.name} />
-      <ShiftFinancialDetails shift={shift} applicableRate={rate} />
+      <ShiftFinancialDetails shift={shift} showAgreement={!editingAgreement} />
       {shift.employmentType === 'pj' && shift.doctorId && canViewPermission(currentUser, 'dados_bancarios') && <DoctorBankingPanel key={shift.doctorId} doctor={shift.doctorId}/>}
       {view === 'details' && <div className="flex flex-wrap gap-2">
-        {canEdit && !paid && <>
+        {canEditAgreement && <>
           <button type="button" className="nv-button-secondary" onClick={() => openView('agreement')}>Editar acordo</button>
         </>}
         {canEdit && shift.doctorId && paymentBalance(shift) > 0 && <button type="button" className="nv-button"
@@ -150,7 +153,9 @@ function PaymentRecordDialog({ shift, organization, unit, sector, doctor, onClos
       </div>}
       {editingAgreement && <form className="space-y-3" onSubmit={saveAgreement}>
         {adjustment && <p className="rounded-lg bg-warning/10 p-3 text-sm text-warning">Corrija o valor acordado com justificativa. A baixa registrada, a modalidade e o valor efetivamente pago são preservados.</p>}
-        {ready ? <ShiftAgreementFields draft={draft} onChange={setDraft} rate={rate} previous={baseline} adjustment={adjustment} /> : <p role="status" className="text-sm text-text-muted">{rateError || 'Consultando valores padrão…'}{rateError && <button type="button" className="ml-2 text-primary underline" onClick={reload}>Tentar novamente</button>}</p>}
+        {ready ? <ShiftAgreementFields draft={draft} onChange={setDraft} rate={rate} previous={baseline} adjustment={adjustment} mayRefresh={!adjustment && Boolean(shift.approvalStartedAt
+          && Date.parse(shift.approvalStartedAt) > openedAt && shift.approvalSource !== 'doctor' && shift.approvalSource !== 'legacy'
+          && shift.paidAmount == null && !shift.paidAt)} /> : <p role="status" className="text-sm text-text-muted">{rateError || 'Consultando valores padrão…'}{rateError && <button type="button" className="ml-2 text-primary underline" onClick={reload}>Tentar novamente</button>}</p>}
         <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => openView('details')}>Cancelar</button><button className="nv-button" disabled={!ready || saving}>{saving ? 'Salvando…' : adjustment ? 'Registrar ajuste' : 'Salvar acordo'}</button></div>
       </form>}
       {view === 'settlement' && canEdit && <form className="space-y-3" onSubmit={saveSettlement}>

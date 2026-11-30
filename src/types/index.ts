@@ -172,17 +172,20 @@ export interface ShiftRate extends ShiftRateScope {
   id: string;
   organization_id: string;
   amount_cents: number;
+  hourly_cents: number;
   active: boolean;
 }
 
-export type ShiftRateRow = Omit<ShiftRate, 'amount_cents'> & {
+export type ShiftRateRow = Omit<ShiftRate, 'amount_cents' | 'hourly_cents'> & {
   amount_cents: number | null;
+  hourly_cents: number | null;
   post_default?: boolean;
   payment_frequency?: PaymentFrequency | null;
   financial_notes?: string | null;
 };
 
 export type SectorFinanceDefaults = {
+  pricing?: 'hourly';
   amount_cents: number | null;
   day_cents: number | null;
   night_cents: number | null;
@@ -191,9 +194,14 @@ export type SectorFinanceDefaults = {
 };
 
 export interface ShiftPaymentAgreement {
-  hourly_rate_cents?: number;
-  mode: 'default' | 'manual' | 'override';
-  rate: (ShiftRateScope & Pick<ShiftRate, 'id' | 'amount_cents'>) | null;
+  hourly_rate_cents?: number | null;
+  duration_minutes?: number | null;
+  standard_amount_cents?: number | null;
+  override_amount_cents?: number | null;
+  final_amount_cents?: number | null;
+  origin?: 'hourly_rule' | 'manual' | 'recorded' | 'unconfigured' | 'master' | 'negotiated_hourly' | null;
+  mode: 'default' | 'manual' | 'override' | 'unconfigured';
+  rate: (ShiftRateScope & Pick<ShiftRate, 'id' | 'amount_cents'> & { hourly_cents?: number | null }) | null;
   override_reason: string | null;
   reason: string | null;
   actor: string;
@@ -202,11 +210,14 @@ export interface ShiftPaymentAgreement {
 }
 
 export interface ShiftAgreementSelection {
-  mode: ShiftPaymentAgreement['mode'] | 'keep';
+  mode: ShiftPaymentAgreement['mode'] | 'keep' | 'recorded';
   frequency: PaymentFrequency;
   amount_cents?: number;
   rate_id: string | null;
   rate_cents: number | null;
+  rate_hourly_cents?: number | null;
+  use_current_rate?: boolean;
+  zero_confirmed?: boolean;
   reason: string;
   override_reason: string;
   expected_amount_cents?: number;
@@ -240,7 +251,9 @@ export interface ShiftCoveragePost extends CoveragePlan {
 
 export interface Shift {
   coveragePost?: ShiftCoveragePost;
+  timeZone?: string;
   approvalSource?: ShiftApproval;
+  approvalStartedAt?: string;
   approvalRevision?: number;
   approvalEndedAt?: string;
   exchangeRequested?: boolean;
