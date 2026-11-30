@@ -15,7 +15,7 @@ function isProduction(host: string) {
 
 export function validateSupabaseEnvironment(env: NodeJS.ProcessEnv, developmentServer = false) {
   const vercel = env.VERCEL === '1';
-  const mode = env.NVMED_ENVIRONMENT || 'development';
+  const mode = env.NVMED_ENVIRONMENT || (vercel && env.VERCEL_ENV === 'preview' ? 'preview' : 'development');
   if (!['development', 'preview', 'production'].includes(mode)
     || (vercel && mode !== env.VERCEL_ENV)
     || (mode === 'production' && (!vercel || developmentServer))) reject();
@@ -23,6 +23,10 @@ export function validateSupabaseEnvironment(env: NodeJS.ProcessEnv, developmentS
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   const publicKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  // Git previews can render the public interface before an isolated backend is configured.
+  if (vercel && mode === 'preview' && !url && !publicKey && !serviceKey && !env.NVMED_SUPABASE_HOMOLOGATION_HOST) {
+    return { mode, origin: '' };
+  }
   if (mode === 'development' && !url && !publicKey && !serviceKey) return { mode, origin: '' };
   if (!url || !publicKey || (mode !== 'development' && !serviceKey)) reject();
 

@@ -21,6 +21,34 @@ test('accepts offline development, exact loopback and a separately configured Pr
   assert.equal(validateSupabaseEnvironment(preview).mode, 'preview');
 });
 
+test('an unconfigured Vercel Preview builds with backend access disabled', () => {
+  const emptyPreview = { VERCEL: '1', VERCEL_ENV: 'preview' };
+  for (const env of [emptyPreview, { ...emptyPreview, NVMED_ENVIRONMENT: 'preview' }]) {
+    assert.deepEqual(validateSupabaseEnvironment(env), { mode: 'preview', origin: '' });
+  }
+  for (const overrides of [
+    { NEXT_PUBLIC_SUPABASE_URL: preview.NEXT_PUBLIC_SUPABASE_URL },
+    { NEXT_PUBLIC_SUPABASE_ANON_KEY: preview.NEXT_PUBLIC_SUPABASE_ANON_KEY },
+    { SUPABASE_SERVICE_ROLE_KEY: preview.SUPABASE_SERVICE_ROLE_KEY },
+    { NVMED_SUPABASE_HOMOLOGATION_HOST: stageHost },
+    { NVMED_ENVIRONMENT: 'development' },
+    { NVMED_ENVIRONMENT: 'production' },
+    { VERCEL_ENV: 'production' },
+  ]) {
+    assert.throws(() => validateSupabaseEnvironment({ ...emptyPreview, ...overrides }), /Configuração Supabase bloqueada/);
+  }
+});
+
+test('Preview always rejects the production Supabase host even with complete credentials', () => {
+  const ref = 'racllaysakzbdbjngiby';
+  assert.throws(() => validateSupabaseEnvironment({
+    ...preview, NVMED_SUPABASE_HOMOLOGATION_HOST: ref + '.supabase.co',
+    NEXT_PUBLIC_SUPABASE_URL: 'https://' + ref + '.supabase.co',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: jwt(ref, 'anon'),
+    SUPABASE_SERVICE_ROLE_KEY: jwt(ref, 'service_role'),
+  }), /Configuração Supabase bloqueada/);
+});
+
 test('rejects wrong deployment scope, unsafe targets and mismatched key role or project', () => {
   for (const overrides of [
     { NVMED_ENVIRONMENT: 'production' }, { VERCEL_ENV: 'production' },
