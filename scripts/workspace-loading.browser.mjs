@@ -129,6 +129,50 @@ export async function runWorkspaceChecks({page,base,org,otherOrg,calls,readReque
  assert.equal((await page.request.get(base+'/api/workspace/overview?org='+org.id+'&part=finance')).status(),401);
  workspace.sessionReady=true;
  checks.push('summary API rechecks live session and module authorization, returns 401/403 and never caches private data');
+
+ const impactUrl=base+'/api/workspace/overview?'+new URLSearchParams({org:org.id,part:'documents',scheduleImpacts:'1'});
+ for(const deniedPermission of ['escala','documentos']) {
+  workspace.denyModule=deniedPermission;
+  const response=await page.request.get(impactUrl);
+  assert.equal(response.status(),200);
+  assert.equal((await response.json()).scheduledIssues,undefined);
+ }
+ workspace.denyModule='';
+ const impact=await (await page.request.get(impactUrl)).json();
+ assert.deepEqual(impact.scheduledIssues.map(item=>item.shifts.map(shift=>shift.id)),[['urgent-document-shift','second-document-shift']]);
+ assert.doesNotMatch(JSON.stringify(impact.scheduledIssues),/file_path|filePath|crmUf|email|cpf|phone/);
+
+ await page.goto(base+'/dashboard');await ready();
+ const queue=page.getByRole('list',{name:'Pendências ligadas à escala por urgência'});
+ const vacancy=queue.getByRole('link',{name:/Abrir ficha da vaga/});
+ const file=queue.getByRole('link',{name:'Abrir documento'});
+ await file.waitFor();
+ assert.equal(await vacancy.count(),1);
+ assert.match(await queue.locator(':scope > li').first().innerText(),/Vaga nas próximas 24h/);
+ assert.match(await queue.locator(':scope > li').nth(1).innerText(),/CRM para o plantão.*Não enviado/);
+ assert.match(await vacancy.getAttribute('href'),/shiftId=urgent-vacancy/);
+ await queue.getByText('Mais 1 plantão afetado',{exact:true}).click();
+ await queue.locator('a[href*="shiftId=second-document-shift"]').waitFor();
+ fs.mkdirSync('Import/_initial-loading',{recursive:true});
+ for(const width of [1440,390,360]) {
+  await page.setViewportSize({width,height:860});
+  await queue.scrollIntoViewIfNeeded();
+  assert.equal(await queue.evaluate(element=>element.scrollWidth<=element.clientWidth),true);
+  await page.screenshot({path:`Import/_initial-loading/pendencias-${width}.png`,animations:'disabled'});
+ }
+ await vacancy.click();
+ const vacancySheet=page.getByRole('dialog',{name:/Ficha da vaga|Ficha do posto/});
+ await vacancySheet.waitFor();
+ assert.match(page.url(),/shiftId=urgent-vacancy/);
+ await page.goto(base+'/dashboard');await ready();
+ await file.click();
+ await page.getByRole('heading',{name:'Jair Morais de Paula',exact:true}).waitFor();
+ await page.waitForFunction(()=>document.activeElement?.id==='arquivo-document-0001');
+ await page.goto(base+'/dashboard');await ready();
+ await queue.getByRole('link',{name:'Abrir plantão',exact:true}).click();
+ await page.getByRole('dialog',{name:'Ficha do plantão'}).waitFor();
+ assert.match(page.url(),/shiftId=urgent-document-shift/);
+ checks.push('dashboard orders the rolling vacancy and doctor document, keeps direct links to every affected sheet, and fits 1440, 390 and 360 px');
  assert.ok(!calls.some(call=>/begin_doctor_access|invite|reset|release/i.test(call.name)));
  fs.writeFileSync('Import/_initial-loading/workspace-browser-results.json',JSON.stringify({checks,productionContacted:false},null,2));
 }

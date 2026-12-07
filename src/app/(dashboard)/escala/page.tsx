@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
@@ -156,6 +156,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const editGuard = useScheduleEdit();
   const today = localDate();
   const requestedShiftId = params.get('shiftId');
+  const openRequestedSheet = params.get('ficha') === '1';
   const requestedCoverage = params.get('coverage');
   const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date')! : today;
   const [date, setDate] = useState(initialDate);
@@ -430,6 +431,17 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setCashRequest('');
     setForm(shift || { coverageMode: adhoc ? 'adhoc' : 'regular', coverageReason: '', id: '', organizationId: orgId, unitId: resolvedUnit, sectorId: resolvedSector?.id || '', sector: resolvedSector?.name || '', specialty: resolvedSector?.primarySpecialty || '', doctorId: undefined, date: day, startTime: period?.startTime || resolvedSector?.defaultStartTime || '07:00', endTime: period?.endTime || resolvedSector?.defaultEndTime || '19:00', type: 'onsite', status: 'open', paymentStatus: 'pending', paymentFrequency: 'on_delivery', notes: '' });
   }
+  const openedFromLink = useRef(false);
+  const openLinkedShift = useEffectEvent((shift: Shift) => openShift(shift));
+  useEffect(() => {
+    if (!openRequestedSheet || !requestedShift || openedFromLink.current) return;
+    const timer = window.setTimeout(() => {
+      openedFromLink.current = true;
+      openLinkedShift(requestedShift);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [openRequestedSheet, requestedShift]);
+
   function specialtyChoices(id: string, sector?: Sector) {
     const unit = units.find(item => item.id === id);
     if (!unit) return [];

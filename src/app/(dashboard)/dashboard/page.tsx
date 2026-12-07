@@ -3,11 +3,14 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Clock3, type LucideIcon } from 'lucide-react';
+import DashboardPendingQueue from '@/components/DashboardPendingQueue';
 import OperationalIndicators, { useOperationalCounts } from '@/components/OperationalIndicators';
 import AttendanceIndicators from '@/components/schedule/AttendanceIndicators';
+import { useAvailableScheduleVacancies } from '@/components/schedule/useAvailableScheduleVacancies';
 import UserAvatar from '@/components/UserAvatar';
 import { coverageDays, coverageWeeks, dashboardAgenda, dashboardRange, dashboardShiftMatches, moveDashboardMonth, shiftScheduleHref, type DashboardPeriod } from '@/lib/dashboardOverview';
 import { coverageDate, coverageDuration, coverageGroups, summarizeRegisteredCoverage } from '@/lib/fractionalCoverage';
+import { urgentDashboardItems, vacanciesWithin24Hours } from '@/lib/dashboardPending';
 import { saoPauloDate } from '@/lib/financeState';
 import { canPerformAction, canViewPermission } from '@/lib/permissions';
 import { employmentLabels, localDate, shiftInterval } from '@/lib/scheduling';
@@ -257,10 +260,11 @@ function UpcomingPanel({ today, shifts, unitById, doctorById, filters }: {
   </section>;
 }
 
-function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence }: {
+function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence, queue }: {
   units: Unit[]; issues: DocumentOverview['issues']; canSeeDocuments: boolean;
   documentStatus?: { message: string; retry?: () => void };
   presence?: React.ReactNode;
+  queue?: React.ReactNode;
 }) {
   const [unit, setUnit] = useState('');
   const [specialty, setSpecialty] = useState('');
@@ -273,13 +277,15 @@ function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence
   const expired = filtered.reduce((sum, item) => sum + item.expired, 0);
   const nearExpiry = filtered.reduce((sum, item) => sum + item.nearExpiry, 0);
 
-  return <section id="pendencias" tabIndex={-1} aria-labelledby="pending-title" className="nv-panel self-start rounded-[1.375rem] p-4 sm:p-6">
+  return <section id="pendencias" tabIndex={-1} aria-labelledby="pending-title" className="nv-panel scroll-mt-24 self-start rounded-[1.375rem] p-4 sm:p-6">
     <h2 id="pending-title" className="nv-section-title">Pendências</h2>
+    {queue}
     {canSeeDocuments && documentStatus && <>
       <p role={documentStatus.retry ? 'alert' : 'status'} className="mt-3 text-sm">{documentStatus.message}</p>
       {documentStatus.retry && <button className="nv-button-secondary mt-3" onClick={documentStatus.retry}>Tentar novamente</button>}
     </>}
-    {canSeeDocuments && !documentStatus && <>
+    {canSeeDocuments && !documentStatus && <details open={!queue} className="mt-4 border-t border-border pt-3">
+      <summary className="min-h-10 cursor-pointer font-semibold">Documentação geral</summary>
       {issues.length > 0 && <details className="mt-3 rounded-lg border border-border px-3">
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium text-text-secondary">Filtrar documentação{(unit || specialty) && <span className="ml-2 text-xs text-primary">({Number(Boolean(unit)) + Number(Boolean(specialty))})</span>}</summary>
         <div className="grid gap-2 pb-3 min-[390px]:grid-cols-2">
@@ -305,9 +311,9 @@ function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence
         </Link></li>)}
       </ul> : <p className="rounded-lg bg-surface-muted/55 p-3 text-sm text-text-muted">Nenhum médico com pendência para os filtros selecionados.</p>}
       <div className="mt-2"><TextLink href={`/documentos?${docsQuery}`}>Ver pastas pendentes</TextLink></div>
-    </>}
+    </details>}
     {presence}
-    {!canSeeDocuments && !presence && <p className="mt-4 text-sm text-text-muted">Nenhuma fila de pendências disponível para este acesso.</p>}
+    {!canSeeDocuments && !queue && !presence && <p className="mt-4 text-sm text-text-muted">Nenhuma fila de pendências disponível para este acesso.</p>}
   </section>;
 }
 
@@ -341,17 +347,19 @@ function FinancePanel() {
 
 function DashboardContent({ organization }: { organization: string }) {
   const overview=useWorkspaceOverview();
-  const { doctors, units, sectors, shifts, currentUser } = useStore();
+  const { doctors, units, sectors, shifts, currentUser, workspaceRevision } = useStore();
   const canSeeSchedule = canViewPermission(currentUser, 'escala');
   const canSeeDoctors = canViewPermission(currentUser, 'medicos');
   const canSeeDocuments = canViewPermission(currentUser, 'documentos');
   const canSeeFinance = canViewPermission(currentUser, 'financeiro');
   const canSeeUnits = canViewPermission(currentUser, 'unidades');
   const canSeeSettings = canViewPermission(currentUser, 'configuracoes');
-  const [referenceTime] = useState(Date.now);
+  const [referenceTime, setReferenceTime] = useState(Date.now);
   const [scheduleFilters, setScheduleFilters] = useState<CoverageFilters>({ unit: '', specialty: '', employment: '' });
   useEffect(() => {
     if (window.location.hash === '#pendencias') document.getElementById('pendencias')?.scrollIntoView();
+    const timer = window.setInterval(() => setReferenceTime(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
   }, []);
   const today = localDate(new Date(referenceTime));
   const result = useOperationalCounts(organization, canSeeSchedule || canSeeDoctors);
@@ -359,6 +367,7 @@ function DashboardContent({ organization }: { organization: string }) {
   const orgDoctors = useMemo(() => doctors.filter(doctor => doctor.organizationId === organization), [doctors, organization]);
   const orgUnits = useMemo(() => units.filter(unit => unit.organizationId === organization), [units, organization]);
   const unitById = useMemo(() => new Map(orgUnits.map(unit => [unit.id, unit])), [orgUnits]);
+  const timeZones = useMemo(() => new Map(orgUnits.map(unit => [unit.id, unit.timeZone])), [orgUnits]);
   const doctorById = useMemo(() => new Map(orgDoctors.map(doctor => [doctor.id, doctor])), [orgDoctors]);
   const orgSectors = useMemo(() => sectors.filter(sector => sector.organizationId === organization), [sectors, organization]);
   const sectorById = useMemo(() => new Map(orgSectors.map(sector => [sector.id, sector])), [orgSectors]);
@@ -368,6 +377,14 @@ function DashboardContent({ organization }: { organization: string }) {
   const specialties = useMemo(() => [...new Set([...orgSectors.flatMap(sector => sector.specialties), ...orgShifts.map(shift => shift.specialty || ''), ...orgDoctors.map(doctor => doctor.specialty)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [orgDoctors, orgSectors, orgShifts]);
   const [todayCoverage] = useMemo(() => coverageDays(today, activeSectors, orgShifts, 1), [today, activeSectors, orgShifts]);
   const issues = overview.documents.data?.issues || [];
+  const available = useAvailableScheduleVacancies(canSeeSchedule ? organization : '', orgShifts, workspaceRevision);
+  const scheduledIssues = canSeeDocuments ? overview.documents.data?.scheduledIssues : undefined;
+  const urgentItems = useMemo(() => canSeeSchedule ? urgentDashboardItems(
+    vacanciesWithin24Hours(orgShifts, available.ids, referenceTime, timeZones), scheduledIssues || [], referenceTime) : [],
+  [canSeeSchedule, orgShifts, available.ids, referenceTime, timeZones, scheduledIssues]);
+  const queue = canSeeSchedule && <DashboardPendingQueue items={urgentItems} now={referenceTime} units={unitById} sectors={sectorById}
+    loading={available.loading || (canSeeDocuments && !overview.documents.data && !overview.documents.error)} error={available.error}
+    documentsUnavailable={canSeeDocuments && Boolean(overview.documents.error)} />;
   const presence = canPerformAction(currentUser,'escala','approve') && <AttendanceIndicators organization={organization} day={today}
     unit={scheduleFilters.unit} specialty={scheduleFilters.specialty} employment={scheduleFilters.employment}/>;
   const pendingDocumentStatus = !overview.documents.data ? { message:overview.documents.error || 'Carregando pendências…',
@@ -395,6 +412,7 @@ function DashboardContent({ organization }: { organization: string }) {
         </div>
       </section>}
       <OperationalIndicators today={today} gaps={todayCoverage.deficit} canSeeSchedule={canSeeSchedule} canSeeDoctors={canSeeDoctors} result={result} />
+      <PendingPanel units={orgUnits} issues={issues} canSeeDocuments={canSeeDocuments} documentStatus={pendingDocumentStatus} presence={presence} queue={queue} />
       {canSeeSchedule && <section aria-label="Cobertura e agenda de plantões" className="space-y-3">
         <ScheduleFilterBar units={orgUnits} specialties={specialties} filters={scheduleFilters} onFilter={setScheduleFilters}/>
         <div className="nv-overview-grid grid gap-4 lg:gap-5">
@@ -402,10 +420,7 @@ function DashboardContent({ organization }: { organization: string }) {
           <UpcomingPanel today={today} shifts={scheduleShifts} unitById={unitById} doctorById={doctorById} filters={scheduleFilters} />
         </div>
       </section>}
-      <div className="nv-overview-grid grid gap-4 lg:gap-5">
-        <PendingPanel units={orgUnits} issues={issues} canSeeDocuments={canSeeDocuments} documentStatus={pendingDocumentStatus} presence={presence}/>
-        {canSeeFinance && <FinancePanel />}
-      </div>
+      {canSeeFinance && <FinancePanel />}
     </> : <section id="pendencias"><EmptyState icon={Building2} title="Nenhuma empresa selecionada" detail="Selecione uma empresa disponível para acompanhar a operação." /></section>}
   </div>;
 }

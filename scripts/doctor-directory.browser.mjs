@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { directoryFixture } from './fixtures/doctor-directory.mjs';
 import { parseDirectoryQuery } from '../src/lib/doctorDirectory.ts';
+import { coverageClock, coverageLocalDate } from '../src/lib/coverageDraft.ts';
 const require=createRequire(import.meta.url);
 const { chromium }=await import(process.env.NVMED_PLAYWRIGHT_MODULE || pathToFileURL(path.join(homedir(),'AppData/Local/NVMed-Backups/LabTools/nvmed-playwright/node_modules/playwright-core/index.mjs')).href);
 const artifact=new URL('../Import/_doctor-directory/',import.meta.url);fs.mkdirSync(artifact,{recursive:true});
@@ -29,7 +30,7 @@ const medicalDocuments=Array.from({length:1354},(_,index)=>({id:`document-${Stri
 const profileShifts=[{id:'profile-shift',organization_id:org.id,doctor_id:doctors[0].id,unit_id:'unit-1',date:'2026-11-01',start_time:'07:00',end_time:'19:00',type:'onsite',status:'confirmed'}];
 let preferences=null,bulkFailure=false,slowQuery='',rqeRevision='rqes-initial',listingFailure=false,emptyDirectory=false,rejectUnscopedDocuments=false,profileDocumentFailure=false;
 const calls=[],reads=[],readRequests=[],mutations=[];
-const workspace={enabled:false,slowCompany:'',slowDate:'',failCompany:'',sessionReady:true,denyOrg:'',documentsSummaryFailure:false};
+const workspace={enabled:false,slowCompany:'',slowDate:'',failCompany:'',sessionReady:true,denyOrg:'',denyModule:'',documentsSummaryFailure:false};
 const workspaceToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const workspaceUnits=doctors[0].units.map(unit=>({...unit,organization_id:org.id,city:'Cidade fictícia',state:'SP',type:'hospital',status:'active'}));
 const workspaceOtherDoctor={...doctors[0],id:'doctor-company-b',organization_id:otherOrg.id,name:'Médica Fictícia Empresa B',linked_units:['unit-b']};
@@ -38,6 +39,14 @@ const workspaceShifts=[{...profileShifts[0],id:'historical-debt',date:'2024-02-1
  {...profileShifts[0],id:'current-shift',date:workspaceToday,sector_id:'sector-1'},
  {...profileShifts[0],id:'february-shift',date:'2024-02-10',sector_id:'sector-1'},
  {...profileShifts[0],id:'other-company-shift',organization_id:otherOrg.id,doctor_id:workspaceOtherDoctor.id,unit_id:'unit-b',date:workspaceToday}];
+const reference = Date.now();
+const queueZone = 'America/Sao_Paulo';
+function queueShift(id, hours, doctorId) {
+ const start=reference+hours*3_600_000, end=start+3_600_000;
+ return {...profileShifts[0],id,doctor_id:doctorId,sector_id:'sector-1',specialty:'Pediatria',status:doctorId?'confirmed':'open',
+  date:coverageLocalDate(start,queueZone),start_time:coverageClock(start,queueZone),end_time:coverageClock(end,queueZone),
+  approval_started_at:new Date(start).toISOString(),approval_ended_at:new Date(end).toISOString(),shift_time_zone:queueZone};
+}
 const mock=http.createServer(async(request,response)=>{
  response.setHeader('Access-Control-Allow-Origin',base);response.setHeader('Access-Control-Allow-Headers','*');response.setHeader('Access-Control-Allow-Methods','GET,POST,OPTIONS');response.setHeader('Content-Type','application/json');
  if(request.method==='OPTIONS'){response.end();return;}
@@ -57,7 +66,8 @@ const mock=http.createServer(async(request,response)=>{
   if(name==='nv_operational_counts')return send({today:workspaceToday,enrollments:0,exchanges:0,applications:0,checkins_pending:0});
   if(name==='nv_save_account_preferences'){preferences={theme:'light',sidebarCollapsed:true,density:'comfortable',scheduleView:'calendar',homePage:'',documentAlerts:true,applicationAlerts:true,doctorListing:{pageSize:25,sort:'name',descending:false,columns:['crm','specialty','contract','units','status','documents']},...preferences,...args.changes};return send(preferences);}
   if(name==='nv_session_ready')return send(workspace.sessionReady);
-  if(name==='nv_can_action')return send(args.org!==workspace.denyOrg);
+  if(name==='nv_can_action')return send(args.org!==workspace.denyOrg&&args.module!==workspace.denyModule);
+  if(name==='nv_schedule_available_vacancies')return send(args.org===org.id?['urgent-vacancy','later-vacancy']:[]);
   if(name==='nv_workspace_documents'){
    if(profileDocumentFailure&&args.target||workspace.documentsSummaryFailure&&!args.target)return send({code:'XX000',message:'private internal database error'},500);
    return send(medicalDocuments.filter(d=>d.organization_id===args.org&&(!args.target||d.doctor_id===args.target)&&(!args.after_id||d.id>args.after_id)).slice(0,args.page_limit||500));
@@ -129,7 +139,11 @@ try{
  const clear=async()=>{await metric('Total de médicos').click();await loaded();};
  if(process.env.NVMED_WORKSPACE_BROWSER==='1'){
   workspace.enabled=true;actor.type='saas_admin';actor.role='CEO';
-  org.settings.requiredDocuments=[{type:'unit_credential',name:'Credencial de unidade',required:true,unitIds:['unit-2']}];
+  org.settings.requiredDocuments=[{type:'unit_credential',name:'Credencial de unidade',required:true,unitIds:['unit-2']},
+   {type:'crm',name:'CRM para o plantão',required:true,specialties:['Pediatria'],unitIds:['unit-1']}];
+  workspaceSectors[0].specialties.push('Pediatria');
+  workspaceShifts.push(queueShift('urgent-vacancy',1,null),queueShift('urgent-document-shift',2,doctors[1].id),
+   queueShift('second-document-shift',30,doctors[1].id),queueShift('later-vacancy',26,null));
   const {runWorkspaceChecks}=await import('./workspace-loading.browser.mjs');
   await runWorkspaceChecks({page,base,org,otherOrg,calls,readRequests,checks,workspace,today:workspaceToday});
  }else{

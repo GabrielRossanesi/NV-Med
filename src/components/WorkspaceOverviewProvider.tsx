@@ -24,7 +24,8 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
   const [refresh, setRefresh] = useState(0);
   const reload = useCallback(() => setRefresh(value => value + 1), []);
   const permissions = JSON.stringify([user.type, user.role, user.additionalPermissions]);
-  const key = `${org}/${revision}/${refresh}/${workspaceDay()}/${permissions}`;
+  const showScheduledIssues = pathname === '/dashboard' && canViewPermission(user, 'documentos') && canViewPermission(user, 'escala');
+  const key = `${org}/${revision}/${refresh}/${workspaceDay()}/${permissions}/${showScheduledIssues}`;
   const needDocuments = (alertEnabled && canViewPermission(user, 'documentos'))
     || pathname === '/dashboard' && canViewPermission(user, 'documentos')
     || pathname === '/escala' && canViewPermission(user, 'escala');
@@ -36,7 +37,9 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
     let active = true;
     const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 25_000);
     const part = needDocuments && needFinance ? 'all' : needDocuments ? 'documents' : 'finance';
-    void fetch('/api/workspace/overview?' + new URLSearchParams({ org, part }), { cache: 'no-store', signal: controller.signal })
+    const query = new URLSearchParams({ org, part });
+    if (showScheduledIssues) query.set('scheduleImpacts', '1');
+    void fetch('/api/workspace/overview?' + query, { cache: 'no-store', signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error();
         const value = await response.json();
@@ -51,7 +54,7 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
         if (needFinance) setFinance({ key, error: 'Não foi possível consultar o resumo financeiro.' });
       }).finally(() => clearTimeout(timeout));
     return () => { active = false; controller.abort(); clearTimeout(timeout); };
-  }, [org, needDocuments, needFinance, key]);
+  }, [org, needDocuments, needFinance, key, showScheduledIssues]);
   useEffect(() => {
     if (!org || !needOperational) return;
     let active = true;

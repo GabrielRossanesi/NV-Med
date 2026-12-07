@@ -8,12 +8,12 @@ test('account, permissions and server-owned reports do not bootstrap operational
   const value=plan(path);for(const key of ['doctors','units','sectors','documents','users','shifts','audit','adminSummary'])assert.equal(value[key],false,`${path}: ${key}`);
  }
 });
-test('dashboard loads its displayed dates without documents or user accounts',()=>{
- const value=plan('/dashboard');assert.deepEqual(value.shifts,[{start:'2026-11-26',end:'2026-12-02'}]);assert.equal(value.documents,false);assert.equal(value.users,false);
+test('dashboard loads its displayed dates and the overnight vacancy boundary without documents or user accounts',()=>{
+ const value=plan('/dashboard');assert.deepEqual(value.shifts,[{start:'2026-11-25',end:'2026-12-02'}]);assert.equal(value.documents,false);assert.equal(value.users,false);
 });
 test('independent dashboard periods stay bounded and do not fill years between windows',()=>{
  const value=plan('/dashboard','',{coverage:{start:'2024-02-01',end:'2024-02-29'},agenda:{start:'2026-11-26',end:'2026-11-26'}});
- assert.deepEqual(value.shifts,[{start:'2024-02-01',end:'2024-02-29'},{start:'2026-11-26',end:'2026-11-26'}]);
+ assert.deepEqual(value.shifts,[{start:'2024-02-01',end:'2024-02-29'},{start:'2026-11-25',end:'2026-11-28'}]);
 });
 test('schedule includes overnight boundary dates and reacts to a different month',()=>{
  assert.deepEqual(plan('/escala','date=2026-11-26&view=week').shifts,[{start:'2026-11-22',end:'2026-11-30'}]);

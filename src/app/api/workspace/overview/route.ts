@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: 'Consulta indisponível.' }, { status: 403, headers });
   const reader = workspaceOverviewReader(client, org, request.signal, {
     documents: documentAccess.data === true, schedule: scheduleAccess.data === true, finance: part !== 'documents' && canFinance,
-  });
+  }, request.nextUrl.searchParams.get('scheduleImpacts') === '1' && part !== 'finance');
   try {
     if (part === 'documents') return Response.json(await reader.documents(), { headers });
     if (part === 'finance') return Response.json(await reader.finance(), { headers });

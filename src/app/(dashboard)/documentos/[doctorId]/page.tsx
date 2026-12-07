@@ -1,13 +1,13 @@
 'use client';
 /* eslint-disable @next/next/no-img-element */
 
-import { use, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, AlertTriangle, ArrowLeft, BriefcaseBusiness, Building2, CalendarClock, Download, ExternalLink, FileImage, FileText, FolderOpen, Grid2X2, History, List, LoaderCircle, ShieldCheck, X } from 'lucide-react';
 import MedicalDocumentUpload from '@/components/MedicalDocumentUpload';
 import AccessGuard from '@/components/AccessGuard';
 import { canEditPermission, canPerformAction } from '@/lib/permissions';
-import { documentStatusClasses, documentStatusLabels, documentStatusOrder, getDoctorCompliance } from '@/lib/documentCompliance';
+import { documentCardAnchor, documentFilesAnchor, documentStatusClasses, documentStatusLabels, documentStatusOrder, getDoctorCompliance } from '@/lib/documentCompliance';
 import { getDocumentGovernance } from '@/lib/documentGovernance';
 import { doctorContractModelLabels } from '@/lib/doctorProfile';
 import { getDoctorOperationalUnitIds } from '@/lib/doctorUnits';
@@ -48,6 +48,23 @@ export default function DoctorDocumentsPage({ params }: { params: Promise<{ doct
   const canEdit = canEditPermission(store.currentUser, 'documentos');
   const canApprove = canPerformAction(store.currentUser, 'documentos', 'approve');
   const canEditDoctor = canEditPermission(store.currentUser, 'medicos');
+  const folderDoctorId = doctor?.id;
+
+  useEffect(() => {
+    if (!folderDoctorId) return;
+    function focusLinkedDocument() {
+      let id: string;
+      try { id = decodeURIComponent(window.location.hash.slice(1)); }
+      catch { return; }
+      if (id !== documentFilesAnchor && !id.startsWith(documentCardAnchor(''))) return;
+      const target = document.getElementById(id) ?? document.getElementById(documentFilesAnchor);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+    }
+    focusLinkedDocument();
+    window.addEventListener('hashchange', focusLinkedDocument);
+    return () => window.removeEventListener('hashchange', focusLinkedDocument);
+  }, [folderDoctorId]);
 
   if (!doctor || !summary) {
     return <AccessGuard requiredPermission="documentos"><div className="py-20 text-center"><AlertCircle className="mx-auto h-9 w-9 text-danger"/><h1 className="mt-4 text-lg font-semibold">Pasta não encontrada</h1><p className="mt-1 text-sm text-text-muted">O médico não pertence à empresa ativa ou foi removido.</p><Link href="/documentos" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"><ArrowLeft size={15}/>Voltar para documentos</Link></div></AccessGuard>;
@@ -109,7 +126,7 @@ export default function DoctorDocumentsPage({ params }: { params: Promise<{ doct
 
         {!canEdit && <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm text-text-secondary"><ShieldCheck size={16} className="text-primary"/>Acesso somente para consulta. Arquivos, validade e situação não podem ser alterados.</p>}
 
-        <section>
+        <section id={documentFilesAnchor} tabIndex={-1} className="scroll-mt-24">
           <div className="mb-3 flex items-end justify-between"><div><h2 className="text-sm font-semibold text-text-primary">Arquivos do médico</h2><p className="mt-1 text-xs text-text-muted">Clique em um arquivo enviado para abrir a pré-visualização.</p></div><span className="text-xs text-text-muted">{doctorDocuments.length} itens</span></div>
           <div className={view === 'grid' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'overflow-hidden nv-panel divide-y divide-border'}>
             {doctorDocuments.map(document => {
@@ -118,7 +135,7 @@ export default function DoctorDocumentsPage({ params }: { params: Promise<{ doct
               const reviewNote = noteDrafts[document.id] ?? document.reviewNote ?? '';
               const reviewChanged = reviewStatus !== document.status || reviewNote !== (document.reviewNote || '');
               const showNoteEditor = reviewStatus === 'rejected' || Boolean(document.reviewNote) || noteEditors[document.id];
-              return <article key={document.id} className={`${view === 'grid' ? 'nv-panel p-4 transition hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-medium' : 'grid gap-4 p-4 md:grid-cols-[minmax(220px,1.3fr)_140px_190px_minmax(250px,1fr)] md:items-start'} group`}>
+              return <article key={document.id} id={documentCardAnchor(document.id)} tabIndex={-1} className={`${view === 'grid' ? 'nv-panel p-4 transition hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-medium' : 'grid gap-4 p-4 md:grid-cols-[minmax(220px,1.3fr)_140px_190px_minmax(250px,1fr)] md:items-start'} group scroll-mt-24 focus-visible:outline-2 focus-visible:outline-primary`}>
                 <button type="button" disabled={!document.filePath} onClick={() => preview(document)} className={`flex w-full min-w-0 items-start gap-3 text-left ${document.filePath ? 'cursor-pointer' : 'cursor-default'}`}><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${document.status === 'approved' ? 'bg-success/10 text-success' : document.status === 'expired' || document.status === 'rejected' ? 'bg-danger/10 text-danger' : 'bg-surface-muted text-text-muted'}`}>{document.filePath && medicalDocumentPreviewKind(document.filePath) === 'image' ? <FileImage size={19}/> : <FileText size={19}/>}</span><span className="min-w-0"><span className="block truncate text-sm font-semibold text-text-primary group-hover:text-primary">{document.name}</span><span className="mt-1 block truncate text-xs text-text-muted">{document.fileName || 'Arquivo não enviado'}</span>{document.uploadDate && <span className="mt-1 block text-[10px] text-text-muted">Enviado em {new Date(`${document.uploadDate}T12:00:00`).toLocaleDateString('pt-BR')} · versão {document.version || 1}</span>}</span></button>
                 <div className={view === 'grid' ? 'mt-4 flex items-center justify-between border-t border-border pt-3' : ''}><span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${documentStatusClasses[document.status]}`}>{documentStatusLabels[document.status]}</span>{view === 'grid' && document.filePath && <ExternalLink size={14} className="text-text-muted"/>}</div>
                 <div className={view === 'grid' ? 'mt-3' : ''}><label className="nv-label">Validade<input type="date" className="nv-input disabled:opacity-60" disabled={!canEdit} value={expiryValue} onChange={event => setExpiryDrafts(current => ({...current,[document.id]:event.target.value}))}/></label>{canEdit && expiryValue !== (document.expiryDate || '') && <button type="button" disabled={store.saving} onClick={() => saveExpiry(document)} className="mt-2 text-xs font-semibold text-primary hover:underline">Salvar validade</button>}</div>

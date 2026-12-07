@@ -1,5 +1,12 @@
 import type { DocumentRequirement, DocumentStatus, Doctor, MedicalDocument } from '@/types';
 
+export const documentFilesAnchor = 'arquivos-do-medico';
+export const documentCardAnchor = (id: string) => `arquivo-${id}`;
+
+export function doctorDocumentHref(doctorId: string, documentId?: string) {
+  return `/documentos/${encodeURIComponent(doctorId)}#${documentId ? encodeURIComponent(documentCardAnchor(documentId)) : documentFilesAnchor}`;
+}
+
 export const documentStatusLabels: Record<DocumentStatus, string> = {
   approved: 'Aprovado',
   analyzing: 'Em análise',

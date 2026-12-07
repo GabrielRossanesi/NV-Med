@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { coverageDays, coverageWeeks, dashboardAgenda, dashboardPayments, dashboardRange, dashboardShiftMatches, doctorsWithDocumentIssues, moveDashboardMonth } from '../src/lib/dashboardOverview.ts';
+import { documentsAffectingSchedule, urgentDashboardItems, vacanciesWithin24Hours } from '../src/lib/dashboardPending.ts';
 
 test('daily coverage preserves a regular deficit when a different turn is overstaffed', () => {
   const day = '2026-11-10';
@@ -88,4 +89,57 @@ test('agenda keeps overnight shifts in the daily view and lists each monthly shi
   const shifts = [last, { ...first, status: 'cancelled' }, first, night];
   assert.deepEqual(dashboardAgenda(shifts, '2026-11-01', '2026-11-01', true).map(item => item.id), ['night', 'first']);
   assert.deepEqual(dashboardAgenda(shifts, '2026-11-01', '2026-11-30', false).map(item => item.id), ['first', 'last']);
+});
+
+test('rolling vacancies use the allocation clock and include the 24-hour boundary across dates', () => {
+  const now = Date.parse('2026-12-07T14:00:00Z');
+  const shift = { id: 'boundary', unitId: 'unit', date: '2026-12-08', startTime: '10:00', endTime: '14:00', status: 'open' };
+  const shifts = [shift,
+    { ...shift, id: 'too-late', startTime: '10:01' },
+    { ...shift, id: 'paid', paymentStatus: 'paid' },
+    { ...shift, id: 'assigned', doctorId: 'doctor' },
+    { ...shift, id: 'cancelled', status: 'cancelled' },
+    { ...shift, id: 'unavailable' },
+    { ...shift, id: 'past', date: '2026-12-07', startTime: '09:50' },
+    { ...shift, id: 'fragment', coveragePost: { date: '2026-12-07', timeZone: 'America/Manaus',
+      segmentStartsAt: '2026-12-08T02:00:00Z', segmentEndsAt: '2026-12-08T03:00:00Z' } },
+  ];
+  const available = new Set(shifts.filter(item => !['unavailable', 'fragment'].includes(item.id)).map(item => item.id));
+  const vacancies = vacanciesWithin24Hours(shifts, available, now, new Map([['unit', 'America/Manaus']]));
+  assert.deepEqual(urgentDashboardItems(vacancies, [], now).map(item => [item.shift.id, item.shift.date]),
+    [['fragment', '2026-12-07'], ['boundary', '2026-12-08']]);
+});
+
+test('documents affect only applicable assignments, including validity during overnight shifts and missing files', () => {
+  const now = Date.parse('2026-12-07T14:00:00Z');
+  const doctor = { id: 'doctor', name: 'Pessoa de teste', specialty: 'Clínica', crmUf: 'SP' };
+  const shift = { id: 'night', doctorId: 'doctor', unitId: 'unit', specialty: 'Cirurgia', status: 'confirmed',
+    date: '2026-12-07', startTime: '19:00', endTime: '07:00' };
+  const requirements = [
+    { type: 'crm', name: 'CRM', required: true, states: ['SP'], specialties: ['Cirurgia'], unitIds: ['unit'] },
+    { type: 'rq_e', name: 'Certificado', required: true, specialties: ['Cirurgia'], unitIds: ['unit'] },
+    { type: 'no-renewal', name: 'Registro', required: true, annualRenewal: true, unitIds: ['unit'] },
+    { type: 'wrong-unit', required: true, unitIds: ['elsewhere'] },
+    { type: 'wrong-state', required: true, states: ['RJ'] },
+    { type: 'optional', required: false },
+  ];
+  const approved = { status: 'approved', filePath: 'synthetic/fixture.pdf' };
+  const files = new Map([['doctor', [{ ...approved, id: 'crm', type: 'crm', expiryDate: '2026-12-07' },
+    { ...approved, id: 'renewal', type: 'no-renewal' }]]]);
+  const issues = documentsAffectingSchedule([doctor], files, [
+    { ...shift, id: 'later', date: '2027-01-06', status: 'pending' }, shift,
+    { ...shift, id: 'yesterday', date: '2026-12-06' }, { ...shift, status: 'cancelled' },
+    { ...shift, status: 'completed' },
+  ], requirements, now);
+  assert.deepEqual(issues.map(item => [item.type, item.status, item.documentId, item.shifts.map(shift => shift.id)]), [
+    ['crm', 'expires_before_end', 'crm', ['night', 'later']], ['rq_e', 'not_sent', undefined, ['night', 'later']],
+    ['no-renewal', 'validity_missing', 'renewal', ['night', 'later']],
+  ]);
+  assert.doesNotMatch(JSON.stringify(issues), /synthetic\/fixture/);
+  const first = issues[0].shifts[0];
+  const vacancy = { ...first, id: 'vacancy', start: first.start - 60_000 };
+  const laterVacancy = { ...vacancy, id: 'later-vacancy', start: first.start + 60_000 };
+  assert.deepEqual(urgentDashboardItems([laterVacancy, vacancy], issues, now).map(item => item.shift.id),
+    ['vacancy', 'night', 'night', 'night', 'later-vacancy']);
+  assert.deepEqual(urgentDashboardItems([], issues, first.end).map(item => item.shift.id), ['later', 'later', 'later']);
 });

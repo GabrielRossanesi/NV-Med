@@ -50,7 +50,9 @@ export function workspacePlan(path: string, params: URLSearchParams, organizatio
     plan.doctors=true;plan.units=true;plan.sectors=true;
     const coverage = periods.coverage || { start:today, end:offsetWorkspaceDay(today,6) };
     const agenda = periods.agenda || { start:today, end:today };
-    plan.shifts=mergeWorkspacePeriods([coverage,agenda,{start:today,end:today}]);
+    // Include adjacent local dates for the rolling 24-hour vacancy window across unit time zones.
+    const vacancies = { start:offsetWorkspaceDay(today,-1), end:offsetWorkspaceDay(today,2) };
+    plan.shifts=mergeWorkspacePeriods([coverage,agenda,vacancies]);
   } else if (path === '/escala') {
     plan.doctors=true;plan.units=true;plan.sectors=true;
     const range = periods.main || workspacePeriod(date, ['day','week','month'].includes(params.get('view') || '') ? params.get('view')! : 'week');
