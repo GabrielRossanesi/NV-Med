@@ -18,9 +18,9 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://med.nvcore.com.br"),
   openGraph: {
     siteName: "NV Med",
-    images: [{ url: "/brand/med/og-v2.jpg", width: 1200, height: 630, alt: "NV Med" }],
+    images: [{ url: "/brand/med/og-v3.jpg", width: 1200, height: 630, alt: "NV Med" }],
   },
-  twitter: { card: "summary_large_image", images: ["/brand/med/og-v2.jpg"] },
+  twitter: { card: "summary_large_image", images: ["/brand/med/og-v3.jpg"] },
   title: "NV Med - Gestão Médica SaaS",
   description: "Plataforma multiempresas para gestão de equipes, plantões e documentos médicos.",
 };
