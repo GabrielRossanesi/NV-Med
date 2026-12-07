@@ -1,4 +1,6 @@
 'use client';
+
+import { BrandLogo } from '@/components/BrandLogo';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useStore } from '@/store/useStore';
@@ -13,7 +15,7 @@ export function useWorkspacePeriod(slot:string,range:WorkspacePeriod) {
   useEffect(()=>{request(slot,start&&end?{start,end}:null);return()=>request(slot,undefined);},[request,slot,start,end]);
 }
 const unavailable=async()=>{throw new Error('Atualize a tela para consultar os dados atuais.');};
-function Loading(){return <p role="status" className="py-6 text-sm text-text-secondary">Carregando dados da tela…</p>;}
+function Loading(){return <p role="status" className="flex items-center gap-3 py-6 text-sm text-text-secondary"><BrandLogo variant="monogram" size={24} label="" />Carregando dados da tela…</p>;}
 function Scope({children,path,organizationId}:{children:React.ReactNode;path:string;organizationId:string}) {
   const params=useSearchParams();
   const user=useStore(state=>state.currentUser);

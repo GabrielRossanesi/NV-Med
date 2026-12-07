@@ -1,3 +1,4 @@
+import brand from './brand.json' with { type: 'json' };
 import writeExcelFile, { type Cell, type SheetData } from 'write-excel-file/node';
 import { getCellAddress } from 'write-excel-file/utility';
 import { toCsv, type CsvValue } from './csv.ts';
@@ -106,7 +107,7 @@ function moneyTotal(value: string): Cell {
 }
 function sheet(name: string, columns: Column[], rows: ReportRow[], totals?: NonNullable<ReturnType<typeof summarizeReport>>['totals']) {
   const data: SheetData = [
-    columns.map(column => ({ value: column.label, type: String, backgroundColor: '#134E4A', textColor: '#FFFFFF', fontWeight: 'bold', height: 24 })),
+    columns.map(column => ({ value: column.label, type: String, backgroundColor: brand.navy, textColor: brand.white, fontWeight: 'bold', height: 24 })),
     ...rows.map(row => columns.map(column => excelCell(column, row))),
   ];
   if (totals) data.push(columns.map((column, index) =>
@@ -127,7 +128,7 @@ export function buildReportWorkbook(report: ShiftReport) {
     for (const [name, items] of [['Por médico', summary.doctors], ['Por unidade', summary.units], ['Por período', summary.months]] as const) {
       const data: SheetData = [
         ['Grupo', 'Plantões', 'Valor combinado', 'Valor pago', 'Saldo pendente'].map(value =>
-          ({ type: String, value, backgroundColor: '#134E4A', textColor: '#FFFFFF', fontWeight: 'bold', height: 24 })),
+          ({ type: String, value, backgroundColor: brand.navy, textColor: brand.white, fontWeight: 'bold', height: 24 })),
         ...items.map(item => [{ type: String, value: item.name }, { type: Number, value: item.count }, moneyTotal(item.agreed), moneyTotal(item.paid), moneyTotal(item.balance)] as Cell[]),
         [{ type: String, value: 'TOTAL', fontWeight: 'bold' }, { type: Number, value: financial.length }, moneyTotal(summary.totals.agreed), moneyTotal(summary.totals.paid), moneyTotal(summary.totals.balance)],
       ];

@@ -1,3 +1,4 @@
+import brand from './brand.json' with { type: 'json' };
 import writeExcelFile, { type Cell, type SheetData } from 'write-excel-file/node';
 import { toCsv } from './csv.ts';
 import { type CompanyFinanceReport } from './companyFinanceReport.ts';
@@ -106,7 +107,7 @@ export function companyReportWorkbook(type: CompanyFinanceReport, data: CompanyE
   const details = tables(type,data);
   const sheets = details.map(section => {
     const rows: SheetData = [
-      section.columns.map(column => ({ value: column.name, type: String, backgroundColor: '#134E4A', textColor: '#FFFFFF', fontWeight: 'bold' })),
+      section.columns.map(column => ({ value: column.name, type: String, backgroundColor: brand.navy, textColor: brand.white, fontWeight: 'bold' })),
       ...section.rows.map(row => section.columns.map((column): Cell => {
         const value = row[column.id];
         if (value == null) return null;

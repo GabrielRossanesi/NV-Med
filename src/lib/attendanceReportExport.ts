@@ -1,3 +1,4 @@
+import brand from './brand.json' with { type: 'json' };
 import writeExcelFile from 'write-excel-file/node';
 import { toCsv } from './csv.ts';
 import { attendanceOrigin, attendanceStatus, attendanceTime, type AttendanceReportRow } from './shiftAttendance.ts';
@@ -24,7 +25,7 @@ export function attendanceCsv(rows: AttendanceReportRow[]) {
 
 export async function attendanceWorkbook(rows: AttendanceReportRow[]) {
   return writeExcelFile([
-    columns.map(value => ({ value, type: String, backgroundColor: '#134E4A', textColor: '#FFFFFF', fontWeight: 'bold' })),
+    columns.map(value => ({ value, type: String, backgroundColor: brand.navy, textColor: brand.white, fontWeight: 'bold' })),
     ...rows.map(row => cells(row).map(value => value == null ? null : typeof value === 'number'
       ? { value, type: Number } : { value, type: String })),
   ], { sheet:'Presença', stickyRowsCount:1, columns:columns.map(() => ({ width:23 })) }).toBuffer();

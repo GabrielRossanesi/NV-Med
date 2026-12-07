@@ -1,8 +1,10 @@
 'use client';
 
+import { BrandLogo } from '@/components/BrandLogo';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Activity, ChevronDown, ClipboardCheck, FileCheck2, LoaderCircle } from 'lucide-react';
+import { ChevronDown, ClipboardCheck, FileCheck2, LoaderCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { logoutCurrentSession } from '@/lib/auth/logout';
 import { enrollmentStatusLabels, portalError, type EnrollmentStatus } from '@/lib/doctorPortal';
@@ -228,7 +230,7 @@ export default function PortalHome({ email, initialOrganization }: { email: stri
   const previous = enrollments?.find(item => item.organization_id === organization);
   return <main className="nv-content nv-portal-content mx-auto min-h-svh max-w-5xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-8 sm:py-10">
     <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5 max-md:pb-3">
-      <div><p className="flex items-center gap-2 text-sm font-semibold text-primary"><span className="grid size-8 place-items-center rounded-lg bg-primary/10"><Activity size={17} aria-hidden="true"/></span>NV Med</p><h1 className="nv-page-title mt-2">Portal do médico</h1></div>
+      <div><BrandLogo size={112} /><h1 className="nv-page-title mt-2">Portal do médico</h1></div>
       {email && <button className="nv-button-secondary" onClick={() => void logoutCurrentSession().catch(failure => setError(failure.message))}>Sair</button>}
     </header>
     {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}

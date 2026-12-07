@@ -1,7 +1,9 @@
 'use client';
 
+import { BrandLogo } from '@/components/BrandLogo';
+
 import { useEffect, useState } from 'react';
-import { Activity, Check, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Check, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getPasswordChecks, isStrongPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/passwordPolicy';
 import { withAbortTimeout, withPromiseTimeout } from '@/lib/requestTimeout';
@@ -102,7 +104,7 @@ export default function SetPasswordPage() {
   return (
     <main className="min-h-screen grid place-items-center bg-background p-5">
       <section className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-3"><Activity className="h-8 w-8 text-primary"/><span className="text-xl font-bold">NV Med</span></div>
+        <div className="mb-8"><BrandLogo size={136} /></div>
         <form onSubmit={save} className="space-y-5 rounded-2xl border border-border bg-card-bg p-7 shadow-soft sm:p-9">
           <div><h1 className="text-2xl font-semibold tracking-tight">Crie sua senha pessoal</h1><p className="mt-2 text-sm text-text-secondary">Substitua a senha temporária antes de acessar o painel.</p></div>
           {error && <p role="alert" className="rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>}

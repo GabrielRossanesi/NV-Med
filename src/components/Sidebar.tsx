@@ -1,12 +1,13 @@
 'use client';
 
+import { BrandLogo } from '@/components/BrandLogo';
+
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import {
-  Activity,
   Building,
   Building2,
   CalendarDays,
@@ -187,10 +188,10 @@ export default function Sidebar() {
         <div className={styles.brand}>
           <Link href="/dashboard" onNavigate={closeMenus} className={styles.brandLink} aria-label="NV Med — início" tabIndex={sidebarCollapsed ? -1 : undefined} aria-hidden={sidebarCollapsed}>
             <span className={styles.brandMark}>
-              <Activity className="h-5 w-5" aria-hidden="true" />
+              <BrandLogo variant="monogram" theme="dark" size={32} label="" />
             </span>
             <span className={styles.brandCopy} aria-hidden={sidebarCollapsed}>
-              <strong>NV Med</strong>
+              <BrandLogo variant="wordmark" size={67} label="" />
               <small>Gestão médica</small>
             </span>
           </Link>
@@ -204,7 +205,7 @@ export default function Sidebar() {
             title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
           >
             {sidebarCollapsed ? <>
-              <Activity className={styles.toggleBrandIcon} aria-hidden="true" />
+              <BrandLogo variant="monogram" theme="dark" size={32} className={styles.toggleBrandIcon} label="" />
               <PanelLeftOpen className={styles.toggleExpandIcon} aria-hidden="true" />
             </> : <PanelLeftClose className="pointer-events-none h-[18px] w-[18px]" aria-hidden="true" />}
           </button>

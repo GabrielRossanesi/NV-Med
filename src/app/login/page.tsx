@@ -1,10 +1,11 @@
 'use client';
 
+import { BrandLogo } from '@/components/BrandLogo';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Activity,
   ArrowRight,
   Building2,
   CalendarDays,
@@ -137,13 +138,10 @@ export default function LoginPage() {
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
           className="relative z-10 flex items-center gap-3"
         >
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-teal-300 text-[#06100f] shadow-[0_12px_40px_rgba(45,212,191,0.18)]">
-            <Activity size={23} strokeWidth={2.2} />
-          </span>
-          <span>
-            <span className="block text-lg font-semibold tracking-tight">NV Med</span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-200/70">Gestão médica</span>
-          </span>
+          <div>
+            <BrandLogo theme="dark" size={145} />
+            <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-200/70">Gestão médica</span>
+          </div>
         </motion.div>
 
         <div className="relative z-10 my-8 max-w-2xl">
@@ -229,13 +227,10 @@ export default function LoginPage() {
           className="w-full max-w-[27rem]"
         >
           <div className="mb-12 flex items-center gap-3 lg:hidden">
-            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#0f766e] text-white shadow-[0_12px_35px_rgba(15,118,110,0.18)]">
-              <Activity size={23} strokeWidth={2.2} />
-            </span>
-            <span>
-              <span className="block text-lg font-semibold tracking-tight">NV Med</span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-700">Gestão médica</span>
-            </span>
+            <div>
+              <BrandLogo theme="light" size={145} />
+              <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-700">Gestão médica</span>
+            </div>
           </div>
 
           <header className="mb-8">

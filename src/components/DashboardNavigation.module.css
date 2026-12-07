@@ -83,8 +83,7 @@
   justify-content: center;
   border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
   border-radius: var(--radius-2xl);
-  background: color-mix(in srgb, var(--primary) 12%, var(--sidebar-bg));
-  color: var(--primary);
+  background: var(--brand-navy);
 }
 
 .brandCopy {
@@ -137,6 +136,11 @@
   transition: opacity 150ms;
 }
 
+.toggleBrandIcon {
+  width: 32px;
+  height: auto;
+}
+
 .toggleExpandIcon {
   opacity: 0;
 }
@@ -163,8 +167,8 @@
   height: 44px;
   border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
   border-radius: var(--radius-2xl);
-  background: color-mix(in srgb, var(--primary) 12%, var(--sidebar-bg));
-  color: var(--primary);
+  background: var(--brand-navy);
+  color: var(--brand-white);
   opacity: 1;
 }
 

@@ -1,5 +1,7 @@
 'use client';
 
+import { BrandLogo } from '@/components/BrandLogo';
+
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -89,7 +91,7 @@ export default function Header() {
                 </select>
                 <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-0 text-text-muted" />
               </div>
-            ) : <p title={activeOrg?.name} className="truncate text-xs font-semibold text-text-primary sm:text-sm">{activeOrg?.name || 'NV Med'}</p>}
+            ) : <p title={activeOrg?.name} className="truncate text-xs font-semibold text-text-primary sm:text-sm">{activeOrg?.name || <BrandLogo variant="wordmark" size={60} />}</p>}
           </div>
         </div>
 

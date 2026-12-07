@@ -907,3 +907,16 @@ body, header, aside, .bg-card-bg, .bg-surface, .bg-surface-elevated, .border-bor
   .nv-dialog[open], .nv-content .animate-pulse { animation: none; }
   .nv-button, .nv-button-secondary { transition: none; }
 }
+
+/* Cores da identidade visual usadas somente na marca. */
+:root {
+  --brand-core: #1455FF;
+  --brand-hub: #7950FF;
+  --brand-med: #00C9B7;
+  --brand-navy: #08142D;
+  --brand-white: #FFFFFF;
+  --nv-brand-ink: var(--brand-navy);
+}
+.dark {
+  --nv-brand-ink: var(--brand-white);
+}

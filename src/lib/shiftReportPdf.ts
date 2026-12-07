@@ -1,4 +1,5 @@
 import { PDFDocument, PageSizes, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import brand from './brand.json' with { type: 'json' };
 import { financeStateLabels } from './financeState.ts';
 import { employmentLabel } from './scheduling.ts';
 import { formatReportMoney, summarizeReport } from './reportSummary.ts';
@@ -14,6 +15,13 @@ const muted = rgb(0.28, 0.35, 0.38);
 const accent = rgb(0.07, 0.31, 0.26);
 const paperTint = rgb(0.94, 0.97, 0.96);
 const white = rgb(1, 1, 1);
+const brandColor = (hex: string) => rgb(
+  Number.parseInt(hex.slice(1, 3), 16) / 255,
+  Number.parseInt(hex.slice(3, 5), 16) / 255,
+  Number.parseInt(hex.slice(5, 7), 16) / 255,
+);
+const brandNavy = brandColor(brand.navy);
+const brandTurquoise = brandColor(brand.color);
 const size = 8.8;
 const lineHeight = 12;
 const dateTime = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
@@ -94,7 +102,10 @@ export async function buildReportPdf(report: ShiftReport, options: ReportPdfOpti
   function newPage(section: string) {
     page = pdf.addPage([width, height]);
     y = height - 31;
-    draw('NV MED', margin, y, 10, bold, accent);
+    const markPosition = { x: margin, y: y + 9, scale: 0.29 };
+    page.drawSvgPath(brand.monogram.leading, { ...markPosition, color: brandNavy });
+    page.drawSvgPath(brand.monogram.accent, { ...markPosition, color: brandTurquoise });
+    draw(brand.name, margin + 35, y, 10, bold, brandNavy);
     y -= 26;
     draw(section, margin, y, 19, bold);
     y -= 20;
