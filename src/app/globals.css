@@ -100,8 +100,8 @@
 :root {
   --dashboard-wash: #EEEAF9;
   --alert-inverse: #FFFFFF;
-  --sidebar-text: #244D3D;
-  --sidebar-text-muted: #426653;
+  --sidebar-text: #343847;
+  --sidebar-text-muted: #5D6374;
   --background: #F6F5F9;
   --foreground: #222539;
   
@@ -143,8 +143,8 @@
   /* Component tokens */
   --card-bg: #FFFFFF;
   --card-border: var(--border);
-  --sidebar-bg: #C6DED3;
-  --sidebar-border: #AAC9B9;
+  --sidebar-bg: #EDEDF2;
+  --sidebar-border: #DBDEE6;
   --header-bg: #FCFBFE;
   --modal-bg: #FFFFFF;
   --table-bg: #FFFFFF;
@@ -176,24 +176,24 @@
 }
 
 .dark {
-  --dashboard-wash: #252438;
+  --dashboard-wash: var(--surface-muted);
   --alert-inverse: #281A23;
-  --sidebar-text: #D9EAE0;
-  --sidebar-text-muted: #ACCABD;
-  --background: #191A24;
-  --foreground: #F1EFF7;
+  --sidebar-text: var(--text-secondary);
+  --sidebar-text-muted: var(--text-muted);
+  --background: #18191D;
+  --foreground: #F2F3F5;
   
-  --surface: #22232F;
-  --surface-elevated: #292A37;
-  --surface-muted: #2D2E3E;
-  --border: #37394A;
-  --border-strong: #505269;
+  --surface: #202126;
+  --surface-elevated: #292A30;
+  --surface-muted: #24252A;
+  --border: #303137;
+  --border-strong: #464850;
   
   --primary: #62D4AD;
   --primary-hover: #83E1BF;
-  --secondary: #B0B1C5;
-  --muted: #2D2E3E;
-  --muted-foreground: #B0B1C5;
+  --secondary: var(--text-muted);
+  --muted: var(--surface-muted);
+  --muted-foreground: var(--text-muted);
   
   --accent: #C2B6F6;
   --success: #83D5A7;
@@ -206,34 +206,34 @@
   --info: #A8C2FC;
   
   /* Text tokens */
-  --text-primary: #F1EFF7;
-  --text-secondary: #D5D3E3;
-  --text-muted: #B0B1C5;
-  --text-inverse: #161823;
+  --text-primary: var(--foreground);
+  --text-secondary: #CDCFD6;
+  --text-muted: #A4A6B0;
+  --text-inverse: var(--background);
   
   /* State tokens */
   --state-hover: rgba(98, 212, 173, 0.08);
   --state-active: rgba(98, 212, 173, 0.16);
   --state-selected: rgba(98, 212, 173, 0.12);
-  --state-disabled: #292A37;
+  --state-disabled: var(--surface-elevated);
   --focus-ring: #62D4AD;
   
   /* Component tokens */
   --card-bg: var(--surface);
   --card-border: var(--border);
-  --sidebar-bg: #103B30;
-  --sidebar-border: #365D4D;
-  --header-bg: #20212C;
+  --sidebar-bg: #121316;
+  --sidebar-border: var(--border);
+  --header-bg: var(--background);
   --modal-bg: var(--surface-elevated);
   --table-bg: var(--surface);
-  --table-row-hover: #292A37;
-  --input-bg: #1B1C27;
-  --input-border: #55576E;
+  --table-row-hover: var(--surface-elevated);
+  --input-bg: var(--background);
+  --input-border: #727681;
   --calendar-bg: var(--surface);
   --calendar-day-bg: var(--surface);
-  --calendar-day-muted: #1B1C27;
+  --calendar-day-muted: var(--background);
   --calendar-today-bg: rgba(98, 212, 173, 0.12);
-  --badge-bg: #2D2E3E;
+  --badge-bg: var(--surface-muted);
   
   /* Shadows and depth */
   --shadow-soft: 0 2px 8px -1px rgba(0, 0, 0, 0.3), 0 1px 3px -1px rgba(0, 0, 0, 0.2);

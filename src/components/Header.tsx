@@ -98,7 +98,7 @@ export default function Header() {
         <nav aria-label="Atalhos da operação" className="nv-topbar-nav flex w-fit max-w-full items-center gap-0.5 rounded-[1.25rem] border border-border bg-surface p-1 shadow-soft">
           {navigation.filter(item => canViewPermission(currentUser, item.permission)).map(item => {
             const active = pathname === item.href || pathname.startsWith(item.href + '/');
-            const className = `inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-xs font-semibold transition-colors min-[390px]:px-2.5 sm:px-3.5 ${active ? 'bg-primary text-text-inverse' : 'text-text-secondary hover:bg-state-hover hover:text-primary'}`;
+            const className = `inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-xs font-semibold transition-colors min-[390px]:px-2.5 sm:px-3.5 ${active ? 'bg-primary text-text-inverse dark:bg-state-selected dark:text-primary' : 'text-text-secondary hover:bg-state-hover hover:text-primary'}`;
             if (pathname === '/dashboard' && item.href === '/dashboard#pendencias') {
               return <a key={item.href} href="#pendencias" className={className}>{item.label}</a>;
             }

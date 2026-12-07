@@ -5,7 +5,6 @@
   --navigation-radius: calc(var(--radius-2xl) + var(--radius-lg));
   --navigation-item-radius: var(--radius-2xl);
   --navigation-curve: 16px;
-  --navigation-border: color-mix(in srgb, var(--primary) 16%, var(--sidebar-border));
   --navigation-duration: 240ms;
   --navigation-easing: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -43,23 +42,18 @@
 }
 
 .sidebar {
-  --nv-brand-accent: var(--nv-brand-ink);
   position: fixed;
   inset: 12px auto 12px 12px;
   z-index: 30;
   display: none;
   width: var(--navigation-width);
   flex-direction: column;
-  border: 1px solid var(--navigation-border);
+  border: 1px solid var(--sidebar-border);
   border-right: 0;
   border-radius: var(--navigation-radius) 0 0 var(--navigation-radius);
   background: var(--sidebar-bg);
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--surface-elevated) 30%, transparent);
   transition: width var(--navigation-duration) var(--navigation-easing), background-color 200ms, border-color 200ms;
-}
-
-:global(.dark) .sidebar {
-  --nv-brand-accent: var(--brand-med);
 }
 
 .brand {
