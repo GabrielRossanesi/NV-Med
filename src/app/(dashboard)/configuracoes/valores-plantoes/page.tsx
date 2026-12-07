@@ -5,12 +5,25 @@ import Link from 'next/link';
 import { Plus } from 'lucide-react';
 import Dialog from '@/components/Dialog';
 import { useShiftRates } from '@/components/schedule/ShiftFinancialDetails';
+import ShiftRateSimulator, { ShiftRateScenarios } from '@/components/schedule/ShiftRateSimulator';
 import { canEditPermission, canViewPermission } from '@/lib/permissions';
-import { formatHourlyInput, formatShiftMoney, parseHourlyCents, rateDurationMinutes, rateScopeLabel, shiftTypeLabels } from '@/lib/shiftPricing';
+import { sectorCoveragePeriods } from '@/lib/scheduling';
+import { formatHourlyInput, formatShiftMoney, parseHourlyCents, rateDurationMinutes, rateScopeLabel, sameShiftRateScope, shiftTypeLabels } from '@/lib/shiftPricing';
 import { notify } from '@/lib/notifications';
 import { saveShiftRate } from '@/services/supabaseService';
 import { useStore } from '@/store/useStore';
-import type { ShiftRateRow } from '@/types';
+import type { CoveragePeriodKind, ShiftRateRow, ShiftType } from '@/types';
+
+function initialRateDraft(rule?: ShiftRateRow) {
+  const turn: CoveragePeriodKind | '' = rule?.turn ?? '';
+  const type: ShiftType | '' = rule?.shift_type ?? '';
+  return {
+    unit: rule?.unit_id ?? '', sector: rule?.sector_id ?? '', specialty: rule?.specialty ?? '',
+    turn, type, exactDuration: rule?.duration_minutes != null,
+    hours: String(Math.floor((rule?.duration_minutes ?? 0) / 60)), minutes: String((rule?.duration_minutes ?? 0) % 60),
+    amount: rule?.hourly_cents != null ? formatHourlyInput(rule.hourly_cents) : '', active: rule?.active ?? true,
+  };
+}
 
 function RateSettings({ organization, canEdit }: { organization: string; canEdit: boolean }) {
   const formId = useId();
@@ -21,37 +34,43 @@ function RateSettings({ organization, canEdit }: { organization: string; canEdit
   const { rates: rateRows, error, ready, reload } = useShiftRates(organization, true);
   const rates = rateRows.filter(rule => rule.hourly_cents != null || rule.amount_cents != null);
   const [editing, setEditing] = useState<ShiftRateRow | 'new' | null>(null);
-  const [unit, setUnit] = useState('');
-  const [sector, setSector] = useState('');
+  const [draft, setDraft] = useState(() => initialRateDraft());
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
-  const [exactDuration, setExactDuration] = useState(false);
   const existing = editing && editing !== 'new' ? editing : undefined;
-  const specialties = [...new Set([...(company?.settings.specialties || []), ...companySectors.flatMap(item => item.specialties), existing?.specialty || ''].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const specialties = [...new Set([...(company?.settings.specialties || []), ...companyUnits.flatMap(item => item.specialties),
+    ...companySectors.flatMap(item => [...item.specialties, item.primarySpecialty || '']), ...rates.map(rule => rule.specialty || '')].filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const amount = parseHourlyCents(draft.amount);
+  const duration = draft.exactDuration ? rateDurationMinutes(draft.hours, draft.minutes) : null;
+  const draftScope = { unit_id: draft.unit || null, sector_id: draft.sector || null, specialty: draft.specialty || null,
+    turn: draft.turn || null, shift_type: draft.type || null, duration_minutes: duration };
+  const duplicate = rateRows.some(rule => rule.id !== existing?.id && !rule.post_default && sameShiftRateScope(rule, draftScope));
+  const draftRule = amount != null && (!draft.exactDuration || duration != null) && !duplicate
+    ? { ...draftScope, id: existing?.id || 'draft-rate', organization_id: organization, hourly_cents: amount, amount_cents: null, active: draft.active }
+    : undefined;
+  const draftSector = companySectors.find(item => item.id === draft.sector && item.unitId === draft.unit);
+  const draftTurn = draft.turn || 'day';
+  const draftStart = (draftSector && sectorCoveragePeriods(draftSector).find(period => period.kind === draftTurn)?.startTime)
+    || (draftTurn === 'night' ? '19:00' : '07:00');
 
   function edit(rule: ShiftRateRow | 'new') {
     setEditing(rule);
-    setUnit(rule === 'new' ? '' : rule.unit_id || '');
-    setSector(rule === 'new' ? '' : rule.sector_id || '');
+    setDraft(initialRateDraft(rule === 'new' ? undefined : rule));
     setFailure('');
-    setExactDuration(rule !== 'new' && rule.duration_minutes != null);
   }
 
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canEdit || !editing || busy) return;
     setFailure('');
-    const fields = new FormData(event.currentTarget);
-    const amount = parseHourlyCents(String(fields.get('amount') || ''));
     if (amount === null) return setFailure('Informe um valor por hora maior que zero em reais, com até duas casas decimais.');
-    const duration = exactDuration ? rateDurationMinutes(String(fields.get('hours')), String(fields.get('minutes'))) : null;
-    if (exactDuration && duration == null) return setFailure('Informe uma duração de até 24 horas.');
+    if (draft.exactDuration && duration == null) return setFailure('Informe uma duração de até 24 horas.');
+    if (duplicate) return setFailure('Já existe uma regra para este recorte. Edite a regra cadastrada.');
     setBusy(true);
     try {
       await saveShiftRate(organization, existing?.id || null, {
-        unit_id: unit || null, sector_id: sector || null, specialty: String(fields.get('specialty') || '') || null,
-        duration_minutes: duration, shift_type: (fields.get('type') || null) as ShiftRateRow['shift_type'],
-        turn: (fields.get('turn') || null) as ShiftRateRow['turn'], hourly_cents: amount, active: fields.has('active'),
+        ...draftScope, hourly_cents: amount, active: draft.active,
       });
       setEditing(null);
       notify.success('Regra financeira salva');
@@ -69,6 +88,7 @@ function RateSettings({ organization, canEdit }: { organization: string; canEdit
       </div>
       {canEdit && <button className="nv-button" type="button" onClick={() => edit('new')} disabled={!ready}><Plus size={17} aria-hidden="true" /> Nova regra</button>}
     </header>
+    <ShiftRateSimulator {...{ organization, ready, error, specialties }} rates={rateRows} units={companyUnits} sectors={companySectors} />
     <section className="nv-panel space-y-3 p-4 sm:p-5" aria-label="Valores padrão cadastrados">
       <p className="text-sm text-text-secondary">O posto tem prioridade sobre a unidade, seguida da empresa. Dentro de cada nível, o sistema prioriza especialidade, turno, duração e modalidade assistencial, nessa ordem.</p>
       {error && <p role="alert" className="text-sm text-danger">{error} <button type="button" className="font-semibold underline" onClick={reload}>Tentar novamente</button></p>}
@@ -94,34 +114,45 @@ function RateSettings({ organization, canEdit }: { organization: string; canEdit
       <form id={formId} className="space-y-4" onSubmit={save} aria-busy={busy}>
         <fieldset className="space-y-4" disabled={busy}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="nv-label">Unidade<select className="nv-input" value={unit} onChange={event => { setUnit(event.target.value); setSector(''); }}>
+            <label className="nv-label">Unidade<select className="nv-input" value={draft.unit} onChange={event => setDraft({ ...draft, unit: event.target.value, sector: '' })}>
               <option value="">Todas as unidades</option>{companyUnits.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label>
-            <label className="nv-label">Posto<select className="nv-input" value={sector} disabled={!unit} onChange={event => setSector(event.target.value)}>
-              <option value="">Todos os postos</option>{companySectors.filter(item => item.unitId === unit).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            <label className="nv-label">Posto<select className="nv-input" value={draft.sector} disabled={!draft.unit} onChange={event => setDraft({ ...draft, sector: event.target.value })}>
+              <option value="">Todos os postos</option>{companySectors.filter(item => item.unitId === draft.unit).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select></label>
-            <label className="nv-label">Especialidade<select className="nv-input" name="specialty" defaultValue={existing?.specialty || ''}>
+            <label className="nv-label">Especialidade<select className="nv-input" value={draft.specialty} onChange={event => setDraft({ ...draft, specialty: event.target.value })}>
               <option value="">Todas as especialidades</option>{specialties.map(item => <option key={item}>{item}</option>)}
             </select></label>
-            <label className="nv-label">Turno<select className="nv-input" name="turn" defaultValue={existing?.turn || ''}><option value="">Qualquer turno</option><option value="day">Diurno</option><option value="night">Noturno</option></select></label>
-            <label className="nv-label">Duração do plantão (horas)<select className="nv-input" value={exactDuration ? 'exact' : 'any'} onChange={event => setExactDuration(event.target.value === 'exact')}>
+            <label className="nv-label">Turno<select className="nv-input" value={draft.turn} onChange={event => setDraft({ ...draft, turn: event.target.value as typeof draft.turn })}><option value="">Qualquer turno</option><option value="day">Diurno</option><option value="night">Noturno</option></select></label>
+            <label className="nv-label">Duração do plantão (horas)<select className="nv-input" value={draft.exactDuration ? 'exact' : 'any'} onChange={event => setDraft({ ...draft, exactDuration: event.target.value === 'exact' })}>
               <option value="any">Qualquer duração</option><option value="exact">Duração específica</option>
             </select></label>
-            <label className="nv-label">Modalidade assistencial<select className="nv-input" name="type" defaultValue={existing?.shift_type || ''}>
+            <label className="nv-label">Modalidade assistencial<select className="nv-input" value={draft.type} onChange={event => setDraft({ ...draft, type: event.target.value as typeof draft.type })}>
               <option value="">Todas as modalidades</option>{Object.entries(shiftTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select></label>
           </div>
-          <fieldset className={exactDuration ? 'grid grid-cols-2 gap-3' : 'hidden'} aria-label="Duração específica">
-            <label className="nv-label">Horas<input className="nv-input" name="hours" type="number" inputMode="numeric" min={0} max={24} step={1} required={exactDuration} disabled={!exactDuration} defaultValue={Math.floor((existing?.duration_minutes ?? 0) / 60)} /></label>
-            <label className="nv-label">Minutos adicionais<input className="nv-input" name="minutes" type="number" inputMode="numeric" min={0} max={59} step={1} required={exactDuration} disabled={!exactDuration} defaultValue={(existing?.duration_minutes ?? 0) % 60} /></label>
-          </fieldset>
+          {draft.exactDuration && <fieldset className="grid grid-cols-2 gap-3" aria-label="Duração específica">
+            <label className="nv-label">Horas<input className="nv-input" type="number" inputMode="numeric" min={0} max={24} step={1} required value={draft.hours} onChange={event => setDraft({ ...draft, hours: event.target.value })} /></label>
+            <label className="nv-label">Minutos adicionais<input className="nv-input" type="number" inputMode="numeric" min={0} max={59} step={1} required value={draft.minutes} onChange={event => setDraft({ ...draft, minutes: event.target.value })} /></label>
+          </fieldset>}
           {existing?.hourly_cents == null && existing?.amount_cents != null && <p className="text-sm text-warning">Confira o valor anterior de {formatShiftMoney(existing.amount_cents)} e informe o valor por hora.</p>}
-          <label className="nv-label">Valor por hora (R$)<input className="nv-input" name="amount" inputMode="decimal" placeholder="0,00" required maxLength={16}
-            defaultValue={existing?.hourly_cents != null ? formatHourlyInput(existing.hourly_cents) : ''}
-            onBlur={event => { const cents = parseHourlyCents(event.target.value); if (cents != null) event.target.value = formatHourlyInput(cents); }} /></label>
-          <label className="flex min-h-10 items-center gap-2 text-sm"><input name="active" type="checkbox" defaultChecked={existing?.active ?? true} /> Regra ativa</label>
+          <label className="nv-label">Valor por hora (R$)<input className="nv-input" inputMode="decimal" placeholder="0,00" required maxLength={16}
+            value={draft.amount} onChange={event => setDraft({ ...draft, amount: event.target.value })}
+            onBlur={() => { if (amount != null) setDraft(current => ({ ...current, amount: formatHourlyInput(amount) })); }} /></label>
+          <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={draft.active} onChange={event => setDraft({ ...draft, active: event.target.checked })} /> Regra ativa</label>
           {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
         </fieldset>
+        <details className="rounded-lg border border-border px-3">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Simular antes de salvar</summary>
+          <div className="pb-3">
+            {draftRule ? <ShiftRateScenarios organization={organization} rates={[...rateRows.filter(rule => rule.id !== draftRule.id), draftRule]}
+              units={companyUnits} sectors={companySectors} unitId={draft.unit} sector={draftSector} specialty={draft.specialty || draftSector?.primarySpecialty || ''}
+              type={draft.type || 'onsite'} start={draftStart} draftId={draftRule.id} />
+              : <p className="text-sm text-text-secondary">{amount == null ? 'Informe um valor por hora válido para simular.'
+                : draft.exactDuration && duration == null ? 'Informe uma duração válida para simular.'
+                  : 'Já existe uma regra para este recorte. Edite a regra cadastrada.'}</p>}
+          </div>
+        </details>
       </form>
     </Dialog>}
   </div>;

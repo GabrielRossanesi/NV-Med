@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { agreementForecast, allocationMinutes, buildAgreementSelection, buildRequiredPjAgreement, chooseShiftRate, formatHourlyInput, formatShiftDuration, initialAgreementDraft, parseHourlyCents, parseMoneyCents, proratedCents, rateDurationMinutes, sectorFinanceDefaults } from '../src/lib/shiftPricing.ts';
+import { agreementForecast, allocationMinutes, buildAgreementSelection, buildRequiredPjAgreement, chooseShiftRate, formatHourlyInput, formatShiftDuration, initialAgreementDraft, parseHourlyCents, parseMoneyCents, proratedCents, rateDurationMinutes, sectorFinanceDefaults, simulateShiftRate } from '../src/lib/shiftPricing.ts';
 
 const shift = { organizationId: 'a', unitId: 'u', sectorId: 's', doctorId: 'd', specialty: 'Cirurgia', date: '2026-11-29', startTime: '19:00', endTime: '07:00', type: 'onsite' };
 const general = { id: 'general', organization_id: 'a', hourly_cents: 7917, amount_cents: 95000, active: true };
@@ -100,6 +100,32 @@ test('forecast uses the allocation duration and rounds once to cents', () => {
   assert.equal(allocationMinutes({ ...shift, date:'2026-03-08', startTime:'00:00', endTime:'06:00' }, 'America/New_York'), 300);
   assert.equal(allocationMinutes({ ...shift, date:'2026-03-08', startTime:'02:30', endTime:'06:00' }, 'America/New_York'), undefined);
   assert.equal(proratedCents(12501, 1), 208);
+});
+
+test('tariff simulator resolves the same winner as scheduling for each synthetic segment', () => {
+  const hourly = { ...general, hourly_cents: 12500 };
+  const night = { ...post, duration_minutes: 360, hourly_cents: 13000 };
+  const rates = [hourly, night, { ...night, organization_id: 'other', hourly_cents: 99999 }];
+  for (const [startTime, endTime, turn, duration_minutes, cents] of [
+    ['07:00', '19:00', 'day', 720, 150000], ['07:00', '13:30', 'day', 390, 81250],
+    ['13:00', '19:00', 'day', 360, 75000], ['19:00', '01:00', 'night', 360, 78000],
+  ]) {
+    const result = simulateShiftRate(rates, 'a', { unit_id: 'u', sector_id: 's', specialty: 'Cirurgia', shift_type: 'onsite', turn, duration_minutes });
+    assert.equal(result.kind, 'applied');
+    assert.deepEqual(result.rate, chooseShiftRate(rates, { ...shift, startTime, endTime }));
+    assert.equal(result.rate.amount_cents, cents);
+  }
+});
+
+test('tariff simulator explains restrictions without treating unavailable or foreign rules as prices', () => {
+  const scope = { ...post, duration_minutes: 390 };
+  const unavailable = { ...post, duration_minutes: 390, active: false, hourly_cents: null };
+  for (const minutes of [390, 360]) {
+    const result = simulateShiftRate([post], 'a', { ...scope, duration_minutes: minutes });
+    assert.deepEqual(result, { kind: 'unmatched', rule: post, mismatches: ['duration_minutes'] });
+  }
+  assert.deepEqual(simulateShiftRate([post, unavailable], 'a', scope), { kind: 'unmatched', rule: unavailable, mismatches: [] });
+  assert.deepEqual(simulateShiftRate([{ ...post, organization_id: 'other' }], 'a', scope), { kind: 'empty' });
 });
 
 test('saved hourly rate survives rule changes and a differentiated total stays fixed', () => {

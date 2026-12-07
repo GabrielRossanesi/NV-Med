@@ -217,9 +217,43 @@ try {
   }
 
   if (pricingOnly) {
+    rateRows[0].duration_minutes = 720;
     await page.goto(`${pageUrl}/configuracoes/valores-plantoes`);
     await page.getByRole('heading',{name:'Valores de plantões'}).waitFor();
     await page.getByText(/125,00\/h/).waitFor();
+    const simulator = page.getByRole('region',{name:'Simulador de tarifas'});
+    const full = simulator.getByRole('region',{name:'Plantão de 12h',exact:true});
+    const fractional = simulator.getByRole('region',{name:'Plantão de 6h30',exact:true});
+    const split = simulator.getByRole('region',{name:'Dois trechos de 6h',exact:true});
+    await simulator.getByRole('combobox',{name:'Unidade',exact:true}).selectOption(unit.id);
+    await full.getByText(/1\.500,00/).waitFor();
+    await full.getByText('Regra aplicada',{exact:true}).waitFor();
+    await fractional.getByText('A regra exige 12 horas. Este trecho tem 6h30min.').waitFor();
+    assert.equal(await split.getByText('A regra exige 12 horas. Este trecho tem 6 horas.').count(),2);
+    assert.equal(await rateWrites.length,0);
+    await capture('00-simulador-1440');
+
+    rateRows[0].duration_minutes = null;
+    rateRows.push({ ...rateRows[0], id:'hourly-night', turn:'night', duration_minutes:360, hourly_cents:13000 });
+    await page.reload();
+    await simulator.getByRole('combobox',{name:'Unidade',exact:true}).selectOption(unit.id);
+    await simulator.getByRole('combobox',{name:'Posto',exact:true}).selectOption(sector.id);
+    await simulator.getByLabel('Início dos cenários').fill('13:00');
+    await fractional.getByText(/812,50/).waitFor();
+    await split.getByText(/750,00/).waitFor();
+    await split.getByText(/780,00/).waitFor();
+    await split.getByText('19:00–01:00',{exact:true}).waitFor();
+    for (const width of [390,360]) {
+      await page.setViewportSize({width,height:844});
+      assert.equal(await simulator.evaluate(element => element.scrollWidth <= element.clientWidth),true);
+      await split.evaluate(element => element.scrollIntoView({block:'end'}));
+      await capture(`00-simulador-${width}`);
+    }
+    await page.setViewportSize({width:1440,height:1000});
+    assert.equal(rateWrites.length,0);
+    rateRows.pop();
+    checks.push('simulador de 12h, 6h30 e dois trechos de 6h, diagnóstico de duração e mudança de turno à noite');
+
     await page.getByRole('button',{name:'Nova regra'}).click();
     const rule = page.locator('dialog[open]').filter({hasText:'Nova regra financeira'});
     await rule.getByRole('combobox',{name:'Unidade',exact:true}).selectOption(unit.id);
@@ -227,13 +261,18 @@ try {
     await rule.getByLabel('Horas',{exact:true}).fill('6');
     await rule.getByLabel('Minutos adicionais').fill('30');
     await rule.getByLabel('Valor por hora (R$)').fill('1.250,10');
-    assert.equal(await rule.getByText(/simula|720 minutos/i).count(),0);
+    await rule.getByText('Simular antes de salvar',{exact:true}).click();
+    const draftScenario = rule.getByRole('region',{name:'Plantão de 6h30',exact:true});
+    await draftScenario.getByText('Regra em edição',{exact:true}).waitFor();
+    await draftScenario.getByText(/8\.125,65/).waitFor();
+    assert.equal(rateWrites.length,0);
     await capture('01-regra-fracionada-claro');
     await rule.getByRole('button',{name:'Salvar regra'}).click();
-    await page.getByText(/1\.250,10\/h/).waitFor();
+    const savedRates = page.getByRole('region',{name:'Valores padrão cadastrados'});
+    await savedRates.getByText(/1\.250,10\/h/).waitFor();
     assert.equal(rateWrites[0].rule.duration_minutes,390);
     assert.equal(rateWrites[0].rule.hourly_cents,125010);
-    await page.getByRole('listitem').filter({hasText:'6h30min'}).getByRole('button',{name:'Editar regra'}).click();
+    await savedRates.getByRole('listitem').filter({hasText:'6h30min'}).getByRole('button',{name:'Editar regra'}).click();
     const edit = page.locator('dialog[open]').filter({hasText:'Editar regra financeira'});
     assert.equal(await edit.getByLabel('Horas',{exact:true}).inputValue(),'6');
     assert.equal(await edit.getByLabel('Minutos adicionais').inputValue(),'30');

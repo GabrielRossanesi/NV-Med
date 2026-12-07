@@ -44,6 +44,14 @@ export function rateDurationMinutes(hours: string, minutes: string) {
 export const proratedCents = (hourly: number, minutes: number) => Math.round(hourly * minutes / 60);
 
 const rateFields = ['sector_id', 'unit_id', 'specialty', 'turn', 'duration_minutes', 'shift_type'] as const;
+type RateField = (typeof rateFields)[number];
+
+const rateMatchesField = (rate: ShiftRateScope, scope: ShiftRateScope, field: RateField) =>
+  rate[field] == null || rate[field] === scope[field];
+
+export function sameShiftRateScope(rate: ShiftRateScope, scope: ShiftRateScope) {
+  return rateFields.every(field => rate[field] === scope[field]);
+}
 
 export function sectorFinanceDefaults(rates: ShiftRateRow[], sectorId?: string): SectorFinanceDefaults {
   const scoped = rates.filter(item => item.post_default && item.active && item.sector_id === sectorId);
@@ -56,25 +64,42 @@ export function sectorFinanceDefaults(rates: ShiftRateRow[], sectorId?: string):
 export function chooseShiftRate(rates: ShiftRateRow[], shift: Shift, sector?: Pick<Sector, 'coveragePeriods' | 'defaultStartTime' | 'defaultEndTime' | 'requiredDoctors'>, doctorSpecialty?: string, zone?: string, fullDay?: boolean) {
   const duration = allocationMinutes(shift, zone, fullDay);
   if (duration == null) return undefined;
-  const context: ShiftRateScope = {
+  return resolveShiftRate(rates, shift.organizationId, {
     sector_id: shift.sectorId || null,
     unit_id: shift.unitId || null,
     specialty: shift.specialty || doctorSpecialty || null,
     turn: coverageKindForShift({ ...shift, coveragePost: undefined }, sector ? sectorCoveragePeriods(sector) : []),
     duration_minutes: duration,
     shift_type: shift.type,
-  };
+  });
+}
+
+function resolveShiftRate(rates: ShiftRateRow[], organization: string, scope: ShiftRateScope & { duration_minutes: number }) {
   let winner: ShiftRate | undefined;
   let best = -1;
   for (const rate of rates) {
-    if (rate.hourly_cents == null || !rate.active || rate.organization_id !== shift.organizationId || !rateFields.every(field => rate[field] == null || rate[field] === context[field])) continue;
+    if (rate.hourly_cents == null || !rate.active || rate.organization_id !== organization
+      || !rateFields.every(field => rateMatchesField(rate, scope, field))) continue;
     const score = rateFields.reduce((value, field) => value * 2 + Number(rate[field] != null), 0) * 2 + Number(!rate.post_default);
     if (score > best) {
-      winner = { ...rate, hourly_cents: rate.hourly_cents, amount_cents: proratedCents(rate.hourly_cents, duration) };
+      winner = { ...rate, hourly_cents: rate.hourly_cents, amount_cents: proratedCents(rate.hourly_cents, scope.duration_minutes) };
       best = score;
     }
   }
   return winner;
+}
+
+export function simulateShiftRate(rates: ShiftRateRow[], organization: string, scope: ShiftRateScope & { duration_minutes: number }) {
+  const rate = resolveShiftRate(rates, organization, scope);
+  if (rate) return { kind: 'applied', rate } as const;
+
+  const candidates = rates.filter(rule => rule.organization_id === organization && (rule.hourly_cents != null || rule.amount_cents != null))
+    .map(rule => ({ rule, mismatches: rateFields.filter(field => !rateMatchesField(rule, scope, field)) }));
+  const closest = candidates.find(candidate => !candidate.mismatches.length)
+    ?? candidates.filter(({ rule }) => rule.active && rule.hourly_cents != null)
+      .sort((a, b) => a.mismatches.length - b.mismatches.length)[0]
+    ?? candidates.sort((a, b) => a.mismatches.length - b.mismatches.length)[0];
+  return closest ? { kind: 'unmatched', ...closest } as const : { kind: 'empty' } as const;
 }
 
 export function rateScopeLabel(rate: ShiftRateScope, unitName?: string, sectorName?: string) {
