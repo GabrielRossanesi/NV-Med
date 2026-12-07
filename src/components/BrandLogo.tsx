@@ -15,7 +15,8 @@ export function BrandLogo({
   const height = wordOnly ? wordmark.height : vertical ? monogram.height + 10 + wordmark.height : monogram.height;
   const displayWidth = size ?? (markOnly ? 32 : 132);
   const ink = theme === 'auto' ? 'var(--nv-brand-ink)' : theme === 'dark' || theme === 'mono-white' ? brand.white : brand.navy;
-  const accent = theme.startsWith('mono') ? ink : brand.color;
+  const accent = theme === 'auto' ? `var(--nv-brand-accent, ${brand.color})`
+    : theme.startsWith('mono') ? ink : brand.color;
   const wordX = wordOnly ? 0 : vertical ? (width - wordmark.width) / 2 : 112;
   const wordY = wordOnly ? 0 : vertical ? monogram.height + 10 : (height - wordmark.height) / 2;
 

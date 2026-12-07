@@ -43,6 +43,7 @@
 }
 
 .sidebar {
+  --nv-brand-accent: var(--nv-brand-ink);
   position: fixed;
   inset: 12px auto 12px 12px;
   z-index: 30;
@@ -57,6 +58,10 @@
   transition: width var(--navigation-duration) var(--navigation-easing), background-color 200ms, border-color 200ms;
 }
 
+:global(.dark) .sidebar {
+  --nv-brand-accent: var(--brand-med);
+}
+
 .brand {
   position: relative;
   display: flex;
@@ -64,53 +69,19 @@
   flex-shrink: 0;
   align-items: center;
   gap: 10px;
-  padding: 0 13px;
+  padding: 0 13px 0 16px;
 }
 
 .brandLink {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 10px;
-}
-
-.brandMark {
-  display: flex;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
-  border-radius: var(--radius-2xl);
-  background: var(--brand-navy);
-}
-
-.brandCopy {
-  display: block;
-  max-width: 120px;
   overflow: hidden;
-  white-space: nowrap;
-  opacity: 1;
-  transition: opacity 140ms, max-width var(--navigation-duration) var(--navigation-easing);
 }
 
-.brandCopy strong {
-  display: block;
-  color: var(--sidebar-text);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-.brandCopy small {
-  display: block;
-  margin-top: 2px;
-  color: var(--sidebar-text-muted);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.brandLink svg {
+  height: auto;
+  flex-shrink: 0;
 }
 
 .toggle {
@@ -137,7 +108,7 @@
 }
 
 .toggleBrandIcon {
-  width: 32px;
+  width: 36px;
   height: auto;
 }
 
@@ -150,14 +121,8 @@
   color: var(--primary);
 }
 
-.sidebar[data-collapsed='true'] .brandCopy {
-  max-width: 0;
-  opacity: 0;
-}
-
 .sidebar[data-collapsed='true'] .brandLink {
-  gap: 0;
-  pointer-events: none;
+  visibility: hidden;
 }
 
 .sidebar[data-collapsed='true'] .toggle {
@@ -165,11 +130,6 @@
   inset: 14px auto auto 13px;
   width: 44px;
   height: 44px;
-  border: 1px solid color-mix(in srgb, var(--primary) 24%, transparent);
-  border-radius: var(--radius-2xl);
-  background: var(--brand-navy);
-  color: var(--brand-white);
-  opacity: 1;
 }
 
 .sidebar[data-collapsed='true'] .brand:hover .toggleExpandIcon,
@@ -456,7 +416,6 @@ button.organizationControl:hover {
   .navItem,
   .navIconWell,
   .navLabel,
-  .brandCopy,
   .navItem::before {
     transition: none !important;
   }

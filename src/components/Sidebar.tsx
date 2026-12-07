@@ -187,13 +187,7 @@ export default function Sidebar() {
       <motion.aside layoutRoot className={styles.sidebar} data-collapsed={sidebarCollapsed} aria-label="Menu do NV Med">
         <div className={styles.brand}>
           <Link href="/dashboard" onNavigate={closeMenus} className={styles.brandLink} aria-label="NV Med — início" tabIndex={sidebarCollapsed ? -1 : undefined} aria-hidden={sidebarCollapsed}>
-            <span className={styles.brandMark}>
-              <BrandLogo variant="monogram" theme="dark" size={32} label="" />
-            </span>
-            <span className={styles.brandCopy} aria-hidden={sidebarCollapsed}>
-              <BrandLogo variant="wordmark" size={67} label="" />
-              <small>Gestão médica</small>
-            </span>
+            <BrandLogo size={156} label="" />
           </Link>
           <button
             type="button"
@@ -205,7 +199,7 @@ export default function Sidebar() {
             title={sidebarCollapsed ? 'Expandir menu' : 'Recolher menu'}
           >
             {sidebarCollapsed ? <>
-              <BrandLogo variant="monogram" theme="dark" size={32} className={styles.toggleBrandIcon} label="" />
+              <BrandLogo variant="monogram" size={36} className={styles.toggleBrandIcon} label="" />
               <PanelLeftOpen className={styles.toggleExpandIcon} aria-hidden="true" />
             </> : <PanelLeftClose className="pointer-events-none h-[18px] w-[18px]" aria-hidden="true" />}
           </button>
