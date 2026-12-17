@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
 import { portalError } from '@/lib/doctorPortal';
@@ -47,7 +48,7 @@ export default function ShiftApprovalDialog({ shift, onClose, onSaved }: {
           value={reason} onChange={event => setReason(event.target.value)} disabled={busy}/>
       </label>
       {errorMessage && <p role="alert" className="nv-feedback text-danger">{errorMessage}</p>}
-      <button className="nv-button" type="submit" disabled={busy}>{busy ? 'Registrando…' : 'Confirmar aprovação'}</button>
+      <AsyncButton busy={busy} pendingLabel="Registrando…" className="nv-button" type="submit">Confirmar aprovação</AsyncButton>
     </form>
   </Dialog>;
 }

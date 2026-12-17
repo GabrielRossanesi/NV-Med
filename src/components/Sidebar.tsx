@@ -287,7 +287,7 @@ export default function Sidebar() {
                         layoutId="active-navigation"
                         className={styles.activeIndicator}
                         aria-hidden="true"
-                        transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 38 }}
+                        transition={reduceMotion ? { duration: 0 } : { duration: .16, ease: 'easeOut' }}
                       />}
                       <span className={styles.navIconWell}>
                         <Icon className={`${styles.navIcon} h-[19px] w-[19px]`} aria-hidden="true" />

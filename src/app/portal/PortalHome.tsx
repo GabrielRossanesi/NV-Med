@@ -1,10 +1,12 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton from '@/components/AsyncButton';
 import { BrandLogo } from '@/components/BrandLogo';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ClipboardCheck, FileCheck2, LoaderCircle } from 'lucide-react';
+import { ChevronDown, ClipboardCheck, FileCheck2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { logoutCurrentSession } from '@/lib/auth/logout';
 import { enrollmentStatusLabels, portalError, type EnrollmentStatus } from '@/lib/doctorPortal';
@@ -82,7 +84,7 @@ function RegisterAccount({ organization }: { organization: string }) {
     <form onSubmit={signUp} className="mt-5 space-y-4">
       <label className="nv-label">E-mail<input className="nv-input" name="email" type="email" autoComplete="email" required maxLength={254}/></label>
       <label className="nv-label">Senha<input className="nv-input" name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={72}/></label>
-      <button className="nv-button" disabled={busy}>{busy ? 'Criando acesso…' : 'Criar acesso médico'}</button>
+      <AsyncButton busy={busy} pendingLabel="Criando acesso…" className="nv-button">Criar acesso médico</AsyncButton>
       {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
     </form>
     <Link className="mt-6 inline-block text-sm font-semibold text-primary underline" href={organization ? '/login?empresa=' + encodeURIComponent(organization) : '/login?portal=1'}>Já tenho acesso</Link>
@@ -132,7 +134,7 @@ function EnrollmentForm({ email, organization, catalog, previous, onSaved }: { e
       </label>)}</div>
     </fieldset>
     {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
-    <button className="nv-button" disabled={busy || !catalog.specialties.length}>{busy ? 'Enviando…' : 'Enviar para aprovação'}</button>
+    <AsyncButton busy={busy} pendingLabel="Enviando…" className="nv-button" disabled={busy || !catalog.specialties.length}>Enviar para aprovação</AsyncButton>
   </form>;
 }
 
@@ -174,7 +176,7 @@ function Documents({ doctor }: { doctor: string }) {
     <summary><FileCheck2 className="shrink-0 text-primary" size={18} aria-hidden="true"/><span>Meus documentos</span><ChevronDown className="shrink-0 text-text-muted" size={16} aria-hidden="true"/></summary>
     <div className="space-y-4 p-4 sm:p-5">
       {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
-      {!documents && !error && <p role="status" className="text-sm text-text-muted">Carregando documentos…</p>}
+      {!documents && !error && <LoadingRows label="Carregando documentos…"/>}
       {documents?.length === 0 && <p className="nv-empty">A empresa ainda não tem exigências para este cadastro.</p>}
       {documents?.map(item => <article key={item.id} className="space-y-2 border-t border-border pt-4">
         <h3 className="font-medium">{item.name}</h3>
@@ -183,7 +185,7 @@ function Documents({ doctor }: { doctor: string }) {
           {item.expiry_date && <span>Válido até <time dateTime={item.expiry_date}>{item.expiry_date.split('-').reverse().join('/')}</time></span>}
         </div>
         {item.review_note && <p className="text-sm">{item.review_note}</p>}
-        {item.has_file && <button type="button" className="text-sm font-semibold text-primary underline" disabled={Boolean(downloading)} onClick={() => void download(item.id)}>{downloading === item.id ? 'Verificando arquivo…' : 'Baixar arquivo enviado'}</button>}
+        {item.has_file && <AsyncButton busy={downloading === item.id} pendingLabel="Verificando arquivo…" type="button" className="text-sm font-semibold text-primary underline" disabled={Boolean(downloading)} onClick={() => void download(item.id)}>Baixar arquivo enviado</AsyncButton>}
         <MedicalDocumentUpload name={item.name} replace={item.has_file} disabled={Boolean(busy)}
           onUpload={(file, options) => upload(item.id, file, options)}/>
       </article>)}
@@ -236,7 +238,7 @@ export default function PortalHome({ email, initialOrganization }: { email: stri
     {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
     {editingDoctor && <DoctorProfileEditor doctorId={editingDoctor} own onClose={() => setEditingDoctor(null)} onSaved={() => { setEditingDoctor(null); setRevision(v => v + 1); }}/>}
     {!email ? <RegisterAccount organization={initialOrganization}/> : <>
-      {enrollments === null && !error && <p role="status" className="nv-feedback items-center text-info"><LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true"/>Carregando credenciamento…</p>}
+      {enrollments === null && !error && <LoadingRows label="Carregando credenciamento…"/>}
       {enrollments?.some(item => item.status === 'approved') && <><PortalSchedule/><PortalAbsences key={`${email}:${organization}`}/></>}
       {enrollments?.map((item, index) => <section key={item.doctor_id} id={index === 0 ? 'portal-perfil' : undefined} className="space-y-3">
         <div className="nv-panel p-4 sm:p-5">
@@ -258,7 +260,7 @@ export default function PortalHome({ email, initialOrganization }: { email: stri
           void findCompany(String(new FormData(event.currentTarget).get('organization')).trim());
         }}>
           <label className="nv-label grow">Código da empresa<input name="organization" className="nv-input" defaultValue={initialOrganization} maxLength={100} required/></label>
-          <button className="nv-button-secondary" disabled={loadingCompany}>{loadingCompany ? 'Consultando…' : 'Continuar credenciamento'}</button>
+          <AsyncButton busy={loadingCompany} pendingLabel="Consultando…" className="nv-button-secondary">Continuar credenciamento</AsyncButton>
         </form>
         {catalog && (!previous || previous.status === 'correction_requested') && <EnrollmentForm
           key={organization} email={email} organization={organization} catalog={catalog} previous={previous}

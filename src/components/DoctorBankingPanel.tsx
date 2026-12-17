@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { bankingFromForm, pixKeyTypes, type DoctorBanking } from '@/lib/doctorBanking';
@@ -65,7 +66,7 @@ export default function DoctorBankingPanel({ doctor, title = 'Dados bancários' 
     {!snapshot && !error && <p role="status" className="text-sm text-text-muted">Carregando dados bancários…</p>}
     {snapshot && (editing ? <form onSubmit={save} className="space-y-4">
       <DoctorBankingFields initial={snapshot.details} disabled={busy}/>
-      <div className="flex flex-wrap gap-2"><button className="nv-button" disabled={busy}>{busy ? 'Salvando…' : 'Salvar alterações'}</button><button type="button" className="nv-button-secondary" disabled={busy} onClick={() => void load(false)}>Cancelar</button></div>
+      <div className="flex flex-wrap gap-2"><AsyncButton busy={busy} className="nv-button">Salvar alterações</AsyncButton><button type="button" className="nv-button-secondary" disabled={busy} onClick={() => void load(false)}>Cancelar</button></div>
     </form> : <>
       <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
         <div><dt className="text-text-muted">Tipo de chave PIX</dt><dd>{snapshot.details.pix_key_type ? pixKeyTypes[snapshot.details.pix_key_type] : 'Pendente'}</dd></div>

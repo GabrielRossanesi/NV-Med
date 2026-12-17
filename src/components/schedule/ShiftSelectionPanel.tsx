@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton from '@/components/AsyncButton';
 import { useConfirmation } from '@/components/ConfirmationProvider';
 
 import { useEffect, useState } from 'react';
@@ -34,7 +36,8 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
   const rates = useShiftRates(organization, employment === 'pj' && canEditFinance);
   const [candidate, setCandidate] = useState('');
   const [employer, setEmployer] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<'approve' | 'cancel' | null>(null);
+  const busy = action !== null;
   const [error, setError] = useState('');
   useScheduleDraft(`approval:${item.id}`, JSON.stringify([candidate, employment, employer, draft]), busy, () => { setCandidate(''); setEmployment(''); setEmployer(''); setDraft(initialAgreementDraft()); });
   const candidateSpecialty = useStore(state => state.doctors.find(doctor => doctor.id === candidate && doctor.organizationId === organization)?.specialty);
@@ -69,7 +72,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
       const cents = agreement?.mode === 'default' ? reference?.amount_cents : agreement?.amount_cents;
       const payment = agreement && cents != null ? ` · ${formatShiftMoney(cents)} · ${paymentFrequencyLabels[agreement.frequency]}` : '';
       if (!await confirm({ title: 'Aprovar médico selecionado?', description: `${employmentLabel(employment)}${payment}`, tone: 'success', confirmLabel: 'Aprovar candidato' })) return;
-      setBusy(true);
+      setAction('approve');
       const result = await guard.run(async () => createClient()?.rpc('nv_select_shift_candidate', {
         target: item.id, candidate, employment, employer: fields.get('employer'), agreement,
       }));
@@ -80,13 +83,13 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível aprovar a candidatura.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   async function cancel() {
     if (!guard.check()) return;
     if (!await confirm({ title: item.kind === 'exchange' ? 'Encerrar solicitação de troca?' : 'Encerrar candidaturas?', description: item.kind === 'exchange' ? 'O médico atual continuará responsável pelo plantão.' : 'A vaga continuará aberta.', tone: 'warning', confirmLabel: 'Encerrar solicitação' })) return;
-    setBusy(true);
+    setAction('cancel');
     setError('');
     try {
       const result = await guard.run(async () => createClient()?.rpc('nv_cancel_shift_opportunity', { target: item.id }));
@@ -98,7 +101,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível encerrar a troca.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   if (!canPerformAction(currentUser, 'escala', 'approve')) return null;
@@ -133,12 +136,12 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
         ? <ShiftAgreementFields draft={agreementDraft} onChange={setDraft} rate={reference} minutes={minutes} dueFor={proposed}/>
         : <p className="text-sm text-text-muted" role="status">{rates.error || 'Consultando valores padrão…'}{rates.error && <button type="button" className="ml-2 underline" onClick={rates.reload}>Tentar novamente</button>}</p>)
         : <p className="text-sm text-warning">A confirmação de um acordo PJ exige permissão financeira.</p>)}
-      <button className="nv-button" disabled={busy || item.settled || (employment === 'pj' && (!canEditFinance || !rates.ready))}>{busy ? 'Registrando…' : 'Aprovar candidato'}</button>
+      <AsyncButton busy={action === 'approve'} pendingLabel="Registrando…" className="nv-button" disabled={busy || item.settled || (employment === 'pj' && (!canEditFinance || !rates.ready))}>Aprovar candidato</AsyncButton>
     </form>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <button className="nv-button-secondary" type="button" disabled={busy} onClick={() => void cancel()}>
+    <AsyncButton disabled={busy} busy={action === 'cancel'} pendingLabel="Encerrando…" className="nv-button-secondary" type="button" onClick={() => void cancel()}>
       {item.kind === 'exchange' ? 'Encerrar solicitação de troca' : 'Encerrar candidaturas atuais'}
-    </button>
+    </AsyncButton>
   </fieldset></article>;
 }
 
@@ -169,7 +172,7 @@ export default function ShiftSelectionPanel({ organization, shiftId, scope, onCh
   }, [organization, shiftId, scope, revision, canHistory]);
   return <section className="space-y-3">
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {!queue && !error && <p role="status" className="text-sm text-text-muted">Carregando candidaturas…</p>}
+    {!queue && !error && <LoadingRows label="Carregando candidaturas…"/>}
     {queue?.length === 0 && <p className="text-sm text-text-muted">Nenhuma oportunidade com candidaturas ou troca em andamento.</p>}
     {queue?.map(item => <Decision key={item.id} item={item} organization={organization} onSaved={() => {
       setRevision(value => value + 1);

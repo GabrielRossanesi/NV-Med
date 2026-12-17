@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./interactions.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -619,7 +620,7 @@ body, header, aside, .bg-card-bg, .bg-surface, .bg-surface-elevated, .border-bor
 }
 
 .transition-glow {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: box-shadow var(--nv-press) ease-out, background-color var(--nv-press) ease-out;
 }
 
 .transition-glow:hover {

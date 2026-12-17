@@ -218,7 +218,7 @@ function OverviewScope({ organization, reports }: { organization: string; report
         {overview && <>
           <dl aria-label="Indicadores" className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl border border-border p-4 md:grid-cols-3 xl:grid-cols-5">
             {metrics.map(([label,value]) => <div key={label} className="min-w-0 p-1">
-              <dt className="text-sm text-text-muted">{label}</dt><dd className="mt-1 break-words text-lg font-semibold tabular-nums">{value}</dd>
+              <dt className="text-sm text-text-muted">{label}</dt><dd key={value} className="mt-1 break-words text-lg font-semibold nv-metric tabular-nums">{value}</dd>
             </div>)}
           </dl>
           {!cash && overview.missing_count > 0 && <Link className="inline-block text-sm font-medium text-primary underline"

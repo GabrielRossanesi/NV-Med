@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useId, useState } from 'react';
 import type { Doctor } from '@/types';
 import { createClient } from '@/lib/supabase/client';
@@ -84,7 +85,7 @@ export default function DoctorProfileEditor({ doctorId, specialties = [], own = 
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="nv-button-secondary" onClick={onClose} disabled={busy}>Cancelar</button>
-        <button type="submit" form={formId} className="nv-button" disabled={busy || !snapshot.can_edit}>{busy ? 'Salvando…' : 'Salvar alterações'}</button>
+        <AsyncButton busy={busy} type="submit" form={formId} className="nv-button" disabled={busy || !snapshot.can_edit}>Salvar alterações</AsyncButton>
       </div>
     </div>}>
     {!snapshot && !error && <p role="status">Carregando dados atuais…</p>}

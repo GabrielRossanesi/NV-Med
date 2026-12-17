@@ -5,7 +5,7 @@ import { coveragePeriodLabel } from '@/lib/scheduling';
 export default function ScheduleAllocationList({ entries, fullNames, onOpen }: {
   entries: ScheduleAllocation[];
   fullNames: boolean;
-  onOpen: (entry: ScheduleAllocation) => void;
+  onOpen: (entry: ScheduleAllocation, origin: HTMLButtonElement) => void;
 }) {
   if (!entries.length) return null;
 
@@ -17,7 +17,7 @@ export default function ScheduleAllocationList({ entries, fullNames, onOpen }: {
       return <li key={entry.id} className="min-w-0">
         <button type="button" title={description}
           data-schedule-tone={entry.vacant ? entry.vacancyState : entry.kind}
-          onClick={() => onOpen(entry)}
+          onClick={event => onOpen(entry, event.currentTarget)}
           className="nv-schedule-entry flex min-h-10 w-full min-w-0 items-start gap-1 rounded-md px-1.5 py-1 text-left">
           <Icon size={12} aria-hidden="true" className="mt-0.5 shrink-0"/>
           <span className="min-w-0 flex-1">

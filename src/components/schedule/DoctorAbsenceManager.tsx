@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
 import Link from 'next/link';
 import Dialog from '@/components/Dialog';
@@ -20,7 +21,8 @@ export default function DoctorAbsenceManager({ organization, doctors, data, doct
   const [draft, setDraft] = useState<Partial<DoctorAbsence>>({});
   const [preview, setPreview] = useState<{ token: string; impacts: AbsenceImpact[] }>();
   const [confirmed, setConfirmed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState('');
+  const busy = Boolean(operation);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useScheduleDraft('absence-editor', editor ? JSON.stringify([draft, editor.cancelling, preview?.token]) : null, busy, () => setEditor(null));
@@ -32,28 +34,28 @@ export default function DoctorAbsenceManager({ organization, doctors, data, doct
   function change(next: Partial<DoctorAbsence>) { setDraft(current => ({ ...current, ...next })); setPreview(undefined); setConfirmed(false); }
   async function review(event: React.FormEvent) {
     event.preventDefault(); if (!editor) return;
-    setError(''); setBusy(true);
+    setError(''); setOperation('preview');
     try { setPreview(await previewAbsence(organization, draft, editor.previous?.id || null, editor.cancelling)); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Não foi possível consultar os plantões afetados.'); }
-    finally { setBusy(false); }
+    finally { setOperation(''); }
   }
   async function apply() {
     if (!editor || !preview || !confirmed || !guard.check()) return;
-    setBusy(true); setError('');
+    setOperation('apply'); setError('');
     try {
       const result = await guard.run(() => saveAbsence(organization, draft, editor.previous?.id || null, editor.previous?.revision || 0, preview.token, editor.cancelling));
       if (!result) return;
       await onChanged(); setEditor(null);
       setNotice(`${result.changed} plantões atualizados; ${result.preserved} atribuições preservadas; ${result.blocked} precisam de revisão administrativa.`);
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Não foi possível aplicar a ausência.'); setPreview(undefined); setConfirmed(false); }
-    finally { setBusy(false); }
+    finally { setOperation(''); }
   }
   async function publish(shift: string, enabled: boolean) {
     if (!guard.check()) return;
-    setBusy(true); setError('');
+    setOperation('publish:' + shift); setError('');
     try { await guard.run(() => publishMasterCoverage(shift, enabled)); await onChanged(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'Não foi possível atualizar a oferta.'); }
-    finally { setBusy(false); }
+    finally { setOperation(''); }
   }
   if (!canManage) return null;
   return <section aria-label="Férias e afastamentos" className="space-y-4">
@@ -68,7 +70,7 @@ export default function DoctorAbsenceManager({ organization, doctors, data, doct
       </div>)}
       {!data.absences.length && <p className="p-5 text-sm text-text-muted">Nenhuma ausência registrada para este recorte.</p>}
     </div>
-    {data.affected?.length > 0 && <details className="rounded-xl border border-border bg-card-bg p-4"><summary className="cursor-pointer text-sm font-semibold">Plantões afetados e coberturas · {data.affected.length}</summary><div className="mt-3 divide-y divide-border">{data.affected.map(item => <div key={`${item.absence_id}-${item.shift_id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span>{formatDay(item.date)} · {item.state === 'open' ? 'Vaga aberta' : item.state === 'blocked' ? 'Revisão necessária' : item.state === 'restored' ? 'Atribuição restaurada' : 'Substituição preservada'}</span><div className="flex flex-wrap items-center gap-3">{item.state === 'open' && <button type="button" disabled={busy || !guard.unlocked} className="min-h-9 font-semibold text-primary" onClick={() => void publish(item.shift_id, !item.published)}>{item.published ? 'Manter pendente de cobertura' : 'Abrir para candidaturas'}</button>}{onOpenShift ? <button type="button" className="min-h-9 font-semibold text-primary" onClick={() => onOpenShift(item.shift_id)}>Abrir plantão</button> : <Link className="min-h-9 content-center font-semibold text-primary" href={'/escala?' + new URLSearchParams({ shiftId: item.shift_id, date: item.date, unitId: item.unit_id, sectorId: item.sector_id || '' })}>Abrir plantão</Link>}</div></div>)}</div></details>}
+    {data.affected?.length > 0 && <details className="rounded-xl border border-border bg-card-bg p-4"><summary className="cursor-pointer text-sm font-semibold">Plantões afetados e coberturas · {data.affected.length}</summary><div className="mt-3 divide-y divide-border">{data.affected.map(item => <div key={`${item.absence_id}-${item.shift_id}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span>{formatDay(item.date)} · {item.state === 'open' ? 'Vaga aberta' : item.state === 'blocked' ? 'Revisão necessária' : item.state === 'restored' ? 'Atribuição restaurada' : 'Substituição preservada'}</span><div className="flex flex-wrap items-center gap-3">{item.state === 'open' && <AsyncButton busy={operation === 'publish:' + item.shift_id} type="button" disabled={busy || !guard.unlocked} className="min-h-9 font-semibold text-primary" onClick={() => void publish(item.shift_id, !item.published)}>{item.published ? 'Manter pendente de cobertura' : 'Abrir para candidaturas'}</AsyncButton>}{onOpenShift ? <button type="button" className="min-h-9 font-semibold text-primary" onClick={() => onOpenShift(item.shift_id)}>Abrir plantão</button> : <Link className="min-h-9 content-center font-semibold text-primary" href={'/escala?' + new URLSearchParams({ shiftId: item.shift_id, date: item.date, unitId: item.unit_id, sectorId: item.sector_id || '' })}>Abrir plantão</Link>}</div></div>)}</div></details>}
     {editor && <Dialog title={editor.cancelling ? 'Revisar cancelamento de ausência' : editor.previous ? 'Editar ausência' : 'Registrar ausência'} size="lg" onClose={() => !busy && guard.transition(() => setEditor(null))}>
       <form data-schedule-edit onSubmit={review} aria-busy={busy}><fieldset disabled={!guard.unlocked || busy} className="space-y-5">
         <fieldset disabled={busy || editor.cancelling} className="grid gap-4 sm:grid-cols-2">
@@ -81,10 +83,10 @@ export default function DoctorAbsenceManager({ organization, doctors, data, doct
           <label className="nv-label sm:col-span-2">Observação privada opcional<textarea className="nv-input" rows={2} maxLength={1000} value={draft.note || ''} onChange={e => change({ note: e.target.value })}/><span className="text-xs font-normal text-text-muted">Visível apenas à gestão autorizada e ao próprio médico. Não aparece na grade nem nas ofertas a outros profissionais.</span></label>
         </fieldset>
         <p className="text-xs text-text-muted">A situação é calculada pelas datas: programada, ativa ou encerrada. Intervalos de horário se repetem em cada dia informado e podem atravessar a meia-noite.</p>
-        <button className="nv-button-secondary" disabled={busy}>{busy ? 'Consultando…' : 'Consultar prévia dos plantões'}</button>
+        <AsyncButton busy={operation === 'preview'} pendingLabel="Consultando…" className="nv-button-secondary">Consultar prévia dos plantões</AsyncButton>
         {preview && <section className="space-y-3 border-t border-border pt-4"><h3 className="text-sm font-semibold">Prévia · {preview.impacts.length} ocorrências</h3><div className="max-h-64 overflow-auto rounded-lg border border-border">{preview.impacts.map((item, index) => <p key={`${item.shift_id || item.rule_id}-${index}`} className="border-b border-border px-3 py-2 text-xs last:border-0">{formatDay(item.date)} · {item.start_time}–{item.end_time} · <strong>{impactLabels[item.action]}</strong></p>)}{!preview.impacts.length && <p className="p-3 text-xs text-text-muted">Nenhum plantão já gerado é afetado. Novas ocorrências respeitarão a ausência.</p>}</div>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/><span>Conferi os plantões, inclusive os já publicados, e confirmo a aplicação. Substitutos e registros consolidados serão preservados.</span></label>
-          <button type="button" className="nv-button" disabled={busy || !confirmed} onClick={() => void apply()}>{busy ? 'Aplicando…' : editor.cancelling ? 'Confirmar cancelamento' : 'Aplicar ausência'}</button>
+          <AsyncButton busy={operation === 'apply'} pendingLabel="Aplicando…" type="button" className="nv-button" disabled={!confirmed} onClick={() => void apply()}>{editor.cancelling ? 'Confirmar cancelamento' : 'Aplicar ausência'}</AsyncButton>
         </section>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </fieldset></form>

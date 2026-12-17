@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState, Suspense } from 'react';
 import { useStore } from '@/store/useStore';
 import { useSearchParams } from 'next/navigation';
@@ -467,13 +468,10 @@ function UnitsPageContent() {
                 >
                   Cancelar
                 </button>
-                <button
+                <AsyncButton busy={saving}
                   type="submit"
-                  disabled={saving}
                   className="px-4 py-2 rounded-lg bg-primary hover:bg-primary-hover text-text-inverse font-semibold text-xs transition duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {saving ? 'Salvando…' : 'Salvar Unidade'}
-                </button>
+                >Salvar Unidade</AsyncButton>
               </div>
             </form>
           </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { BrandLogo } from '@/components/BrandLogo';
 
 import { useEffect, useState } from 'react';
@@ -114,7 +115,7 @@ export default function SetPasswordPage() {
           <label className="nv-label">Confirmar senha<input name="confirmation" className="nv-input mt-2" type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} maxLength={PASSWORD_MAX_LENGTH} required onInput={event => syncConfirmation(event.currentTarget.value)} onAnimationStart={event => { if (event.animationName === 'nv-autofill-detected') syncConfirmation(event.currentTarget.value); }}/></label>
           <div className="grid grid-cols-2 gap-2">{Object.entries(checks).map(([key, valid]) => <span key={key} className={`flex items-center gap-1.5 text-xs ${valid ? 'text-primary' : 'text-text-muted'}`}><Check size={13}/>{labels[key as keyof typeof checks]}</span>)}<span className={`flex items-center gap-1.5 text-xs ${confirmation && password === confirmation ? 'text-primary' : 'text-text-muted'}`}><Check size={13}/>Senhas iguais</span></div>
           <div className="flex gap-2 rounded-xl border border-border bg-surface-muted/50 p-3 text-sm text-text-muted"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>Esta senha será conhecida somente por você.</span></div>
-          <button className="nv-button w-full" disabled={!ready || busy}>{busy ? 'Salvando…' : ready ? 'Salvar senha e entrar' : 'Validando acesso…'}</button>
+          <AsyncButton busy={busy} className="nv-button w-full" disabled={!ready || busy}>{ready ? 'Salvar senha e entrar' : 'Validando acesso…'}</AsyncButton>
           <a className="block py-1 text-center text-sm text-primary" href="/login">Voltar ao login</a>
         </form>
       </section>

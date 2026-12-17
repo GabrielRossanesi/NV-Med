@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { notify } from '@/lib/notifications';
@@ -40,7 +41,7 @@ export default function DoctorRqePanel({ doctorId, specialties, onChanged }: { d
       {!snapshot.legacy && snapshot.entries.length === 0 && <li className="text-text-muted">RQE não informado</li>}
     </ul>}
     <p className="text-xs text-text-muted">A existência do registro não representa validação oficial. A ausência de RQE não altera o status cadastral.</p>
-    {draft && <Dialog title="Gerenciar RQEs" onClose={() => setDraft(null)} closeDisabled={busy} footer={<div className="space-y-3">{error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={() => setDraft(null)}>Cancelar</button><button className="nv-button" disabled={busy} onClick={() => void save()}>{busy ? 'Salvando…' : 'Salvar RQEs'}</button></div></div>}>
+    {draft && <Dialog title="Gerenciar RQEs" onClose={() => setDraft(null)} closeDisabled={busy} footer={<div className="space-y-3">{error && <p role="alert" className="text-sm text-danger">{error}</p>}<div className="flex justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={() => setDraft(null)}>Cancelar</button><AsyncButton busy={busy} className="nv-button" onClick={() => void save()}>Salvar RQEs</AsyncButton></div></div>}>
       <div className="space-y-4"><p className="text-sm text-text-muted">Informe a especialidade somente quando o vínculo for conhecido. O RQE legado é preservado no cadastro.</p>
         {draft.map((entry, index) => <div key={index} className="grid gap-3 border-b border-border pb-4 sm:grid-cols-2">
           <label className="nv-label">RQE {index + 1}<input className="nv-input" inputMode="numeric" maxLength={20} value={entry.number} disabled={busy} onChange={event => setDraft(draft.map((item, i) => i === index ? { ...item, number: event.target.value } : item))}/></label>

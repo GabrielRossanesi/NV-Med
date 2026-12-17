@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
 import Dialog from '@/components/Dialog';
 import { ShiftAgreementFields, useShiftRates } from './ShiftFinancialDetails';
@@ -131,7 +132,7 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
       <section className="rounded-lg border border-border bg-surface-muted/30 p-4"><h3 className="text-sm font-semibold">Próximas datas · {dates.length} ocorrências</h3><p className="mt-2 text-xs leading-6 text-text-secondary">{dates.slice(0, 8).map(d => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR')).join(' · ') || 'Confira as datas e os dias selecionados.'}{dates.length > 8 ? ' …' : ''}</p><p className="mt-2 text-xs text-text-muted">Plantões realizados, pagamentos consolidados e alterações manuais serão preservados. Novas atribuições ficam aguardando confirmação.</p></section>
       {rule && <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/><span>Confirmo a revisão das ocorrências futuras a partir da data informada, incluindo as já publicadas.</span></label>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={busy} onClick={() => guard.transition(onClose)}>Cancelar</button><button className="nv-button" disabled={busy || !spec.specialty || spec.employment_type === 'pj' && (!canFinance || !rates.ready)}>{busy ? 'Salvando…' : 'Salvar recorrência e gerar plantões'}</button></div>
+      <div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={busy} onClick={() => guard.transition(onClose)}>Cancelar</button><AsyncButton busy={busy} className="nv-button" disabled={busy || !spec.specialty || spec.employment_type === 'pj' && (!canFinance || !rates.ready)}>Salvar recorrência e gerar plantões</AsyncButton></div>
     </fieldset></form>
   </Dialog>;
 }

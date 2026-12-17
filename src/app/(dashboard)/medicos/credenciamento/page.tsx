@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { notify } from '@/lib/notifications';
 import Link from 'next/link';
@@ -63,7 +65,7 @@ function Decision({ request, organization, onClose, onSaved }: { request: Reques
       </>}
       <label className="nv-label">Justificativa<textarea className="nv-input" name="note" maxLength={1000} rows={3} required={decision !== 'approved'}/></label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <button className="nv-button" disabled={busy}>{busy ? 'Registrando…' : 'Confirmar decisão'}</button>
+      <AsyncButton busy={busy} pendingLabel="Registrando…" className="nv-button">Confirmar decisão</AsyncButton>
     </form>
   </Dialog>;
 }
@@ -91,7 +93,7 @@ function EnrollmentQueue({ organization }: { organization: string }) {
       {organization && <Link href={'/portal?empresa=' + encodeURIComponent(organization)} className="mt-2 inline-block text-sm font-semibold text-primary underline">Abrir link de credenciamento da empresa</Link>}
     </header>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {!queue && !error && <p role="status" className="text-sm text-text-muted">Carregando cadastros…</p>}
+    {!queue && !error && <LoadingRows label="Carregando cadastros…"/>}
     {queue?.length === 0 && <p className="text-sm text-text-muted">Nenhum cadastro aguardando decisão nesta empresa.</p>}
     {queue && <ul className="divide-y divide-border">{queue.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
       <div><h2 className="font-semibold">{item.name}</h2><p className="text-sm text-text-muted">{item.specialties.join(' · ')}</p></div>

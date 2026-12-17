@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Download, Plus, Settings2 } from 'lucide-react';
@@ -130,7 +131,7 @@ export default function DoctorDirectory({ organization }: { organization: string
             setClearKey(value => value + 1);
             update(current => ({ ...current, page: 1, filters }));
           }}>
-          <span className="block text-xl font-semibold tabular-nums">{indicator.count ?? '—'}</span><span className="block text-xs">{indicator.label}</span>
+          <span key={indicator.count} className="block text-xl font-semibold nv-metric tabular-nums">{indicator.count ?? '—'}</span><span className="block text-xs">{indicator.label}</span>
         </button>;
       })}
     </nav>
@@ -169,14 +170,14 @@ export default function DoctorDirectory({ organization }: { organization: string
     </>}
     {create && <DoctorCreateDialog onClose={() => setCreate(false)} onCreated={() => { setSelection({ key: '', rows: [] }); refresh(); }}/>}
     {results && <Dialog title="Resultado da operação" onClose={() => setResults(null)} footer={<button className="nv-button" onClick={() => setResults(null)}>Fechar</button>}><ul className="space-y-3 text-sm">{results.results.map(item => <li key={item.id}><span className="block font-medium">{results.names[item.id] || item.id}</span><span className={item.result === 'success' ? 'text-success' : 'text-text-muted'}>{directoryBulkMessages[item.result] || directoryBulkMessages.failed}</span></li>)}</ul></Dialog>}
-    {exporting && <Dialog title="Exportar médicos" size="sm" onClose={() => setExporting(false)} closeDisabled={busy} footer={<div className="flex justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={() => setExporting(false)}>Cancelar</button><button className="nv-button" disabled={busy || (exportScope === 'selected' && !selected.length)} onClick={() => void exportDoctors()}>{busy ? 'Preparando…' : 'Exportar arquivo'}</button></div>}>
+    {exporting && <Dialog title="Exportar médicos" size="sm" onClose={() => setExporting(false)} closeDisabled={busy} footer={<div className="flex justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={() => setExporting(false)}>Cancelar</button><AsyncButton busy={busy} pendingLabel="Preparando…" className="nv-button" disabled={busy || (exportScope === 'selected' && !selected.length)} onClick={() => void exportDoctors()}>Exportar arquivo</AsyncButton></div>}>
       <div className="space-y-4"><label className="nv-label">Médicos a exportar<select aria-label="Médicos a exportar" className="nv-input" disabled={busy} value={exportScope} onChange={event => setExportScope(event.target.value)}><option value="all">Todos os médicos da empresa</option><option value="filtered">Resultados dos filtros aplicados</option><option value="selected" disabled={!selected.length}>Selecionados nesta página ({selected.length})</option></select></label>
         <label className="nv-label">Formato<select aria-label="Formato" className="nv-input" disabled={busy} value={exportFormat} onChange={event => setExportFormat(event.target.value)}><option value="xlsx">Excel (XLSX)</option><option value="csv">CSV</option></select></label>
         <p className="text-sm text-text-muted">Somente dados profissionais. A exportação exige MFA e será registrada na auditoria.</p></div>
     </Dialog>}
-    {settings && <Dialog title="Preferências da listagem" size="sm" onClose={() => setSettings(null)} closeDisabled={busy} footer={<div className="flex flex-wrap justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={() => { setSettings({ ...defaultDoctorListing }); setSettingsDensity('comfortable'); }}>Restaurar padrão</button><button className="nv-button-secondary" disabled={busy} onClick={() => setSettings(null)}>Cancelar</button><button className="nv-button" disabled={busy} onClick={async () => {
+    {settings && <Dialog title="Preferências da listagem" size="sm" onClose={() => setSettings(null)} closeDisabled={busy} footer={<div className="flex flex-wrap justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={() => { setSettings({ ...defaultDoctorListing }); setSettingsDensity('comfortable'); }}>Restaurar padrão</button><button className="nv-button-secondary" disabled={busy} onClick={() => setSettings(null)}>Cancelar</button><AsyncButton className="nv-button" busy={busy} onClick={async () => {
       setBusy(true); try { if (await savePreferences({ density: settingsDensity, doctorListing: settings })) { update(current => ({ ...current, page: 1, pageSize: settings.pageSize, sort: settings.sort, descending: settings.descending })); setSettings(null); } } finally { setBusy(false); }
-    }}>Salvar preferências</button></div>}>
+    }}>Salvar preferências</AsyncButton></div>}>
       <div className="space-y-4"><DoctorListingPreferenceFields value={settings} onChange={setSettings} disabled={busy} documents={canDocuments} schedule={canSchedule}/>
         <label className="nv-label">Densidade da tabela<select aria-label="Densidade da tabela" className="nv-input" value={settingsDensity} disabled={busy} onChange={event => setSettingsDensity(event.target.value as 'compact' | 'comfortable')}><option value="comfortable">Confortável</option><option value="compact">Compacta</option></select></label>
       </div>

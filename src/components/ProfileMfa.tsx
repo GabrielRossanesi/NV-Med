@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
@@ -207,7 +208,7 @@ export default function ProfileMfa({ status, error, refresh }: ReturnType<typeof
             inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" autoFocus />
         </label>
         {issue && <p role="alert" className="text-sm text-danger">{issue}</p>}
-        <button className="nv-button" disabled={busy || code.length !== 6}>{busy ? 'Processando…' : 'Confirmar código'}</button>
+        <AsyncButton busy={busy} pendingLabel="Processando…" className="nv-button" disabled={busy || code.length !== 6}>Confirmar código</AsyncButton>
       </form>
     </Dialog>}
     {remove && <Dialog title="Remover autenticador?" onClose={() => setRemove(null)} closeDisabled={busy}

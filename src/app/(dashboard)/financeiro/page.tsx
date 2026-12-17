@@ -1,5 +1,7 @@
 'use client';
 
+import { useResultsMotion } from '@/components/useResultsMotion';
+import AsyncButton from '@/components/AsyncButton';
 import Link from 'next/link';
 import { financeState, financeStateLabels, paymentBalance, saoPauloDate, type FinanceState } from '@/lib/financeState';
 
@@ -156,11 +158,11 @@ function PaymentRecordDialog({ shift, organization, unit, sector, doctor, onClos
         {ready ? <ShiftAgreementFields draft={draft} onChange={setDraft} rate={rate} previous={baseline} adjustment={adjustment} mayRefresh={!adjustment && Boolean(shift.approvalStartedAt
           && Date.parse(shift.approvalStartedAt) > openedAt && shift.approvalSource !== 'doctor' && shift.approvalSource !== 'legacy'
           && shift.paidAmount == null && !shift.paidAt)} /> : <p role="status" className="text-sm text-text-muted">{rateError || 'Consultando valores padrão…'}{rateError && <button type="button" className="ml-2 text-primary underline" onClick={reload}>Tentar novamente</button>}</p>}
-        <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => openView('details')}>Cancelar</button><button className="nv-button" disabled={!ready || saving}>{saving ? 'Salvando…' : adjustment ? 'Registrar ajuste' : 'Salvar acordo'}</button></div>
+        <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => openView('details')}>Cancelar</button><AsyncButton busy={saving} className="nv-button" disabled={!ready || saving}>{adjustment ? 'Registrar ajuste' : 'Salvar acordo'}</AsyncButton></div>
       </form>}
       {view === 'settlement' && canEdit && <form className="space-y-3" onSubmit={saveSettlement}>
         <ShiftCashPaymentFields amount={paymentBalance(shift)}/>
-        <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => openView('details')}>Cancelar</button><button className="nv-button" disabled={saving || settlementBusy}>{settlementBusy ? 'Salvando…' : 'Salvar pagamento'}</button></div>
+        <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => openView('details')}>Cancelar</button><AsyncButton busy={settlementBusy} className="nv-button" disabled={saving || settlementBusy}>Salvar pagamento</AsyncButton></div>
       </form>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <ShiftPaymentMovements key={JSON.stringify([shift.id, shift.paidAmount, shift.paidAt])}
@@ -222,6 +224,7 @@ function FinancePageContent({ params }: { params: URLSearchParams }) {
     .filter(item => !paymentStatus || (item.paymentAmount != null && (paymentStatus === 'unpaid' ? item.doctorId && (item.paymentStatus !== 'paid' || paymentBalance(item) > 0) : recordFinanceState(item, today) === paymentStatus)))
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)), [organizationShifts, requestedShift, bounds.start, bounds.end, unitId, sectorId, specialty, frequency, paymentStatus, today]);
 
+  const results = useResultsMotion(filteredShifts, view);
   const assigned = filteredShifts.filter(item => Boolean(item.doctorId));
   const vacancies = filteredShifts.filter(item => !item.doctorId);
   const total = assigned.reduce((sum, item) => sum + (item.paymentAmount || 0), 0);
@@ -308,11 +311,11 @@ function FinancePageContent({ params }: { params: URLSearchParams }) {
         </section>
 
         <section className="grid overflow-hidden nv-panel sm:grid-cols-2 xl:grid-cols-5" aria-label="Resumo financeiro">
-          <div className="p-5"><p className="text-xs text-text-muted">Total previsto</p><p className="mt-2 text-xl font-semibold tabular-nums">{money(total)}</p><p className="mt-1 text-[11px] text-text-muted">{assigned.length} plantões com médico</p></div>
-          <div className="border-t border-border p-5 sm:border-l sm:border-t-0"><p className="text-xs text-text-muted">Pendente</p><p className="mt-2 text-xl font-semibold tabular-nums text-warning">{money(pending)}</p><p className="mt-1 text-[11px] text-text-muted">Aguardando conciliação</p></div>
-          <div className="border-t border-border p-5 xl:border-l xl:border-t-0"><p className="text-xs text-text-muted">Pago</p><p className="mt-2 text-xl font-semibold tabular-nums text-success">{money(paid)}</p><p className="mt-1 text-[11px] text-text-muted">Baixado no período</p></div>
-          <div className="border-t border-border p-5 sm:border-l xl:border-t-0"><p className="text-xs text-text-muted">À vista</p><p className="mt-2 text-xl font-semibold tabular-nums">{onDelivery.length}</p><p className="mt-1 text-[11px] text-text-muted">{money(onDelivery.reduce((sum, item) => sum + (item.paymentAmount || 0), 0))}</p></div>
-          <div className="border-t border-border p-5 xl:border-l xl:border-t-0"><p className="text-xs text-text-muted">Mensal</p><p className="mt-2 text-xl font-semibold tabular-nums">{monthly.length}</p><p className="mt-1 text-[11px] text-text-muted">{money(monthly.reduce((sum, item) => sum + (item.paymentAmount || 0), 0))}</p></div>
+          <div className="p-5"><p className="text-xs text-text-muted">Total previsto</p><p key={money(total)} className="mt-2 text-xl font-semibold nv-metric tabular-nums">{money(total)}</p><p className="mt-1 text-[11px] text-text-muted">{assigned.length} plantões com médico</p></div>
+          <div className="border-t border-border p-5 sm:border-l sm:border-t-0"><p className="text-xs text-text-muted">Pendente</p><p key={money(pending)} className="mt-2 text-xl font-semibold nv-metric tabular-nums text-warning">{money(pending)}</p><p className="mt-1 text-[11px] text-text-muted">Aguardando conciliação</p></div>
+          <div className="border-t border-border p-5 xl:border-l xl:border-t-0"><p className="text-xs text-text-muted">Pago</p><p key={money(paid)} className="mt-2 text-xl font-semibold nv-metric tabular-nums text-success">{money(paid)}</p><p className="mt-1 text-[11px] text-text-muted">Baixado no período</p></div>
+          <div className="border-t border-border p-5 sm:border-l xl:border-t-0"><p className="text-xs text-text-muted">À vista</p><p key={onDelivery.length} className="mt-2 text-xl font-semibold nv-metric tabular-nums">{onDelivery.length}</p><p className="mt-1 text-[11px] text-text-muted">{money(onDelivery.reduce((sum, item) => sum + (item.paymentAmount || 0), 0))}</p></div>
+          <div className="border-t border-border p-5 xl:border-l xl:border-t-0"><p className="text-xs text-text-muted">Mensal</p><p key={monthly.length} className="mt-2 text-xl font-semibold nv-metric tabular-nums">{monthly.length}</p><p className="mt-1 text-[11px] text-text-muted">{money(monthly.reduce((sum, item) => sum + (item.paymentAmount || 0), 0))}</p></div>
         </section>
         {vacancies.length > 0 && <p className="text-sm text-text-muted">{vacancies.length} {vacancies.length === 1 ? 'vaga com condição financeira registrada' : 'vagas com condições financeiras registradas'}. Entram nos totais quando um médico for vinculado.</p>}
 
@@ -325,8 +328,8 @@ function FinancePageContent({ params }: { params: URLSearchParams }) {
         </div>
 
         {view === 'list' ? (
-          <div className="overflow-hidden nv-panel">
-            <div className="overflow-x-auto">
+          <div ref={results} className="overflow-hidden nv-panel">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabela de repasses">
               <table className="w-full min-w-[980px] text-left text-sm">
                 <thead className="border-b border-border bg-surface-muted font-semibold uppercase tracking-wide text-text-secondary"><tr><th className="px-4 py-3">Data</th><th className="px-4 py-3">Médico</th><th className="px-4 py-3">Unidade · setor</th><th className="px-4 py-3">Especialidade</th><th className="px-4 py-3">Regime</th><th className="px-4 py-3 text-right">Valor</th><th className="px-4 py-3">Situação</th><th className="px-4 py-3 text-right">Ficha</th></tr></thead>
                 <tbody className="divide-y divide-border">{filteredShifts.map(shift => { const { doctor, unit, sector } = shiftContext(shift); const status = recordFinanceState(shift, today); return <tr key={shift.id} className="transition hover:bg-state-hover"><td className="px-4 py-3"><span className="block font-medium tabular-nums">{displayDate(shift.date)}</span><span className="text-xs text-text-muted">{shift.startTime}–{shift.endTime}</span></td><td className="px-4 py-3"><span className="block font-medium">{doctor?.name || (shift.doctorId ? 'Médico' : 'Vaga aberta')}</span><span className="text-xs text-text-muted">{doctor ? `${doctor.crm}-${doctor.crmUf}` : ''}</span></td><td className="px-4 py-3"><span className="block max-w-48 truncate font-medium">{unit?.name || 'Unidade'}</span><span className="text-xs text-text-muted">{sector?.name || shift.sector || 'Setor'}</span></td><td className="px-4 py-3 text-text-secondary">{shift.specialty || '—'}</td><td className="px-4 py-3"><span className="rounded-md bg-surface-muted px-2 py-1 text-xs font-medium">{paymentFrequencyLabels[shift.paymentFrequency || 'on_delivery']}</span></td><td className="px-4 py-3 text-right font-semibold tabular-nums">{shift.paymentAmount == null ? 'Não definido' : money(shift.paymentAmount)}</td><td className="px-4 py-3"><span className={`inline-flex items-center gap-1.5 text-xs font-medium ${status === 'paid' ? 'text-success' : 'text-warning'}`}>{status === 'paid' ? <CheckCircle2 size={14}/> : <ReceiptText size={14}/>} {shift.paymentAmount == null && shift.doctorId ? 'Sem valor definido' : financeStateLabels[status]}</span>{shift.doctorId && shift.paymentDueDate && <span className="block text-xs text-text-muted">Vence em {displayDate(shift.paymentDueDate)}</span>}{shift.paidAmount !== undefined && <span className="block text-xs text-text-muted">{money(shift.paidAmount)} pagos</span>}</td><td className="px-4 py-3 text-right"><button type="button" disabled={store.saving} onClick={() => setEditingId(shift.id)} className="text-xs font-semibold text-primary hover:underline">Ver ficha</button></td></tr>; })}</tbody>
@@ -335,7 +338,7 @@ function FinancePageContent({ params }: { params: URLSearchParams }) {
             {!filteredShifts.length && <div className="py-16 text-center"><Banknote className="mx-auto h-6 w-6 text-text-muted"/><p className="mt-3 text-sm font-medium">Nenhum pagamento neste recorte</p><p className="mt-1 text-xs text-text-muted">Ajuste o período ou os filtros para consultar outros plantões.</p></div>}
           </div>
         ) : (
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div ref={results} className="grid gap-5 xl:grid-cols-2">
             {(['pending', 'paid', ...(vacancies.length ? ['unassigned'] as const : [])] as const).map(status => { const items = status === 'unassigned' ? vacancies : assigned.filter(item => status === 'paid' ? item.paymentStatus === 'paid' && paymentBalance(item) === 0
               : item.paymentStatus !== 'paid' || paymentBalance(item) > 0); return <section key={status} className="overflow-hidden nv-panel"><header className="flex items-center justify-between border-b border-border px-4 py-3"><div><h3 className="font-semibold">{status === 'unassigned' ? financeStateLabels.unassigned : paymentStatusLabels[status]}</h3><p className="mt-0.5 text-xs text-text-muted">{items.length} registros · {money(items.reduce((sum, item) => sum + (item.paymentAmount || 0), 0))}</p></div><span className={`h-2.5 w-2.5 rounded-full ${status === 'paid' ? 'bg-success' : 'bg-warning'}`}/></header><div className="max-h-[680px] divide-y divide-border overflow-y-auto">{items.map(shift => { const { doctor, unit, sector } = shiftContext(shift); return <article key={shift.id} className="p-4 transition hover:bg-state-hover"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="truncate text-sm font-semibold">{doctor?.name || (shift.doctorId ? 'Médico' : 'Vaga aberta')}</p><p className="mt-1 truncate text-xs text-text-muted">{unit?.name} · {sector?.name || shift.sector}</p></div><p className="shrink-0 font-semibold tabular-nums">{shift.paymentAmount == null ? 'Não definido' : money(shift.paymentAmount)}</p></div><div className="mt-3 flex flex-wrap items-center gap-2 text-xs"><span className="rounded bg-surface-muted px-2 py-1">{displayDate(shift.date)}</span><span className="rounded bg-surface-muted px-2 py-1">{shift.specialty || 'Sem especialidade'}</span><span className="rounded bg-primary/10 px-2 py-1 font-medium text-primary">{paymentFrequencyLabels[shift.paymentFrequency || 'on_delivery']}</span></div><button type="button" disabled={store.saving} onClick={() => setEditingId(shift.id)} className="mt-4 text-xs font-semibold text-primary hover:underline">Ver ficha financeira</button></article>; })}{!items.length && <p className="px-4 py-12 text-center text-sm text-text-muted">Nenhum item nesta etapa.</p>}</div></section>; })}
           </div>

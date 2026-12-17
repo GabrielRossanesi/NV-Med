@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useId, useState } from 'react';
 import Dialog from '@/components/Dialog';
 import { useScheduleEdit, useScheduleDraft } from './ScheduleEditGuard';
@@ -81,7 +82,7 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
   }
 
   return <Dialog title={sector ? 'Editar setor' : 'Novo setor'} onClose={() => !store.saving && close()}
-    footer={<div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={close}>Cancelar</button><button type="submit" form={id} className="nv-button" disabled={store.saving || !canSave}>{store.saving ? 'Salvando…' : 'Salvar setor'}</button></div>}>
+    footer={<div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={close}>Cancelar</button><AsyncButton busy={store.saving} type="submit" form={id} className="nv-button" disabled={store.saving || !canSave}>Salvar setor</AsyncButton></div>}>
     <form id={id} onSubmit={save} data-schedule-edit={scheduleContext || undefined}><fieldset disabled={!canSave || store.saving} className="space-y-4">
       <p className="text-xs text-text-muted">{organizationName} · {unit.name}</p>
       <label className="nv-label">Nome do setor<input autoFocus className="nv-input" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>

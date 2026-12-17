@@ -1,0 +1,171 @@
+/* Shared timings. Preserve the shorter confirmation and toast timings. */
+:root {
+  --nv-press: 120ms;
+  --nv-control: 160ms;
+  --nv-page: 220ms;
+  --nv-dialog: 280ms;
+  --nv-ease: cubic-bezier(.2,.75,.2,1);
+}
+
+@layer base {
+  body { cursor: default; }
+  :where(input, textarea, [contenteditable="true"]) { cursor: text; }
+  :where(button, a[href], summary, select, [role="button"], [role="tab"], [role="menuitem"],
+    [role="switch"], [role="option"], [role="checkbox"], [role="radio"],
+    input:is([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"],
+      [type="color"], [type="range"], [type="file"], [type="date"], [type="month"], [type="time"], [type="datetime-local"])) {
+    cursor: pointer;
+  }
+  label:has(:is(select, input:is([type="radio"], [type="checkbox"], [type="file"])):enabled) { cursor: pointer; }
+  input::file-selector-button { cursor: pointer; }
+  input::-webkit-calendar-picker-indicator { cursor: pointer; }
+  [draggable="true"] { cursor: grab; }
+  [draggable="true"]:active { cursor: grabbing; }
+  :where(a[href], summary, [tabindex], select, input, textarea, button):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Override local pointer utilities, including disabled fieldset descendants. */
+:is(button, input, select, textarea, option):disabled,
+input:disabled::file-selector-button, [aria-disabled="true"],
+label:has(> input:is([type="checkbox"], [type="radio"], [type="file"]):disabled) {
+  cursor: not-allowed;
+}
+button[aria-busy="true"]:disabled { cursor: progress; }
+button[aria-busy="true"]:disabled, button[data-action="done"]:disabled { opacity: .88; }
+:root :is(button, a[href], select, summary, input, textarea, [role="switch"]) {
+  transition-duration: var(--nv-press);
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-timing-function: ease-out;
+}
+:root :is([role="tab"], [aria-pressed], [aria-selected], .nv-segment > button) { transition-duration: var(--nv-control); }
+@media (hover: hover) {
+  :where(button:enabled:not([aria-disabled="true"])):hover > svg:only-child {
+    opacity: .82;
+  }
+  :where(summary, [role="menuitem"], [role="option"]):not(:disabled, [aria-disabled="true"]):hover {
+    background-color: var(--state-hover);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button:enabled, a[href], [role="switch"], input[type="checkbox"], input[type="radio"]):not([aria-disabled="true"]):active {
+    scale: .98;
+  }
+  :where(input[type="checkbox"], input[type="radio"]):checked:enabled:focus-visible {
+    box-shadow: 0 0 0 3px var(--state-selected);
+  }
+}
+
+/* The original label always sizes the button, including during async work. */
+.nv-action { position: relative; overflow: hidden; }
+.nv-action-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  transition: opacity var(--nv-press);
+}
+.nv-action[data-action] .nv-action-label { opacity: 0; }
+.nv-action-feedback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding-inline: .25rem;
+  font-size: min(1em, .8125rem);
+  pointer-events: none;
+}
+.nv-action-feedback > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nv-action[data-action="pending"]::after, .nv-progress::after, .nv-refresh::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44%;
+  height: 3px;
+  background-color: currentColor;
+  border-radius: 1rem;
+}
+.nv-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  background: var(--background);
+}
+.nv-splash[data-ready="true"] { visibility: hidden; opacity: 0; pointer-events: none; }
+.nv-progress, .nv-refresh {
+  position: relative;
+  height: 3px;
+  width: 9.75rem;
+  overflow: hidden;
+  color: var(--primary);
+  border-radius: 1rem;
+  background: var(--state-selected);
+}
+.nv-refresh { position: fixed; inset: 0 0 auto; width: 100%; z-index: 50; }
+.nv-page[aria-busy="true"] { opacity: .65; }
+
+html:has(dialog[open]) { overflow: hidden; }
+.nv-dialog[open][data-day] { animation: none; }
+.nv-dialog[data-day] header h2::first-letter { text-transform: uppercase; }
+.nv-dialog[data-exiting] > div { pointer-events: none; opacity: 0; }
+@media (max-width: 639px) {
+  .nv-dialog[data-day] {
+    margin: auto 0 0;
+    width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes nv-fade { from { opacity: 0; } }
+@keyframes nv-reveal { from { opacity: .25; transform: translateY(3px); } }
+@keyframes nv-load { from { transform: translateX(-105%); } to { transform: translateX(235%); } }
+@keyframes nv-pulse { to { opacity: .55; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .nv-splash { transition: opacity var(--nv-control), visibility var(--nv-control); }
+  .nv-splash[data-ready="false"] svg { animation: nv-reveal var(--nv-page) var(--nv-ease); }
+  .nv-placeholder { animation: nv-pulse 900ms ease-in-out infinite alternate; }
+  .nv-action[data-action] .nv-action-feedback { animation: nv-fade var(--nv-press); }
+  .nv-action[data-action="pending"]::after, .nv-progress::after, .nv-refresh::after {
+    animation: nv-load 1s ease-in-out infinite;
+  }
+  .nv-page, .nv-auth > section, .nv-portal-content { animation: nv-fade var(--nv-page) ease-out; }
+  .nv-page { transition: opacity var(--nv-control); }
+  .nv-mobile-sheet, .nv-metric { animation: nv-reveal var(--nv-page) var(--nv-ease); }
+  :where([role="tabpanel"], [data-directory-query], [role="alert"], p[role="status"], .nv-feedback, details[open] > :nth-child(2),
+    [role="menu"]:not([popover]), [role="listbox"]) { animation: nv-fade var(--nv-control) ease-out; }
+  .nv-dialog[open]:not(.nv-confirmation, [data-day]) { animation-duration: var(--nv-dialog); }
+  .nv-dialog[open]::backdrop { animation: nv-fade var(--nv-control) ease-out; }
+  .nv-dialog[open][data-day] > div { animation: nv-fade var(--nv-page) ease-out 75ms backwards; }
+  .nv-dialog[open][data-exiting] > div { animation: none; transition: opacity var(--nv-press); }
+  .nv-dialog[open][data-exiting]::backdrop { opacity: 0; transition: opacity var(--nv-page); }
+  [popover] {
+    opacity: 0;
+    transition: opacity var(--nv-control), display var(--nv-control) allow-discrete, overlay var(--nv-control) allow-discrete;
+  }
+  [popover]:popover-open { opacity: 1; }
+  @starting-style { [popover]:popover-open { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .nv-placeholder, .nv-dialog[open]::backdrop { animation: none; }
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
 import { billingRpc, financialDate, money, type BillingCatalog, type BillingRate } from '@/lib/companyBilling';
@@ -122,7 +123,7 @@ export default function BillingRates({ organization, catalog, units, sectors, sp
           <label className="nv-label">Justificativa<textarea className="nv-input" name="reason" required minLength={3} maxLength={1000}/></label>
         </>}
         {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
-        <button className="nv-button" disabled={busy}>Salvar</button>
+        <AsyncButton className="nv-button" busy={busy}>Salvar</AsyncButton>
       </form>
     </Dialog>}
   </section>;

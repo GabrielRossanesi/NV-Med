@@ -44,10 +44,16 @@ export async function runWorkspaceChecks({page,base,org,otherOrg,calls,readReque
  await page.locator('#finance-title').waitFor();await page.locator('#pending-title').waitFor();
  const coverage=page.getByRole('region',{name:'Escalas e cobertura',exact:true});
  await coverage.getByRole('button',{name:'Mês',exact:true}).click();await ready();
- await coverage.getByRole('button',{name:'Mês anterior',exact:true}).click();await ready();
- assert.equal(await coverage.getByRole('button',{name:'Mês',exact:true}).getAttribute('aria-pressed'),'true');
  const previousMonth=new Date(today+'T12:00:00Z');previousMonth.setUTCMonth(previousMonth.getUTCMonth()-1,1);
  const month=previousMonth.toISOString().slice(0,7);
+ // The heading can still be visible between the click and the period effect.
+ const monthRead=page.waitForResponse(response=>{
+  const url=new URL(response.url());
+  return url.pathname.endsWith('/nv_staff_shifts')&&url.searchParams.get('or')?.includes(month+'-01')&&response.ok();
+ });
+ await coverage.getByRole('button',{name:'Mês anterior',exact:true}).click();
+ await monthRead;await ready();
+ assert.equal(await coverage.getByRole('button',{name:'Mês',exact:true}).getAttribute('aria-pressed'),'true');
  assert.match(await coverage.innerText(),new RegExp(String(previousMonth.getUTCFullYear())));
  assert.ok(browserReads().some(r=>r.name==='nv_staff_shifts'&&r.params.or?.includes(month+'-01')));
  assert.equal(await coverage.getByRole('button',{name:'Mês anterior',exact:true}).evaluate(el=>el===document.activeElement),true);

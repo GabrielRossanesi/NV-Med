@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import { accountHomeOptions, canReceiveAccountApplications, type AccountPreferences } from '@/lib/account';
 import { canViewPermission } from '@/lib/permissions';
@@ -15,6 +16,7 @@ export default function AccountPreferencesPanel({ user }: { user: UserAccount })
   const fetchPreferences = useStore(state => state.loadAccountPreferences);
   const savePreferences = useStore(state => state.saveAccountPreferences);
   const [draft, setDraft] = useState<Partial<AccountPreferences>>({});
+  const feedback = useActionSuccess();
   const [saving, setSaving] = useState(false);
   const options = accountHomeOptions(user);
   const canSeeSchedule = canViewPermission(user, 'escala');
@@ -31,8 +33,9 @@ export default function AccountPreferencesPanel({ user }: { user: UserAccount })
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty || saving) return;
+    feedback.clear();
     setSaving(true);
-    try { if (await savePreferences(changed)) setDraft({}); }
+    try { if (await savePreferences(changed)) { setDraft({}); feedback.confirm(); } }
     finally { setSaving(false); }
   }
 
@@ -101,9 +104,9 @@ export default function AccountPreferencesPanel({ user }: { user: UserAccount })
       <p className="text-sm text-text-muted">Avisos obrigatórios de segurança permanecem ativos.</p>
     </AccountSection>
 
-    <div className="mt-4 flex flex-wrap gap-2 sm:justify-end">
+    <div className="mt-4 flex flex-wrap gap-2 pb-24 sm:justify-end">
       {dirty && <button type="button" className="nv-button-secondary" disabled={saving} onClick={() => setDraft({})}>Cancelar</button>}
-      <button className="nv-button" disabled={!dirty || saving}>{saving ? 'Salvando…' : 'Salvar preferências'}</button>
+      <AsyncButton completed={feedback.completed && !dirty} busy={saving} className="nv-button" disabled={!dirty || saving}>Salvar preferências</AsyncButton>
     </div>
   </form>;
 }

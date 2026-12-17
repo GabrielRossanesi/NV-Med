@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bell, ChevronDown } from 'lucide-react';
@@ -21,6 +22,7 @@ export default function NotificationInbox({ preferences = false, revision = 0, v
   const [settings, setSettings] = useState<Preferences | null>(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const feedback = useActionSuccess();
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [marking, setMarking] = useState('');
@@ -57,12 +59,14 @@ export default function NotificationInbox({ preferences = false, revision = 0, v
     const fields = new FormData(event.currentTarget);
     setError('');
     setNotice('');
+    feedback.clear();
     setSaving(true);
     try {
       const result = await createClient()?.rpc('nv_save_notification_preferences', {
         offers: fields.has('offers'), reminders: fields.has('reminders'), documents: fields.has('documents'),
       });
       if (!result || result.error) throw new Error();
+      feedback.confirm();
       setNotice('Preferências salvas.');
     } catch {
       setError('Não foi possível salvar as preferências.');
@@ -76,14 +80,14 @@ export default function NotificationInbox({ preferences = false, revision = 0, v
       {!items && !error && <p role="status" className="text-sm text-text-muted">Carregando notificações…</p>}
       {items?.length === 0 && <p className="nv-empty">Você ainda não tem notificações.</p>}
       <ul className="divide-y divide-border">{items?.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-        <span className="break-words">{item.message}</span>{!item.read_at && <button type="button" disabled={Boolean(marking)} className="min-h-10 font-semibold text-primary underline disabled:opacity-60" onClick={() => void markRead(item.id)}>{marking === item.id ? 'Salvando…' : 'Marcar como lida'}</button>}
+        <span className="break-words">{item.message}</span>{!item.read_at && <AsyncButton busy={marking === item.id} type="button" disabled={Boolean(marking)} className="min-h-10 font-semibold text-primary underline disabled:opacity-60" onClick={() => void markRead(item.id)}>Marcar como lida</AsyncButton>}
       </li>)}</ul>
       {preferences && settings && <form className="space-y-2 border-t border-border pt-3" onSubmit={save}>
         <h3 className="text-sm font-semibold">Preferências de avisos</h3>
         {Object.entries(labels).map(([key, label]) => <label className="flex items-center gap-2 text-sm" key={key}>
           <input type="checkbox" name={key} defaultChecked={settings[key as keyof Preferences]}/>{label}
         </label>)}
-        <button className="nv-button-secondary" disabled={saving}>{saving ? 'Salvando…' : 'Salvar preferências'}</button>
+        <AsyncButton completed={feedback.completed} busy={saving} className="nv-button-secondary">Salvar preferências</AsyncButton>
         {notice && <p role="status" className="nv-feedback text-success">{notice}</p>}
       </form>}
     </div>;

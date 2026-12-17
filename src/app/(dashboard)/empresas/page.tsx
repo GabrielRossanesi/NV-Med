@@ -99,7 +99,7 @@ export default function CompaniesPage() {
           return (
             <div
               key={org.id}
-              className={`bg-card-bg rounded-xl border flex flex-col justify-between overflow-hidden transition-all duration-300 ${
+              className={`bg-card-bg rounded-xl border flex flex-col justify-between overflow-hidden transition-colors duration-150 ${
                 isActive
                   ? 'border-primary shadow-lg ring-1 ring-teal-500/20'
                   : 'border-border hover:border-primary/30 dark:hover:border-teal-555/20'

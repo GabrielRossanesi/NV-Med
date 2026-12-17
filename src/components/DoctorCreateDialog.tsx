@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useId, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useStore } from '@/store/useStore';
@@ -14,7 +15,8 @@ export default function DoctorCreateDialog({ onClose, onCreated }: { onClose: ()
   const org = useStore(state => state.organizations.find(org => org.id === state.activeOrganizationId));
   const formId = useId();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState<'profile' | 'documents' | null>(null);
+  const busy = submitting !== null;
   const [error, setError] = useState('');
   const canCreate = canPerformAction(user, 'medicos', 'create');
   const canBanking = canPerformAction(user, 'dados_bancarios', 'edit');
@@ -27,19 +29,19 @@ export default function DoctorCreateDialog({ onClose, onCreated }: { onClose: ()
     let profile, banking;
     try { profile = doctorProfileFromForm(form); banking = canBanking ? bankingFromForm(form) : undefined; }
     catch (failure) { setError((failure as Error).message); return; }
-    setBusy(true); setError('');
+    setSubmitting(openDocuments ? 'documents' : 'profile'); setError('');
     try {
       const id = await useStore.getState().addDoctor(profile, banking);
       if (!id) { setError(useStore.getState().error || 'Não foi possível salvar o cadastro. Tente novamente.'); return; }
       onCreated(); onClose();
       if (openDocuments && canDocuments) router.push(`/documentos/${id}`);
-    } finally { setBusy(false); }
+    } finally { setSubmitting(null); }
   }
   return <Dialog title="Cadastrar médico" size="lg" onClose={onClose} closeDisabled={busy} footer={<div className="space-y-2">
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     <div className="flex flex-wrap justify-end gap-2"><button className="nv-button-secondary" disabled={busy} onClick={onClose}>Cancelar</button>
-      <button type="submit" form={formId} className="nv-button" disabled={busy || !canCreate}>{busy ? 'Salvando…' : 'Salvar cadastro'}</button>
-      {canDocuments && <button type="submit" form={formId} value="documents" className="nv-button-secondary" disabled={busy || !canCreate}>Salvar e enviar documentos</button>}
+      <AsyncButton busy={submitting === 'profile'} type="submit" form={formId} className="nv-button" disabled={busy || !canCreate}>Salvar cadastro</AsyncButton>
+      {canDocuments && <AsyncButton busy={submitting === 'documents'} type="submit" form={formId} value="documents" className="nv-button-secondary" disabled={busy || !canCreate}>Salvar e enviar documentos</AsyncButton>}
     </div></div>}>
     <form id={formId} onSubmit={save} aria-busy={busy}><fieldset disabled={busy || !canCreate} className="min-w-0 space-y-6">
       <DoctorProfileFields specialties={org?.settings.specialties || []}/>

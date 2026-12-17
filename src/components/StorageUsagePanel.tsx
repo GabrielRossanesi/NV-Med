@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -57,8 +58,8 @@ export default function StorageUsagePanel() {
   return <section id="armazenamento" aria-labelledby="storage-title" className="nv-panel space-y-4 p-4 sm:p-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 id="storage-title" className="nv-section-title">Armazenamento</h2>
-      <button type="button" className="nv-button-secondary" onClick={() => void refresh()} disabled={busy}>
-        <RefreshCw size={15} aria-hidden="true" className={busy ? 'motion-safe:animate-spin' : undefined}/>{busy ? 'Atualizando…' : 'Atualizar'}</button>
+      <AsyncButton busy={busy} pendingLabel="Atualizando…" type="button" className="nv-button-secondary" onClick={() => void refresh()}>
+        <RefreshCw size={15} aria-hidden="true" className={busy ? 'motion-safe:animate-spin' : undefined}/>Atualizar</AsyncButton>
     </header>
     {error && <p role="alert" className="text-sm text-danger">Não foi possível atualizar o armazenamento.</p>}
     {!snapshot && busy && <p role="status" className="text-sm text-text-muted">Consultando o uso do armazenamento…</p>}

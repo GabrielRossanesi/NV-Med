@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton from '@/components/AsyncButton';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { Plus } from 'lucide-react';
@@ -92,7 +94,7 @@ function RateSettings({ organization, canEdit }: { organization: string; canEdit
     <section className="nv-panel space-y-3 p-4 sm:p-5" aria-label="Valores padrão cadastrados">
       <p className="text-sm text-text-secondary">O posto tem prioridade sobre a unidade, seguida da empresa. Dentro de cada nível, o sistema prioriza especialidade, turno, duração e modalidade assistencial, nessa ordem.</p>
       {error && <p role="alert" className="text-sm text-danger">{error} <button type="button" className="font-semibold underline" onClick={reload}>Tentar novamente</button></p>}
-      {!ready && !error && <p role="status" className="text-sm text-text-muted">Carregando referências…</p>}
+      {!ready && !error && <LoadingRows label="Carregando referências…"/>}
       {ready && rates.length === 0 && <p className="nv-empty">Nenhum valor padrão cadastrado. Ainda é possível definir o valor diretamente na ficha do plantão.</p>}
       {ready && rates.length > 0 && <ul className="divide-y divide-border border-t border-border">
         {rates.map(rule => <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -109,7 +111,7 @@ function RateSettings({ organization, canEdit }: { organization: string; canEdit
       onClose={() => { if (!busy) setEditing(null); }}
       footer={<div className="flex justify-end gap-2">
         <button type="button" className="nv-button-secondary" disabled={busy} onClick={() => setEditing(null)}>Cancelar</button>
-        <button type="submit" form={formId} className="nv-button" disabled={busy}>{busy ? 'Salvando…' : 'Salvar regra'}</button>
+        <AsyncButton busy={busy} type="submit" form={formId} className="nv-button">Salvar regra</AsyncButton>
       </div>}>
       <form id={formId} className="space-y-4" onSubmit={save} aria-busy={busy}>
         <fieldset className="space-y-4" disabled={busy}>

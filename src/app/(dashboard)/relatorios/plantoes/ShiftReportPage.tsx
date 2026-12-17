@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Download, FileSpreadsheet } from 'lucide-react';
@@ -170,7 +171,7 @@ function Report({ initial, activeOrganization, financial }: { initial: Record<st
       </div>
     </form>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {!report && !error && <p role="status" className="text-sm text-text-muted">Carregando plantões…</p>}
+    {!report && !error && <LoadingRows label="Carregando plantões…"/>}
     {report && <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-muted">{report.total} {report.total === 1 ? 'plantão encontrado' : 'plantões encontrados'}{report.total > 100 && ' · Prévia dos primeiros 100'}</p>

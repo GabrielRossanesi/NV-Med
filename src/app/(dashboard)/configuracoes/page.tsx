@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { useStore } from '@/store/useStore';
 import { Organization } from '@/types';
 import AccessGuard from '@/components/AccessGuard';
@@ -7,7 +8,6 @@ import SectorSettings from '@/components/schedule/SectorSettings';
 import {
   Building,
   ShieldCheck,
-  CheckCircle,
   Plus,
   Briefcase,
   Sun,
@@ -42,10 +42,11 @@ function SettingsForm({
   const [email, setEmail] = useState(activeOrg?.email || '');
   const [address, setAddress] = useState(activeOrg?.address || '');
   const [newSpec, setNewSpec] = useState('');
-  const [isSaved, setIsSaved] = useState(false);
+  const feedback = useActionSuccess();
   const handleSaveOrgInfo = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canManageSettings) return;
+    if (!canManageSettings || saving) return;
+    feedback.clear();
     if (!await updateOrganizationSettings(activeOrganizationId, {
       name,
       cnpj,
@@ -53,8 +54,7 @@ function SettingsForm({
       email,
       address
     })) return;
-    setIsSaved(true);
-    setTimeout(() => setIsSaved(false), 3000);
+    feedback.confirm();
   };
 
   const handleAddSpecialty = async (e: React.FormEvent) => {
@@ -160,22 +160,12 @@ function SettingsForm({
               />
             </div>
 
-            <div className="pt-2 flex items-center justify-between">
-              {isSaved ? (
-                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                  <CheckCircle className="h-4 w-4" />
-                  Alterações salvas com sucesso!
-                </span>
-              ) : (
-                <div />
-              )}
-              <button
+            <div className="pt-2 flex items-center justify-end">
+              <AsyncButton completed={feedback.completed} busy={saving}
                 type="submit"
                 disabled={!canManageSettings || saving}
                 className="bg-primary hover:bg-primary-hover text-text-inverse rounded-lg py-2 px-4 font-semibold text-xs transition duration-200 cursor-pointer"
-              >
-                {saving ? 'Salvando…' : 'Salvar Alterações'}
-              </button>
+              >Salvar Alterações</AsyncButton>
             </div>
           </form>
         </div>

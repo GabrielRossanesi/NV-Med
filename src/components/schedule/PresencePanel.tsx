@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -13,7 +14,8 @@ const requestLabels = { pending: 'aguardando análise', approved: 'aprovada', re
 export default function PresencePanel({ shiftId, doctor = false }: { shiftId: string; doctor?: boolean }) {
   const [data, setData] = useState<AttendanceSummary | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<'record' | 'manual' | null>(null);
+  const busy = action !== null;
   const [manual, setManual] = useState(false);
   const [kind, setKind] = useState<AttendanceKind>('check_in');
   const [revision, setRevision] = useState(0);
@@ -31,7 +33,7 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
   async function record(eventKind: AttendanceKind) {
     if (busy || !data) return;
     setError('');
-    setBusy(true);
+    setAction('record');
     try {
       const location = data.geofence_required === false ? null : await requestShiftLocation(navigator.geolocation, window.isSecureContext);
       const result = await createClient()?.rpc('nv_record_attendance', {
@@ -44,13 +46,14 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível registrar a presença.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   async function requestManual(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setError('');
-    setBusy(true);
+    setAction('manual');
     try {
       const result = await createClient()?.rpc('nv_request_attendance_exception', {
         target: shiftId, event_kind: hasIn ? 'check_out' : kind, explanation: new FormData(event.currentTarget).get('reason'),
@@ -63,7 +66,7 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível enviar a solicitação.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   const hasIn = data?.events.some(item => item.kind === 'check_in');
@@ -87,9 +90,7 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
       A localização é coletada quando você registra presença para validar o perímetro da unidade.
     </p>}
     {canRecord && <div className="flex flex-wrap gap-2">
-      <button className="nv-button" type="button" disabled={busy} onClick={() => void record(hasIn ? 'check_out' : 'check_in')}>
-        {busy ? 'Registrando…' : hasIn ? 'Declarar check-out' : 'Declarar check-in'}
-      </button>
+      <AsyncButton disabled={busy} busy={action === 'record'} pendingLabel="Registrando…" className="nv-button" type="button" onClick={() => void record(hasIn ? 'check_out' : 'check_in')}>{hasIn ? 'Declarar check-out' : 'Declarar check-in'}</AsyncButton>
       {canManual && <button className="nv-button-secondary" type="button" onClick={() => setManual(value => !value)}>Solicitar registro manual</button>}
     </div>}
     {canManual && manual && <form onSubmit={requestManual} className="space-y-3">
@@ -97,7 +98,7 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
         {!hasIn && <option value="check_in">Check-in</option>}<option value="check_out">Check-out</option>
       </select></label>
       <label className="nv-label">Justificativa<textarea className="nv-input" name="reason" required minLength={10} maxLength={1000} rows={3}/></label>
-      <button className="nv-button-secondary" disabled={busy}>Enviar à coordenação</button>
+      <AsyncButton className="nv-button-secondary" disabled={busy} busy={action === 'manual'} pendingLabel="Enviando…">Enviar à coordenação</AsyncButton>
     </form>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
   </section>;

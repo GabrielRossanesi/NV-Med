@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AccessGuard from '@/components/AccessGuard';
@@ -13,6 +15,7 @@ function TermsForm({ organization }: { organization: string }) {
   const [terms, setTerms] = useState<Terms | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const feedback = useActionSuccess();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
@@ -35,6 +38,7 @@ function TermsForm({ organization }: { organization: string }) {
     }
     setError('');
     setNotice('');
+    feedback.clear();
     setBusy(true);
     try {
       const result = await createClient()?.rpc('nv_save_payment_terms', {
@@ -43,6 +47,7 @@ function TermsForm({ organization }: { organization: string }) {
       });
       if (!result) throw new Error('Conexão indisponível.');
       if (result.error) throw new Error(portalError(result.error));
+      feedback.confirm();
       setNotice('Regras de vencimento salvas.');
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível salvar.');
@@ -51,7 +56,7 @@ function TermsForm({ organization }: { organization: string }) {
     }
   }
   return <section className="max-w-2xl space-y-4 rounded-xl border border-border bg-card-bg p-5">
-    {terms === undefined && !error && <p role="status" className="text-sm text-text-muted">Carregando regras de pagamento…</p>}
+    {terms === undefined && !error && <LoadingRows label="Carregando regras de pagamento…"/>}
     {terms !== undefined && <form onSubmit={save} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="nv-label">Dia do pagamento<input className="nv-input" type="number" name="day" defaultValue={terms?.payment_day ?? 20} min={1} max={31} required/></label>
@@ -60,7 +65,7 @@ function TermsForm({ organization }: { organization: string }) {
         <label className="nv-label">Fins de semana e feriados<select className="nv-input" name="adjustment" defaultValue={terms?.business_adjustment ?? 'none'}><option value="none">Manter data</option><option value="next">Próximo dia útil</option><option value="previous">Dia útil anterior</option></select></label>
       </div>
       <label className="nv-label">Feriados da empresa<textarea className="nv-input" name="holidays" rows={4} defaultValue={terms?.holidays.join('\n')} placeholder="AAAA-MM-DD, uma data por linha" maxLength={5000}/></label>
-      <button className="nv-button" disabled={busy}>{busy ? 'Salvando…' : 'Salvar regras de vencimento'}</button>
+      <AsyncButton completed={feedback.completed} busy={busy} className="nv-button">Salvar regras de vencimento</AsyncButton>
     </form>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {notice && <p role="status" className="text-sm text-success">{notice}</p>}

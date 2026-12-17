@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { Camera, Shield, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import Link from 'next/link';
@@ -31,6 +32,7 @@ export default function AccountPage() {
   const [avatar, setAvatar] = useState<{ file: File; url: string } | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [editedPhone, setEditedPhone] = useState(false);
+  const feedback = useActionSuccess();
   const [failed, setFailed] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const { status, ...mfa } = useAccountMfa();
@@ -92,6 +94,7 @@ export default function AccountPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dirty || !validName || !validPhone || saving) return;
+    feedback.clear();
     setFailed(false);
     const form = new FormData();
     form.set('name', name.trim());
@@ -100,6 +103,7 @@ export default function AccountPage() {
     if (avatar) form.set('avatar', avatar.file);
     if (removeAvatar) form.set('removeAvatar', 'true');
     if (await updateProfile(form)) {
+      feedback.confirm();
       const saved = useStore.getState().currentUser;
       setName(saved.name);
       setPhone(saved.phone || '');
@@ -171,9 +175,7 @@ export default function AccountPage() {
           {failed && error && <p role="alert" className="text-sm text-danger">{error}</p>}
           <div className="flex flex-wrap gap-2 sm:justify-end">
             {dirty && <button type="button" className="nv-button-secondary" onClick={reset} disabled={saving}>Cancelar</button>}
-            <button type="submit" className="nv-button" disabled={!dirty || !validName || !validPhone || saving}>
-              {saving ? 'Salvando…' : 'Salvar alterações'}
-            </button>
+            <AsyncButton completed={feedback.completed && !dirty} busy={saving} type="submit" className="nv-button" disabled={!dirty || !validName || !validPhone || saving}>Salvar alterações</AsyncButton>
           </div>
         </AccountSection>
       </form>

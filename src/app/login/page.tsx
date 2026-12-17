@@ -1,10 +1,10 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { BrandLogo } from '@/components/BrandLogo';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   Building2,
@@ -33,10 +33,10 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<'login' | 'recover' | null>(null);
+  const busy = action !== null;
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('passwordUpdated') === '1') {
@@ -51,7 +51,8 @@ export default function LoginPage() {
 
   async function login(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
+    if (busy) return;
+    setAction('login');
     setError('');
     setNotice('');
 
@@ -83,7 +84,7 @@ export default function LoginPage() {
       window.location.assign(target?.value || '/perfil');
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : 'Falha de conexão. Tente novamente.');
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -101,7 +102,8 @@ export default function LoginPage() {
       setError('Preencha seu e-mail para recuperar o acesso.');
       return;
     }
-    setBusy(true);
+    if (busy) return;
+    setAction('recover');
     setError('');
     setNotice('');
 
@@ -117,14 +119,13 @@ export default function LoginPage() {
     } catch (recoveryError) {
       setError(recoveryError instanceof Error ? recoveryError.message : 'Falha de conexão.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
-  const enter = reduceMotion ? undefined : { opacity: 0, y: 18 };
 
   return (
-    <main className="min-h-screen bg-[#06100f] lg:grid lg:grid-cols-[minmax(0,1.12fr)_minmax(430px,0.88fr)]">
+    <main className="nv-auth min-h-screen bg-[#06100f] lg:grid lg:grid-cols-[minmax(0,1.12fr)_minmax(430px,0.88fr)]">
       <section className="relative hidden min-h-screen overflow-hidden bg-[#06100f] text-white lg:flex lg:flex-col lg:justify-between lg:px-[clamp(3rem,5vw,6rem)] lg:py-10">
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
           <div className="absolute inset-0 opacity-30 [background-image:linear-gradient(rgba(116,236,217,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(116,236,217,0.08)_1px,transparent_1px)] [background-size:48px_48px]" />
@@ -132,49 +133,34 @@ export default function LoginPage() {
           <div className="absolute -bottom-32 right-0 h-[30rem] w-[30rem] rounded-full bg-emerald-300/8 blur-[130px]" />
         </div>
 
-        <motion.div
-          initial={enter}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        <div
           className="relative z-10 flex items-center gap-3"
         >
           <div>
             <BrandLogo theme="dark" size={145} />
             <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.2em] text-teal-200/70">Gestão médica</span>
           </div>
-        </motion.div>
+        </div>
 
         <div className="relative z-10 my-8 max-w-2xl">
-          <motion.p
-            initial={enter}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.08, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          <p
             className="mb-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-teal-200"
           >
             <span className="h-px w-8 bg-teal-300/70" /> Operação conectada
-          </motion.p>
-          <motion.h1
-            initial={enter}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.14, duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          </p>
+          <h1
             className="max-w-2xl text-[clamp(2.7rem,4.4vw,4.75rem)] font-semibold leading-[0.96] tracking-[-0.055em]"
           >
             Escalas claras.<br />Operação sob controle.
-          </motion.h1>
-          <motion.p
-            initial={enter}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          </h1>
+          <p
             className="mt-6 max-w-lg text-base leading-relaxed text-slate-300"
           >
             Médicos, unidades, documentos e plantões reunidos em uma rotina mais simples de acompanhar.
-          </motion.p>
+          </p>
         </div>
 
-        <motion.div
-          initial={reduceMotion ? undefined : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.28, duration: 0.7 }}
+        <div
           className="relative z-10 max-w-2xl border-t border-white/12 pt-5"
           aria-label="Visão resumida de uma escala"
         >
@@ -184,24 +170,13 @@ export default function LoginPage() {
               <p className="mt-1 text-sm font-semibold text-white">Cobertura assistencial</p>
             </div>
             <span className="flex items-center gap-2 text-xs text-teal-200">
-              <span className="relative flex h-2 w-2">
-                <motion.span
-                  className="absolute inline-flex h-full w-full rounded-full bg-teal-300"
-                  animate={reduceMotion ? undefined : { opacity: [0.7, 0], scale: [1, 2.2] }}
-                  transition={{ repeat: Infinity, duration: 2, ease: 'easeOut' }}
-                />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-teal-300" />
-              </span>
-              Atualizada agora
+              Exemplo de escala
             </span>
           </div>
           <div className="divide-y divide-white/10 border-y border-white/10">
-            {scheduleRows.map((row, index) => (
-              <motion.div
+            {scheduleRows.map((row) => (
+              <div
                 key={row.time}
-                initial={reduceMotion ? undefined : { opacity: 0, x: -14 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.34 + index * 0.07, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                 className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-4 py-2.5"
               >
                 <span className="font-mono text-xs text-slate-500">{row.time}</span>
@@ -212,18 +187,15 @@ export default function LoginPage() {
                 <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-teal-200">
                   <CheckCircle2 size={13} /> {row.status}
                 </span>
-              </motion.div>
+              </div>
             ))}
           </div>
-        </motion.div>
+        </div>
       </section>
 
       <section className="relative flex min-h-screen items-center justify-center bg-[#f4f7f6] px-5 py-10 text-[#10211f] sm:px-10 lg:px-[clamp(3rem,6vw,6.5rem)]">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-teal-700/20 to-transparent lg:hidden" aria-hidden="true" />
-        <motion.div
-          initial={enter}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+        <div
           className="w-full max-w-[27rem]"
         >
           <div className="mb-12 flex items-center gap-3 lg:hidden">
@@ -282,32 +254,32 @@ export default function LoginPage() {
             </label>
 
             {error && (
-              <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700">
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700">
                 {error}
-              </motion.p>
+              </p>
             )}
             {notice && (
-              <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} role="status" className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm leading-relaxed text-teal-800">
+              <p role="status" className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm leading-relaxed text-teal-800">
                 {notice}
-              </motion.p>
+              </p>
             )}
 
-            <button
-              className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(15,118,110,0.18)] transition hover:bg-[#115e59] hover:shadow-[0_16px_34px_rgba(15,118,110,0.24)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-teal-700 disabled:cursor-wait disabled:opacity-60"
+            <AsyncButton busy={action === 'login'} pendingLabel="Entrando…"
+              className="group flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-[#0f766e] px-5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(15,118,110,0.18)] transition hover:bg-[#115e59] hover:shadow-[0_16px_34px_rgba(15,118,110,0.24)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-teal-700 disabled:opacity-60"
               disabled={busy}
             >
-              {busy ? 'Entrando…' : 'Entrar'}
-              {!busy && <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />}
-            </button>
+              Entrar
+              <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
+            </AsyncButton>
 
-            <button
+            <AsyncButton busy={action === 'recover'} pendingLabel="Enviando…"
               type="button"
-              className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-teal-800 transition hover:text-teal-950 hover:underline hover:underline-offset-4 disabled:cursor-wait disabled:opacity-60"
+              className="flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium text-teal-800 transition hover:text-teal-950 hover:underline hover:underline-offset-4 disabled:opacity-60"
               disabled={busy}
               onClick={recover}
             >
               <KeyRound size={15} /> Primeiro acesso ou esqueci minha senha
-            </button>
+            </AsyncButton>
           </form>
 
           <Link href="/portal" className="mt-4 block text-center text-sm font-medium text-teal-800 underline underline-offset-4">Portal e cadastro médico</Link>
@@ -323,7 +295,7 @@ export default function LoginPage() {
               <span className="flex items-center gap-1.5"><Building2 size={13} /> Unidades</span>
             </div>
           </div>
-        </motion.div>
+        </div>
       </section>
     </main>
   );

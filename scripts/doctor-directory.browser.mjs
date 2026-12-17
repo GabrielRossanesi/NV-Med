@@ -64,6 +64,11 @@ const mock=http.createServer(async(request,response)=>{
   }
   if(name==='nv_account_preferences')return send(preferences);
   if(name==='nv_operational_counts')return send({today:workspaceToday,enrollments:0,exchanges:0,applications:0,checkins_pending:0});
+  if (name === 'nv_save_account_preferences' && workspace.preferenceAttempts !== undefined) {
+   workspace.preferenceAttempts++;
+   await new Promise(resolve => setTimeout(resolve, 750));
+   if (workspace.preferenceAttempts === 1) return send({message:'private synthetic error'}, 500);
+  }
   if(name==='nv_save_account_preferences'){preferences={theme:'light',sidebarCollapsed:true,density:'comfortable',scheduleView:'calendar',homePage:'',documentAlerts:true,applicationAlerts:true,doctorListing:{pageSize:25,sort:'name',descending:false,columns:['crm','specialty','contract','units','status','documents']},...preferences,...args.changes};return send(preferences);}
   if(name==='nv_session_ready')return send(workspace.sessionReady);
   if(name==='nv_can_action')return send(args.org!==workspace.denyOrg&&args.module!==workspace.denyModule);
@@ -144,8 +149,13 @@ try{
   workspaceSectors[0].specialties.push('Pediatria');
   workspaceShifts.push(queueShift('urgent-vacancy',1,null),queueShift('urgent-document-shift',2,doctors[1].id),
    queueShift('second-document-shift',30,doctors[1].id),queueShift('later-vacancy',26,null));
-  const {runWorkspaceChecks}=await import('./workspace-loading.browser.mjs');
-  await runWorkspaceChecks({page,base,org,otherOrg,calls,readRequests,checks,workspace,today:workspaceToday});
+  if (process.env.NVMED_INTERACTIONS_BROWSER === '1') {
+    const { runInteractionChecks } = await import('./interactions.browser.mjs');
+    await runInteractionChecks({ page, base, checks, workspace, org });
+  } else {
+    const {runWorkspaceChecks}=await import('./workspace-loading.browser.mjs');
+    await runWorkspaceChecks({page,base,org,otherOrg,calls,readRequests,checks,workspace,today:workspaceToday});
+  }
  }else{
  await page.goto(base+'/medicos');await loaded();
  assert.equal(await rows.count(),25);assert.match(await page.locator('main').innerText(),/Exibindo 1–25 de 92 médicos/);

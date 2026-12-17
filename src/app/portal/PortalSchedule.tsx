@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { AlertCircle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Clock3, List, Repeat2, UserRound, XCircle } from 'lucide-react';
 import Dialog from '@/components/Dialog';
@@ -48,7 +50,8 @@ function StatusLabel({ status }: { status: Status }) {
 }
 
 function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () => void; onSaved: () => void }) {
-  const [busy, setBusy] = useState(false);
+  const [action, setAction] = useState<'confirm' | 'act' | null>(null);
+  const busy = action !== null;
   const [error, setError] = useState('');
   const canExchange = shift.assigned_to_me && shift.upcoming && (shift.status === 'confirmed' || shift.status === 'exchange');
   const canApply = !shift.assigned_to_me && shift.upcoming && (shift.status === 'open' || shift.status === 'exchange');
@@ -56,7 +59,7 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
   const canConfirm = shift.assigned_to_me && shift.approval_source && shift.approval_source !== 'doctor'
     && shift.status !== 'cancelled' && shift.status !== 'open';
   async function confirm() {
-    setBusy(true);
+    setAction('confirm');
     setError('');
     try {
       const client = createClient();
@@ -70,11 +73,11 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível confirmar o plantão.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   async function act() {
-    setBusy(true);
+    setAction('act');
     setError('');
     try {
       const client = createClient();
@@ -94,7 +97,7 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível atualizar o plantão.');
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
   return <Dialog title={shift.assigned_to_me ? 'Gerenciar plantão' : 'Detalhes do plantão'} onClose={onClose}>
@@ -116,12 +119,8 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
       {shift.application && <p className="text-sm">Candidatura · {applicationLabels[shift.application]}</p>}
       {canExchange && <p className="text-sm text-text-muted">Sua responsabilidade pelo plantão termina quando a coordenação aprovar um substituto.</p>}
       {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
-      {canConfirm && <button type="button" className="nv-button mr-2" disabled={busy} onClick={() => void confirm()}>
-        {busy ? 'Registrando…' : 'Confirmar minha alocação'}
-      </button>}
-      {(canExchange || canApply) && <button type="button" className="nv-button" disabled={busy} onClick={() => void act()}>
-        {busy ? 'Registrando…' : canExchange ? (cancel ? 'Cancelar solicitação de troca' : 'Solicitar troca') : (cancel ? 'Cancelar candidatura' : 'Enviar candidatura')}
-      </button>}
+      {canConfirm && <AsyncButton disabled={busy} busy={action === 'confirm'} pendingLabel="Registrando…" type="button" className="nv-button mr-2" onClick={() => void confirm()}>Confirmar minha alocação</AsyncButton>}
+      {(canExchange || canApply) && <AsyncButton disabled={busy} busy={action === 'act'} pendingLabel="Registrando…" type="button" className="nv-button" onClick={() => void act()}>{canExchange ? (cancel ? 'Cancelar solicitação de troca' : 'Solicitar troca') : (cancel ? 'Cancelar candidatura' : 'Enviar candidatura')}</AsyncButton>}
       {shift.assigned_to_me && <PresencePanel shiftId={shift.id} doctor/>}
     </div>
   </Dialog>;
@@ -199,7 +198,7 @@ export default function PortalSchedule() {
     </nav>
     {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
     {tab === 'applications' ? <>
-      {!applications && !error && <p role="status" className="text-sm text-text-muted">Carregando candidaturas…</p>}
+      {!applications && !error && <LoadingRows label="Carregando candidaturas…"/>}
       {applications?.length === 0 && <p className="nv-empty">Suas candidaturas aparecerão aqui.</p>}
       <ul className="divide-y divide-border">{applications?.map(item => <li key={item.id} className="space-y-1 py-3">
         <p className="font-semibold">{item.unit} · {item.sector}</p><p className="text-sm text-text-muted">{displayDate(item.date)} · {item.start_time}–{item.end_time} · {item.organization}</p>
@@ -227,7 +226,7 @@ export default function PortalSchedule() {
       </div>
       <div className="min-w-0 space-y-3 rounded-xl border border-border bg-background p-3 sm:p-4">
         <h3 className="text-sm font-semibold capitalize">{displayDate(day)}</h3>
-        {!schedule && !error && <p role="status" className="mt-2 text-sm text-text-muted">Carregando plantões…</p>}
+        {!schedule && !error && <LoadingRows label="Carregando plantões…"/>}
         {schedule && !grouped.get(day)?.length && <p className="text-sm text-text-muted">Nenhum plantão nesta data.</p>}
         <ul className="space-y-2">{grouped.get(day)?.map(item => <li key={item.id}>
           <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card-bg p-3 text-left transition-colors hover:border-primary/45 hover:bg-table-row-hover" onClick={() => setSelected(item)}>

@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { notify } from '@/lib/notifications';
 
 import { useState } from 'react';
@@ -425,7 +426,7 @@ export default function AdminUsersPage() {
         {/* Modal Create/Edit */}
         {isModalOpen && (
           <Dialog title={editingUser ? 'Editar Usuário' : 'Criar Novo Usuário'} size="lg" onClose={() => !saving && setIsModalOpen(false)}
-            footer={<div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => setIsModalOpen(false)}>Cancelar</button><button type="submit" form="user-access-form" className="nv-button" disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button></div>}>
+            footer={<div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => setIsModalOpen(false)}>Cancelar</button><AsyncButton busy={saving} type="submit" form="user-access-form" className="nv-button">Salvar</AsyncButton></div>}>
               <form id="user-access-form" onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-4">
                   <div>

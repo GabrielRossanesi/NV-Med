@@ -1,10 +1,11 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowRightLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, History, List, LoaderCircle, Moon, Plus, Repeat2, Sun, Trash2, UserRoundPlus, Users } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, ChevronDown, ChevronLeft, ChevronRight, Clock3, Copy, History, List, Moon, Plus, Repeat2, Sun, Trash2, UserRoundPlus, Users } from 'lucide-react';
 import AccessGuard from '@/components/AccessGuard';
 import Dialog from '@/components/Dialog';
 import EmploymentBadge from '@/components/schedule/EmploymentBadge';
@@ -1281,9 +1282,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
       onClose={() => !store.saving && !cashBusy && !checkingCoverage && editGuard.transition(() => setForm(null))}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="nv-button-secondary" onClick={() => editGuard.transition(() => setForm(null))} disabled={store.saving || cashBusy || checkingCoverage}>Cancelar</button>
-        <button type="submit" form="shift-entry-form" className="nv-button" disabled={store.saving || cashBusy || checkingCoverage || !(coverageSession ? hasCoverageChanges && canEditSchedule : canSaveShift)}
-          title={coverageSession ? undefined : editRestriction || undefined}>{store.saving || checkingCoverage ? <><LoaderCircle size={15} className="animate-spin" aria-hidden="true"/>Salvando…</>
-            : recurrenceDates.length > 1 ? 'Revisar recorrência' : form.doctorId || coverageSession ? 'Salvar plantão' : !form.id && vacancyCount > 1 ? `Criar ${vacancyCount} vagas` : 'Salvar vaga'}</button>
+        <AsyncButton busy={store.saving || checkingCoverage} type="submit" form="shift-entry-form" className="nv-button" disabled={store.saving || cashBusy || checkingCoverage || !(coverageSession ? hasCoverageChanges && canEditSchedule : canSaveShift)}
+          title={coverageSession ? undefined : editRestriction || undefined}>{recurrenceDates.length > 1 ? 'Revisar recorrência' : form.doctorId || coverageSession ? 'Salvar plantão' : !form.id && vacancyCount > 1 ? `Criar ${vacancyCount} vagas` : 'Salvar vaga'}</AsyncButton>
       </div>}>
       <form data-schedule-edit id="shift-entry-form" key={form.id || 'draft'} className="space-y-4" onSubmit={save} aria-busy={store.saving || checkingCoverage}
         onInvalidCapture={event => { const section = (event.target as HTMLElement).closest('details'); if (section) section.open = true; }}>
@@ -1512,7 +1512,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       initialPeriod={{ kind: coverageKind, startTime: form.startTime, endTime: form.endTime, requiredDoctors: 1 }}
       onClose={() => setSectorEditorOpen(false)} onSaved={selectCreatedSector}/>}
     {recurringPreview && <Dialog title="Revisar plantões recorrentes" onClose={() => !store.saving && setRecurringPreview(null)}
-      footer={<div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setRecurringPreview(null)}>Voltar à edição</button><button type="button" className="nv-button" disabled={store.saving || !canCreateSchedule} onClick={() => void confirmRecurrence()}>{store.saving ? 'Salvando…' : 'Confirmar criação'}</button></div>}>
+      footer={<div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setRecurringPreview(null)}>Voltar à edição</button><AsyncButton busy={store.saving} type="button" className="nv-button" disabled={store.saving || !canCreateSchedule} onClick={() => void confirmRecurrence()}>Confirmar criação</AsyncButton></div>}>
       <div className="space-y-3">
         <p className="text-sm font-semibold">{recurringPreview.inputs.length} postos em {recurringPreview.dates.length} datas</p>
         {canSeeFinancial && <p className="text-sm text-text-secondary">{recurringPreview.cents == null ? 'Sem valor combinado' : `${formatShiftMoney(recurringPreview.cents)} por plantão`}{recurringPreview.inputs[0]?.agreement && ` · ${paymentFrequencyLabels[recurringPreview.inputs[0].agreement.frequency]}`}. Cada plantão terá seu próprio registro.</p>}

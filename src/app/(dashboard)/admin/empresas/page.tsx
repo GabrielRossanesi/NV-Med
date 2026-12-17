@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useStore } from '@/store/useStore';
+import AsyncButton from '@/components/AsyncButton';
+import Dialog from '@/components/Dialog';
 import AccessGuard from '@/components/AccessGuard';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 import { Organization } from '@/types';
@@ -102,7 +104,7 @@ export default function AdminOrganizationsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name) return;
+    if (!name || saving) return;
 
     const orgData = {
       name,
@@ -341,20 +343,9 @@ export default function AdminOrganizationsPage() {
 
         {/* Modal Create/Edit */}
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div onClick={() => setIsModalOpen(false)} className="absolute inset-0 bg-overlay backdrop-blur-[2px]" />
-            
-            <div className="relative w-full max-w-xl bg-card-bg border border-border rounded-2xl shadow-strong overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
-              {/* Header */}
-              <div className="flex items-center justify-between p-5 border-b border-border">
-                <h3 className="text-lg font-bold text-text-primary">
-                  {editingOrg ? 'Editar Empresa' : 'Cadastrar Nova Empresa'}
-                </h3>
-                <button onClick={() => setIsModalOpen(false)} className="text-text-muted hover:text-text-primary text-sm font-bold">✕</button>
-              </div>
-
-              {/* Body Form */}
-              <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
+          <Dialog title={editingOrg ? 'Editar Empresa' : 'Cadastrar Nova Empresa'}
+            closeDisabled={saving} onClose={() => setIsModalOpen(false)}>
+              <form onSubmit={handleSubmit} aria-busy={saving} className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2">
                     <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Nome Fantasia *</label>
@@ -530,21 +521,20 @@ export default function AdminOrganizationsPage() {
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                   <button
                     type="button"
-                    onClick={() => setIsModalOpen(false)}
+                    disabled={saving} onClick={() => setIsModalOpen(false)}
                     className="px-4 py-2 text-sm font-semibold border border-border bg-card-bg hover:bg-state-hover text-text-primary rounded-xl transition cursor-pointer"
                   >
                     Cancelar
                   </button>
-                  <button
+                  <AsyncButton busy={saving}
                     type="submit"
                     className="px-4 py-2 text-sm font-semibold bg-primary text-text-inverse hover:bg-primary-hover rounded-xl shadow-glow-primary transition cursor-pointer"
                   >
                     Salvar
-                  </button>
+                  </AsyncButton>
                 </div>
               </form>
-            </div>
-          </div>
+          </Dialog>
         )}
         {deletingOrg && (
           <DeleteConfirmDialog

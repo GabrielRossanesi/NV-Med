@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useConfirmation } from '@/components/ConfirmationProvider';
 
 import { useState } from 'react';
@@ -123,7 +124,7 @@ function RequirementsWorkspace({ organization }: { organization: Organization })
       </fieldset>
       <p className="border-t border-border pt-3 text-xs text-text-muted">{affectedDoctors} {affectedDoctors === 1 ? 'médico cadastrado alcançado' : 'médicos cadastrados alcançados'} pela regra. Novos médicos que atenderem à abrangência também receberão a exigência.</p>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-      <div className="flex justify-end gap-2"><button type="button" disabled={store.saving} onClick={() => setForm(null)} className="nv-button-secondary">Cancelar</button><button type="submit" disabled={disabled} className="nv-button">{store.saving ? 'Salvando…' : 'Salvar exigência'}</button></div>
+      <div className="flex justify-end gap-2"><button type="button" disabled={store.saving} onClick={() => setForm(null)} className="nv-button-secondary">Cancelar</button><AsyncButton busy={store.saving} type="submit" disabled={disabled} className="nv-button">Salvar exigência</AsyncButton></div>
     </form></Dialog>}
     {removing && <Dialog variant="confirmation" confirmationTone="danger" title="Remover exigência" onClose={() => !store.saving && setRemoving(null)}><p className="text-sm text-text-secondary">O documento <strong>{removing.name}</strong> deixará de ser exigido. Os arquivos enviados e o histórico de análise serão preservados.</p><div className="mt-5 flex justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setRemoving(null)}>Cancelar</button><button type="button" className="nv-button" disabled={disabled} onClick={async () => { if (await persist(requirements.filter(item => item.type !== removing.type), 'Exigência removida. Arquivos e histórico preservados.')) setRemoving(null); }}>{store.saving ? 'Removendo…' : 'Remover exigência'}</button></div></Dialog>}
   </div>;

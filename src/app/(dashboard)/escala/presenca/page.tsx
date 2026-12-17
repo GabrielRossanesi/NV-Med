@@ -1,5 +1,7 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
+import AsyncButton from '@/components/AsyncButton';
 import { useConfirmation } from '@/components/ConfirmationProvider';
 
 import { Suspense, useEffect, useState } from 'react';
@@ -58,7 +60,7 @@ function Queue({ organization }: { organization: string }) {
   return <section className="space-y-4">
     {notice && <p role="status" className="text-sm text-success">{notice}</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {!queue && !error && <p role="status" className="text-sm text-text-muted">Carregando solicitações…</p>}
+    {!queue && !error && <LoadingRows label="Carregando solicitações…"/>}
     {queue?.length === 0 && <p className="text-sm text-text-muted">Nenhum registro de presença aguardando análise.</p>}
     {queue?.map(item => <article key={item.id} className="space-y-3 rounded-xl border border-border bg-card-bg p-4">
       <h2 className="font-semibold">{item.kind === 'check_in' ? 'Check-in' : 'Check-out'} · {item.doctor}</h2>
@@ -72,7 +74,7 @@ function Queue({ organization }: { organization: string }) {
         <label className="nv-label">Justificativa<textarea className="nv-input" name="note" required minLength={10} maxLength={1000} rows={2}/>
           {item.source === 'gps' && <span className="text-xs font-normal text-text-muted">Para aprovar, confira a presença com um registro ou responsável da unidade e informe a fonte usada.</span>}
         </label>
-        <button className="nv-button" disabled={Boolean(busy)}>{busy === item.id ? 'Registrando…' : 'Confirmar decisão'}</button>
+        <AsyncButton busy={busy === item.id} pendingLabel="Registrando…" className="nv-button" disabled={Boolean(busy)}>Confirmar decisão</AsyncButton>
       </form>
     </article>)}
   </section>;

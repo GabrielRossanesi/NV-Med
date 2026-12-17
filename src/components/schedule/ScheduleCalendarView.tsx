@@ -1,7 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, CircleHelp, Clock3, Copy, FileWarning, Moon, Plus, Sun, Trash2, UserRoundPlus, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { AlertTriangle, Check, CircleHelp, Clock3, Copy, FileWarning, Moon, Plus, Sun, Trash2, UserRoundPlus } from 'lucide-react';
+import AsyncButton from '../AsyncButton';
+import Dialog from '../Dialog';
 import EmploymentBadge from './EmploymentBadge';
 import UserAvatar from '@/components/UserAvatar';
 import AssignmentStatus from './AssignmentStatus';
@@ -14,7 +16,7 @@ import { coverageDate } from '@/lib/fractionalCoverage';
 import { coveragePeriodLabel, localDate, summarizeSectorCoverage, type CoveragePeriodSummary } from '@/lib/scheduling';
 import type { CoveragePeriodKind, Doctor, EmploymentType, Sector, Shift, Unit } from '@/types';
 
-type Selection = { day: string; sectorId?: string; kind?: CoveragePeriodKind };
+type Selection = { day: string; origin?: HTMLButtonElement; sectorId?: string; kind?: CoveragePeriodKind };
 
 interface Props {
   view: 'week' | 'day' | 'month';
@@ -81,17 +83,9 @@ function tone(period: CoveragePeriodSummary, conflict: boolean, critical: boolea
   return { label: 'Completo', color: 'text-success', background: '', border: 'border-border', Icon: Check };
 }
 
-function Inspector({ selection, onClose, children }: { selection: Selection; onClose: () => void; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close(); }, []);
-  return <dialog ref={ref} onCancel={onClose} aria-label={`Detalhes da escala de ${dayLabel(selection.day)}`} className="nv-dialog fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-xl overflow-y-auto border-l border-border p-0 sm:w-[min(36rem,100vw)]">
-    <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border bg-modal-bg px-5 py-4"><h2 className="nv-section-title capitalize">{dayLabel(selection.day, { weekday: 'long', day: '2-digit', month: 'long' })}</h2><button type="button" aria-label="Fechar detalhes" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-state-hover hover:text-text-primary"><X size={19}/></button></div>
-    <div className="space-y-6 px-5 py-5">{children}</div>
-  </dialog>;
-}
-
 export default function ScheduleCalendarView({ view, date, week, month, firstDayOffset, daysInMonth, units, sectors, doctors, shifts, employment, doctorId, periodKind, documentFilter, focus, coverageFilter, statusFilter, doctorWarnings, canSeeFinancial, canEditSchedule, canCreateSchedule, canDeleteSchedule, onSelectDate, onOpenShift, onEditShift, onDeleteShift, onDeleteTurn, onCopyPeriod, onEditMasterRule, onHistory, specialty, coverageMode, availableVacancyIds = new Set(), now }: Props) {
   const [selection, setSelection] = useState<Selection | null>(focus);
+  const [copying, setCopying] = useState('');
   const [actionFeedback, setActionFeedback] = useState('');
   const [referenceTime] = useState(Date.now);
   const currentTime = now ?? referenceTime;
@@ -118,10 +112,17 @@ export default function ScheduleCalendarView({ view, date, week, month, firstDay
   const context = { availableVacancyIds, conflicts: conflictIds, warnings: doctorWarnings, now: currentTime };
   const displayedFor = (sector: Sector, day: string) => coverageFor(sector, day).periods.map(period => filterSchedulePeriod(period, sector, day, filters, context))
     .filter(period => period.items.length || period.uncreated);
-  const openSelection = (day: string, sectorId?: string, kind?: CoveragePeriodKind) => { onSelectDate(day); setActionFeedback(''); setSelection({ day, sectorId, kind }); };
+  const openSelection = (day: string, origin: HTMLButtonElement, sectorId?: string, kind?: CoveragePeriodKind) => { onSelectDate(day); setActionFeedback(''); setSelection({ day, origin, sectorId, kind }); };
   const edit = (shift: Shift) => { setSelection(null); onEditShift(shift); };
   const create = (sector: Sector, day: string, kind: CoveragePeriodKind, count = 1) => { setSelection(null); onOpenShift(sector, day, kind, count); };
-  const copy = async (sector: Sector, sourceDay: string, targetDay: string, kind: CoveragePeriodKind) => setActionFeedback(await onCopyPeriod(sector, sourceDay, targetDay, kind));
+  const copy = async (sector: Sector, sourceDay: string, targetDay: string, kind: CoveragePeriodKind) => {
+    if (copying) return;
+    setCopying(`${sector.id}/${kind}/${targetDay}`);
+    setActionFeedback('');
+    try { setActionFeedback(await onCopyPeriod(sector, sourceDay, targetDay, kind)); }
+    catch { setActionFeedback('Não foi possível copiar o turno. Tente novamente.'); }
+    finally { setCopying(''); }
+  };
   const selectionGroups = selection ? sectors.filter(sector => !selection.sectorId || sector.id === selection.sectorId)
     .map(sector => ({ sector, periods: displayedFor(sector, selection.day).filter(period => !selection.kind || period.period.kind === selection.kind) }))
     .filter(group => group.periods.length) : [];
@@ -139,9 +140,9 @@ export default function ScheduleCalendarView({ view, date, week, month, firstDay
   return <>
     <ScheduleMonthGrid days={summaries} offset={view === 'month' ? firstDayOffset : 0} mode={view} filtered={filtered}
       vacanciesOnly={statusFilter === 'open' || coverageFilter === 'open'} selectedDate={date} today={localDate()} onOpenDay={openSelection}
-      onOpenEntry={(entry, day) => {
+      onOpenEntry={(entry, day, origin) => {
         if (!entry.shiftId) {
-          openSelection(day, entry.sectorId, entry.kind);
+          openSelection(day, origin, entry.sectorId, entry.kind);
           return;
         }
         const shift = shiftById.get(entry.shiftId);
@@ -149,13 +150,16 @@ export default function ScheduleCalendarView({ view, date, week, month, firstDay
       }}/>
 
 
-    {selection && <Inspector selection={selection} onClose={() => setSelection(null)}>
+    {selection && <Dialog size="lg" closeDisabled={Boolean(copying)} dayOrigin={selection.origin ?? null}
+      title={dayLabel(selection.day, { weekday: 'long', day: '2-digit', month: 'long' })}
+      onClose={() => setSelection(null)}>
+      <div className="space-y-6">
       <p className="text-xs text-text-secondary">Cobertura total do dia: {selectionOperational.reduce((sum, period) => sum + period.filled, 0)}/{selectionOperational.reduce((sum, period) => sum + period.required, 0)} {selectionOperational.some(period => period.items.some(item => item.coveragePost)) ? 'posições integralmente cobertas' : 'postos ocupados'}.{filtered ? ' A lista abaixo respeita os filtros ativos.' : ''}</p>
       {actionFeedback && <p role="status" className="rounded-lg border border-border bg-surface-muted/30 px-3 py-2 text-xs text-text-secondary">{actionFeedback}</p>}
       {onHistory && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-xs font-semibold">Histórico administrativo dos plantões</summary><div className="mt-2 flex flex-col items-start gap-2">{selectionGroups.flatMap(group => group.periods.flatMap(period => period.items)).map(shift => <button key={shift.id} type="button" className="min-h-10 text-xs font-semibold text-primary" onClick={() => onHistory(shift.id)}>Ver histórico · {doctorById.get(shift.doctorId || '')?.name || 'Vaga aberta'} · {shift.startTime}–{shift.endTime}</button>)}</div></details>}
       <MasterShiftOrigin ids={selectionGroups.flatMap(group => group.periods.flatMap(period => period.items.map(shift => shift.id)))} date={selection.day} canEdit={Boolean(onEditMasterRule)} onEditRule={onEditMasterRule ? (context, day) => { setSelection(null); onEditMasterRule(context, day); } : undefined}/>
       {selectionGroups.length ? selectionGroups.map(({ sector, periods }) => <section key={sector.id} className="border-b border-border pb-5 last:border-0"><div><p className="text-xs text-text-muted">{unitById.get(sector.unitId)?.name || 'Unidade'}</p><h3 className="mt-0.5 text-base font-semibold">{sector.name}</h3></div><div className="mt-4 space-y-5">{periods.map(period => { const conflict = hasPeriodConflict(period); const state = stateFor(period, selection.day); const deletable = period.items.filter(item => !item.coveragePost).length; return <div key={period.period.kind}><div className="flex items-start justify-between gap-3"><div><p className="flex items-center gap-1.5 text-xs font-semibold"><PeriodIcon kind={period.period.kind}/>{coveragePeriodLabel(period.period.kind)} · {period.period.startTime}–{period.period.endTime}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{period.filled}<span className="text-base font-normal text-text-muted">/{period.required} médicos · cobertura total</span></p></div><span className={`flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${state.color} ${state.background}`}><state.Icon size={12}/>{state.label}</span></div>
-          <div className="mt-3 space-y-2">{period.assigned.map(shift => { const doctor = doctorById.get(shift.doctorId || ''); const warning = doctor && doctorWarnings.get(doctor.id); return <div key={shift.id} className="flex items-center gap-1 rounded-lg border border-border pr-1 transition hover:bg-state-hover"><button type="button" onClick={() => edit(shift)} className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-3 text-left"><span className="flex min-w-0 items-center gap-2"><UserAvatar name={doctor?.name || 'Médico'} className="h-8 w-8"/><span className="min-w-0"><span className="block break-words text-xs font-semibold">{doctor?.name || 'Médico não encontrado'}</span><span className="mt-1 block text-[11px] tabular-nums text-text-muted">{shift.startTime}–{shift.endTime}</span><span className="mt-0.5 block text-[10px] text-text-muted"><EmploymentBadge employment={shift.employmentType}/>{shift.specialty ? ` · ${shift.specialty}` : ''}</span>{shift.coverageMode === 'adhoc' && <span className="mt-0.5 block truncate text-[10px] font-medium text-primary" title={shift.coverageReason}>Avulso · {shift.coverageReason}</span>}{shift.notes && <span className="mt-0.5 block truncate text-[10px] text-text-muted" title={shift.notes}>{shift.notes}</span>}{canSeeFinancial && shift.employmentType === 'pj' && Number(shift.paymentAmount) > 0 && <span className="mt-0.5 block text-[10px] text-text-muted">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(shift.paymentAmount))}</span>}</span></span><span className="flex max-w-36 shrink-0 flex-col items-end gap-1 text-right"><AssignmentStatus status={shift.status}/>{shift.exchangeRequested && <span className="text-[11px] text-warning">Troca solicitada</span>}{warning?.warning && <span className={`flex items-center gap-1 text-[11px] ${warning.blocked ? 'text-danger' : 'text-warning'}`}><FileWarning size={12} aria-hidden="true"/>{warning.blocked ? 'Impedimento documental' : 'Pendência documental'}</span>}{conflictIds.has(shift.id) && <span className="text-[11px] text-danger">Conflito de horário</span>}</span></button><button type="button" aria-label={`Excluir plantão de ${doctor?.name || 'médico'}`} onClick={() => void onDeleteShift(shift)} className={canDeleteSchedule && !shift.coveragePost ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-danger/5 hover:text-danger" : "hidden"}><Trash2 size={14}/></button></div>; })}
+          <div className="mt-3 space-y-2">{period.assigned.map(shift => { const doctor = doctorById.get(shift.doctorId || ''); const warning = doctor && doctorWarnings.get(doctor.id); return <div key={shift.id} className="flex items-center gap-1 rounded-lg border border-border pr-1 transition hover:bg-state-hover"><button type="button" onClick={() => edit(shift)} className="flex min-h-16 min-w-0 flex-1 items-center justify-between gap-3 px-3 text-left max-sm:flex-col max-sm:items-start max-sm:gap-1 max-sm:py-2"><span className="flex min-w-0 items-center gap-2"><UserAvatar name={doctor?.name || 'Médico'} className="h-8 w-8"/><span className="min-w-0"><span className="block break-words text-xs font-semibold">{doctor?.name || 'Médico não encontrado'}</span><span className="mt-1 block text-[11px] tabular-nums text-text-muted">{shift.startTime}–{shift.endTime}</span><span className="mt-0.5 block text-[10px] text-text-muted"><EmploymentBadge employment={shift.employmentType}/>{shift.specialty ? ` · ${shift.specialty}` : ''}</span>{shift.coverageMode === 'adhoc' && <span className="mt-0.5 block truncate text-[10px] font-medium text-primary" title={shift.coverageReason}>Avulso · {shift.coverageReason}</span>}{shift.notes && <span className="mt-0.5 block truncate text-[10px] text-text-muted" title={shift.notes}>{shift.notes}</span>}{canSeeFinancial && shift.employmentType === 'pj' && Number(shift.paymentAmount) > 0 && <span className="mt-0.5 block text-[10px] text-text-muted">{new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(shift.paymentAmount))}</span>}</span></span><span className="flex max-w-36 shrink-0 flex-col items-end gap-1 text-right max-sm:max-w-full max-sm:items-start max-sm:text-left"><AssignmentStatus status={shift.status}/>{shift.exchangeRequested && <span className="text-[11px] text-warning">Troca solicitada</span>}{warning?.warning && <span className={`flex items-center gap-1 text-[11px] ${warning.blocked ? 'text-danger' : 'text-warning'}`}><FileWarning size={12} aria-hidden="true"/>{warning.blocked ? 'Impedimento documental' : 'Pendência documental'}</span>}{conflictIds.has(shift.id) && <span className="text-[11px] text-danger">Conflito de horário</span>}</span></button><button type="button" aria-label={`Excluir plantão de ${doctor?.name || 'médico'}`} onClick={() => void onDeleteShift(shift)} className={canDeleteSchedule && !shift.coveragePost ? "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-danger/5 hover:text-danger" : "hidden"}><Trash2 size={14}/></button></div>; })}
             {period.vacancies.filter(shift => !employment || shift.employmentType === employment).map(shift => {
               const available = shift.coveragePost || availableVacancyIds.has(shift.id);
               const label = available ? (shift.coverageMode === 'adhoc' && !shift.coveragePost ? 'Vaga avulsa' : 'Vaga aberta') : 'Posto sem médico';
@@ -178,8 +182,9 @@ export default function ScheduleCalendarView({ view, date, week, month, firstDay
             {conflict && <p className="flex items-center gap-1.5 text-xs text-danger"><AlertTriangle size={13}/>Há médicos com horários coincidentes. Abra o plantão para corrigir.</p>}
           </div>
           {canDeleteSchedule && !filtered && deletable > 0 && <button type="button" onClick={() => onDeleteTurn(sector, selection.day, period.period.kind)} className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-danger transition hover:bg-danger/5"><Trash2 size={13}/>Excluir este turno ({deletable})</button>}
-          <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={!canCreateSchedule} onClick={() => create(sector, selection.day, period.period.kind)} className="nv-button-secondary min-h-9 text-xs"><Plus size={13}/>Novo posto</button>{canEditSchedule && period.vacancies[0] && <button type="button" onClick={() => edit(period.vacancies[0])} className="nv-button min-h-9 text-xs"><UserRoundPlus size={13}/>Preencher vaga</button>}<button type="button" disabled={!canCreateSchedule} onClick={() => void copy(sector, offsetDay(selection.day, -1), selection.day, period.period.kind)} className="nv-button-secondary min-h-9 text-xs"><Copy size={13}/>Copiar dia anterior</button><button type="button" disabled={!canCreateSchedule} onClick={() => void copy(sector, selection.day, offsetDay(selection.day, 1), period.period.kind)} className="nv-button-secondary min-h-9 text-xs"><Copy size={13}/>Duplicar para amanhã</button></div>
+          <div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={!canCreateSchedule} onClick={() => create(sector, selection.day, period.period.kind)} className="nv-button-secondary min-h-9 text-xs"><Plus size={13}/>Novo posto</button>{canEditSchedule && period.vacancies[0] && <button type="button" onClick={() => edit(period.vacancies[0])} className="nv-button min-h-9 text-xs"><UserRoundPlus size={13}/>Preencher vaga</button>}<AsyncButton type="button" busy={copying === `${sector.id}/${period.period.kind}/${selection.day}`} pendingLabel="Copiando…" disabled={!canCreateSchedule || Boolean(copying)} onClick={() => void copy(sector, offsetDay(selection.day, -1), selection.day, period.period.kind)} className="nv-button-secondary min-h-9 text-xs"><Copy size={13}/>Copiar dia anterior</AsyncButton><AsyncButton type="button" busy={copying === `${sector.id}/${period.period.kind}/${offsetDay(selection.day, 1)}`} pendingLabel="Copiando…" disabled={!canCreateSchedule || Boolean(copying)} onClick={() => void copy(sector, selection.day, offsetDay(selection.day, 1), period.period.kind)} className="nv-button-secondary min-h-9 text-xs"><Copy size={13}/>Duplicar para amanhã</AsyncButton></div>
         </div>; })}</div></section>) : <p className="py-10 text-center text-sm text-text-muted">Nenhum turno corresponde aos filtros neste dia.</p>}
-    </Inspector>}
+    </div>
+    </Dialog>}
   </>;
 }

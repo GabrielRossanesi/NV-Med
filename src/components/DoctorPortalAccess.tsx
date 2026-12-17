@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { Copy, ExternalLink, KeyRound, LockKeyhole, MailPlus, ShieldCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -91,7 +92,7 @@ export default function DoctorPortalAccess({ doctorId, organizationId, revision,
         {action === 'email' ? <label className="nv-label">Novo e-mail de acesso<input className="nv-input" name="email" type="email" defaultValue={access.email} maxLength={254} required disabled={busy}/></label>
           : <p className="break-all text-sm font-semibold">{access.email || 'Cadastre um e-mail válido antes de liberar o acesso.'}</p>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={busy} onClick={() => setAction(null)}>Cancelar</button><button className="nv-button" disabled={busy || (action !== 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(access.email))}>{busy ? 'Processando…' : 'Confirmar operação'}</button></div>
+        <div className="flex flex-wrap justify-end gap-2"><button type="button" className="nv-button-secondary" disabled={busy} onClick={() => setAction(null)}>Cancelar</button><AsyncButton busy={busy} pendingLabel="Processando…" className="nv-button" disabled={busy || (action !== 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(access.email))}>Confirmar operação</AsyncButton></div>
       </form>
     </Dialog>}
   </section>;

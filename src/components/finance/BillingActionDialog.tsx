@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
 import { notify } from '@/lib/notifications';
@@ -28,6 +29,7 @@ export default function BillingActionDialog({ action, catalog, organization, mon
   const [reversal, setReversal] = useState<BillingMovement>();
   const [requestId, setRequestId] = useState('');
   const [error, setError] = useState('');
+  const [resetting, setResetting] = useState(false);
   const [busy, setBusy] = useState(false);
   const today = saoPauloDate();
 
@@ -54,12 +56,13 @@ export default function BillingActionDialog({ action, catalog, organization, mon
     if (busy) return;
     const fields = new FormData(event.currentTarget);
     const field = (name: string) => String(fields.get(name) || '').trim();
+    const reset = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'reset';
+    setResetting(reset);
     setBusy(true);
     setError('');
     const finish = notify.saving();
     try {
       if (shift) {
-        const reset = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'reset';
         await billingRpc('nv_assess_shift_billing', { target: shift.id, worked: Number(field('worked')), payable: Number(field('payable')),
           billable: Number(field('billable')), reason: field('reason'), rate_id: field('rate') || null, reset_assessment: reset,
           revenue_override: field('revenue') || null, medical_override: field('medical') || null });
@@ -166,8 +169,8 @@ export default function BillingActionDialog({ action, catalog, organization, mon
         </label>}
         {error && <p className="nv-feedback text-danger" role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button className="nv-button" disabled={busy}>{isPeriod ? 'Confirmar' : 'Salvar'}</button>
-          {shift?.assessed_at && <button type="submit" value="reset" className="nv-button-secondary" disabled={busy}>Desfazer apuração</button>}
+          <AsyncButton busy={busy && !resetting} className="nv-button" disabled={busy}>{isPeriod ? 'Confirmar' : 'Salvar'}</AsyncButton>
+          {shift?.assessed_at && <AsyncButton busy={busy && resetting} type="submit" value="reset" className="nv-button-secondary" disabled={busy}>Desfazer apuração</AsyncButton>}
         </div>
       </form>}
     </div>

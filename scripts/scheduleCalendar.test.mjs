@@ -16,6 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modules = new Map();
 const sourceMocks = new Map();
 function loadSource(filename) {
+  if (filename.endsWith('.json')) return JSON.parse(readFileSync(filename, 'utf8'));
   if (modules.has(filename)) return modules.get(filename).exports;
   const sourceModule = { exports: {} };
   modules.set(filename, sourceModule);
@@ -156,6 +157,14 @@ test('the day inspector keeps editing actions permission-controlled', () => {
   assert.ok(!render({ shifts, focus }).includes('>Preencher vaga</button>'));
   assert.ok(render({ shifts, focus, canEditSchedule: true }).includes('>Preencher vaga</button>'));
   assert.ok(render({ shifts, focus, canCreateSchedule: true }).includes('>Criar</button>'));
+});
+
+test('day details use the shared labelled dialog and keep day buttons distinct', () => {
+  const html = render({ focus: { day } });
+  assert.match(html, /aria-haspopup="dialog"[^>]*aria-label="Ver plantões/);
+  assert.match(html, /<dialog[^>]+data-day="true"[^>]*aria-labelledby=/);
+  assert.match(html, /aria-label="Fechar detalhes"/);
+  assert.match(html, /Cobertura total do dia/);
 });
 
 test('record buttons distinguish shifts on the same day and keep the day action separate', () => {

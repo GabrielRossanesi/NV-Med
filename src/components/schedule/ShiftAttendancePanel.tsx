@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { X } from 'lucide-react';
@@ -47,7 +48,7 @@ function Regularize({ segment, onSaved }: { segment: Segment; onSaved(): void })
       <label className="nv-label">Justificativa<textarea className="nv-input" name="note" rows={3} required minLength={10} maxLength={1000}/></label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {segment.details.events.some(item => item.kind === kind) && <p className="text-xs text-text-secondary">O registro anterior ficará no histórico.</p>}
-      <button className="nv-button" disabled={busy}>{busy ? 'Registrando…' : 'Salvar regularização'}</button>
+      <AsyncButton busy={busy} pendingLabel="Registrando…" className="nv-button">Salvar regularização</AsyncButton>
     </form>
   </details>;
 }

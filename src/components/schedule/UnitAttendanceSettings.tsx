@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -29,6 +30,7 @@ function SettingsForm({ unitId, address, initial }: { unitId: string; address: s
   const [error, setError] = useState('');
   const [lookup, setLookup] = useState(false);
   const [notice, setNotice] = useState('');
+  const feedback = useActionSuccess();
   const [saving, setSaving] = useState(false);
   const lat = Number(coordinates.latitude);
   const lon = Number(coordinates.longitude);
@@ -63,6 +65,7 @@ function SettingsForm({ unitId, address, initial }: { unitId: string; address: s
     if ((coordinates.latitude || coordinates.longitude) && !point) { setError('Informe latitude e longitude válidas.'); return; }
     const locationConfirmed = Boolean(point && confirmed === address);
     if (required && !locationConfirmed) { setError('Confirme a localização para exigir a validação geográfica.'); return; }
+    feedback.clear();
     setSaving(true); setError(''); setNotice('');
     const finish = notify.saving();
     try {
@@ -75,6 +78,7 @@ function SettingsForm({ unitId, address, initial }: { unitId: string; address: s
         },
       });
       if (!result || result.error) throw new Error(result?.error ? portalError(result.error) : 'Conexão indisponível.');
+      feedback.confirm();
       notify.success('Configuração de presença salva.');
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a configuração.'); }
     finally { finish(); setSaving(false); }
@@ -83,9 +87,7 @@ function SettingsForm({ unitId, address, initial }: { unitId: string; address: s
   return <form ref={form} onSubmit={save} className="mt-4 space-y-4">
     <fieldset disabled={saving} className="min-w-0 space-y-4">
       <DoctorAddressFields initialAddress={initial?.site_address || address} required={false} structuredOnly/>
-      <button type="button" className="nv-button-secondary" onClick={() => void geocode()} disabled={lookup}>
-        {lookup ? 'Localizando endereço…' : 'Localizar endereço no mapa'}
-      </button>
+      <AsyncButton busy={lookup} pendingLabel="Localizando endereço…" type="button" className="nv-button-secondary" onClick={() => void geocode()}>Localizar endereço no mapa</AsyncButton>
       <div className="grid gap-3 sm:grid-cols-2">
         {(['latitude','longitude'] as const).map(axis => <label className="nv-label" key={axis}>{axis === 'latitude' ? 'Latitude' : 'Longitude'}
           <input className="nv-input" type="number" step="any" min={axis === 'latitude' ? -90 : -180} max={axis === 'latitude' ? 90 : 180}
@@ -116,7 +118,7 @@ function SettingsForm({ unitId, address, initial }: { unitId: string; address: s
     </fieldset>
     {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <button className="nv-button" disabled={saving || lookup}>{saving ? 'Salvando…' : 'Salvar configuração de presença'}</button>
+    <AsyncButton completed={feedback.completed} busy={saving} className="nv-button" disabled={saving || lookup}>Salvar configuração de presença</AsyncButton>
   </form>;
 }
 

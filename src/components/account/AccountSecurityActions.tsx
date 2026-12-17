@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { Monitor } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
@@ -139,7 +140,7 @@ export function AccountPassword({ onStepUp }: StepUp) {
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="nv-button-secondary" onClick={close} disabled={busy}>Cancelar</button>
-          <button className="nv-button" disabled={!ready || busy}>{busy ? 'Salvando…' : 'Salvar nova senha'}</button>
+          <AsyncButton busy={busy} className="nv-button" disabled={!ready || busy}>Salvar nova senha</AsyncButton>
         </div>
       </form>
     </Dialog>}

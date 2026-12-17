@@ -1,5 +1,6 @@
 'use client';
 
+import { LoadingRows } from '@/components/LoadingState';
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Clock3, type LucideIcon } from 'lucide-react';
@@ -153,7 +154,7 @@ function CoveragePanel({ today, sectors, shifts, unitById, doctorById, filters }
     </div>
     {range === 'month' && <MonthNavigation month={month} onChange={setMonth} />}
     <div className="my-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <strong className="text-4xl font-semibold tracking-[-0.06em] tabular-nums text-text-primary">{percent === null ? '—' : `${percent}%`}</strong>
+      <strong key={percent} className="nv-metric text-4xl font-semibold tracking-[-0.06em] tabular-nums text-text-primary">{percent === null ? '—' : `${percent}%`}</strong>
       <span className="text-sm text-text-secondary">{required ? `${required - deficit} de ${required} postos preenchidos` : 'Sem previsão de cobertura'}</span>
     </div>
 
@@ -180,10 +181,10 @@ function CoveragePanel({ today, sectors, shifts, unitById, doctorById, filters }
     </> : <EmptyState icon={CalendarDays} title={filters.specialty || filters.employment ? 'Sem postos cadastrados para os filtros selecionados' : 'Sem postos previstos neste período'} detail={filters.specialty ? 'Ajuste o período, a unidade ou a especialidade.' : 'A previsão aparece quando há setores ativos com cobertura configurada.'} />}
 
     <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-border py-3">
-      <div><dt className="text-xs text-text-muted">Plantões confirmados</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-primary">{confirmed}</dd></div>
-      <div><dt className="text-xs text-text-muted">Intervalos vagos</dt><dd className={`mt-1 text-lg font-semibold tabular-nums ${vacancies.length ? 'text-warning' : 'text-text-primary'}`}>{vacancies.length}</dd></div>
-      <div><dt className="text-xs text-text-muted">Vagas futuras</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{upcomingVacancies}</dd></div>
-      <div><dt className="text-xs text-text-muted">Intervalos encerrados sem cobertura</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{historicalGaps}</dd></div>
+      <div><dt className="text-xs text-text-muted">Plantões confirmados</dt><dd key={confirmed} className="mt-1 text-lg font-semibold nv-metric tabular-nums text-primary">{confirmed}</dd></div>
+      <div><dt className="text-xs text-text-muted">Intervalos vagos</dt><dd key={vacancies.length} className={`mt-1 text-lg font-semibold nv-metric tabular-nums ${vacancies.length ? 'text-warning' : 'text-text-primary'}`}>{vacancies.length}</dd></div>
+      <div><dt className="text-xs text-text-muted">Vagas futuras</dt><dd key={upcomingVacancies} className="mt-1 text-lg font-semibold nv-metric tabular-nums">{upcomingVacancies}</dd></div>
+      <div><dt className="text-xs text-text-muted">Intervalos encerrados sem cobertura</dt><dd key={historicalGaps} className="mt-1 text-lg font-semibold nv-metric tabular-nums">{historicalGaps}</dd></div>
     </dl>
     {registered.plannedMinutes > 0 && <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
       {[
@@ -194,7 +195,7 @@ function CoveragePanel({ today, sectors, shifts, unitById, doctorById, filters }
         ['Postos integrais', registered.complete],
         ['Postos parciais', registered.partial],
         ['Postos sem cobertura', registered.empty],
-      ].map(([label, value]) => <div key={label}><dt className="text-xs text-text-muted">{label}</dt><dd className="mt-0.5 font-semibold tabular-nums">{value}</dd></div>)}
+      ].map(([label, value]) => <div key={label}><dt className="text-xs text-text-muted">{label}</dt><dd key={value} className="mt-0.5 font-semibold nv-metric tabular-nums">{value}</dd></div>)}
     </dl>}
 
     <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
@@ -295,7 +296,7 @@ function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence
       </details>}
       <div className="mt-4 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
         <div><p className="text-sm font-semibold">Médicos com documentação pendente</p><p className="text-xs text-text-muted">Inclui documentos próximos do vencimento.</p></div>
-        <strong className="text-2xl font-semibold tabular-nums">{filtered.length}</strong>
+        <strong key={filtered.length} className="text-2xl font-semibold nv-metric tabular-nums">{filtered.length}</strong>
       </div>
       <ul aria-label="Situação dos documentos" className="my-3 flex flex-wrap gap-2">
         <li className="nv-badge bg-danger/10 text-danger">{expired} {expired === 1 ? 'vencido' : 'vencidos'}</li>
@@ -321,7 +322,15 @@ function FinancePanel() {
   const overview=useWorkspaceOverview();
   const today = saoPauloDate();
   const month = today.slice(0, 7);
-  if(!overview.finance.data)return <section className="nv-panel p-5"><h2 className="nv-section-title">Financeiro</h2><p role={overview.finance.error?'alert':'status'} className="mt-3 text-sm">{overview.finance.error||'Carregando resumo financeiro…'}</p>{overview.finance.error&&<button className="nv-button-secondary mt-3" onClick={overview.reload}>Tentar novamente</button>}</section>;
+  if (!overview.finance.data && !overview.finance.error) return <section className="nv-panel p-5">
+    <h2 className="nv-section-title">Financeiro</h2>
+    <LoadingRows label="Carregando resumo financeiro…" rows={3}/>
+  </section>;
+  if (!overview.finance.data) return <section className="nv-panel p-5">
+    <h2 className="nv-section-title">Financeiro</h2>
+    <p role="alert" className="mt-3 text-sm">{overview.finance.error}</p>
+    <button className="nv-button-secondary mt-3" onClick={overview.reload}>Tentar novamente</button>
+  </section>;
   const { pending, overdue, onDelivery, paidThisMonth, nextDue } = overview.finance.data;
   const financeHref = '/financeiro?' + new URLSearchParams({ month });
 
@@ -335,9 +344,9 @@ function FinancePanel() {
       <span className="flex max-w-full items-center gap-1.5 text-lg font-semibold tabular-nums"><span className="wrap-anywhere">{money.format(onDelivery.amount)}</span><ArrowUpRight size={15} className="shrink-0 text-accent group-hover:text-primary" aria-hidden="true" /></span>
     </Link>
     <dl className="mt-4 grid grid-cols-2 gap-3">
-      <div><dt className="text-xs text-text-muted">Total pendente</dt><dd className="mt-1 wrap-anywhere text-lg font-semibold tabular-nums">{money.format(pending)}</dd></div>
-      <div><dt className="text-xs text-text-muted">Valor vencido</dt><dd className={`mt-1 wrap-anywhere text-lg font-semibold tabular-nums ${overdue ? 'text-danger' : ''}`}>{money.format(overdue)}</dd></div>
-      <div><dt className="text-xs text-text-muted">Plantões do mês já pagos</dt><dd className="mt-1 text-lg font-semibold tabular-nums text-primary">{paidThisMonth}</dd></div>
+      <div><dt className="text-xs text-text-muted">Total pendente</dt><dd key={money.format(pending)} className="mt-1 wrap-anywhere text-lg font-semibold nv-metric tabular-nums">{money.format(pending)}</dd></div>
+      <div><dt className="text-xs text-text-muted">Valor vencido</dt><dd key={money.format(overdue)} className={`mt-1 wrap-anywhere text-lg font-semibold nv-metric tabular-nums ${overdue ? 'text-danger' : ''}`}>{money.format(overdue)}</dd></div>
+      <div><dt className="text-xs text-text-muted">Plantões do mês já pagos</dt><dd key={paidThisMonth} className="mt-1 text-lg font-semibold nv-metric tabular-nums text-primary">{paidThisMonth}</dd></div>
       <div><dt className="text-xs text-text-muted">Próximos vencimentos</dt><dd className="mt-1 text-sm font-semibold">
         {nextDue.length ? nextDue.map(([due, amount]) => <span key={due} className="block wrap-anywhere"><time dateTime={due}>{shortDate.format(dateAtNoon(due))}</time> · {money.format(amount)}</span>) : 'Sem vencimentos programados'}
       </dd></div>

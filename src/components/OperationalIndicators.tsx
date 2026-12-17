@@ -27,8 +27,8 @@ function MetricCard({ label, value, href, icon: Icon, action, highlight }: Metri
   return <Link href={href} className={`group flex min-w-0 flex-col rounded-2xl border p-3.5 shadow-soft transition-[background-color,border-color,box-shadow] hover:border-primary/35 hover:shadow-medium motion-reduce:transition-none max-md:p-3 sm:p-5 ${highlight ? 'border-accent/25 bg-[var(--dashboard-wash)]' : 'border-card-border bg-card-bg'}`}>
     <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
       <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${tone}`}><Icon size={18} aria-hidden="true" /></span>
-      <p className={`text-3xl font-semibold leading-none tracking-[-0.06em] tabular-nums sm:text-4xl ${highlight && value ? 'text-danger' : 'text-text-primary'}`}>
-        {value ?? <span aria-label="Carregando indicador" className="text-text-muted">—</span>}
+      <p key={value} className={`nv-metric text-3xl font-semibold leading-none tracking-[-0.06em] tabular-nums sm:text-4xl ${highlight && value ? 'text-danger' : 'text-text-primary'}`}>
+        {value ?? <span aria-label="Carregando indicador" className="nv-placeholder inline-block h-7 w-12 rounded bg-surface-muted"/>}
       </p>
       <ArrowUpRight size={16} aria-hidden="true" className="ml-auto hidden shrink-0 self-start text-text-muted group-hover:text-primary min-[390px]:block" />
     </div>

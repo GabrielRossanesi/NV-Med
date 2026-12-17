@@ -1,5 +1,6 @@
 'use client';
 
+import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
 import { Check, CheckCircle2, Copy, Eye, EyeOff, KeyRound, RefreshCw, ShieldCheck } from 'lucide-react';
 import { UserAccount } from '@/types';
@@ -173,9 +174,7 @@ export default function TemporaryPasswordDialog({ user, busy, onClose, onSave }:
 
           <div className="flex justify-end gap-3 border-t border-border pt-4">
             <button type="button" className="nv-button-secondary" disabled={busy} onClick={onClose}>Cancelar</button>
-            <button className="nv-button" disabled={busy || !isStrongPassword(password) || !matches}>
-              {busy ? 'Atualizando…' : 'Definir senha'}
-            </button>
+            <AsyncButton busy={busy} pendingLabel="Atualizando…" className="nv-button" disabled={busy || !isStrongPassword(password) || !matches}>Definir senha</AsyncButton>
           </div>
         </form>
       )}

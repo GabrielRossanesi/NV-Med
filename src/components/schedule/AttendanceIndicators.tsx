@@ -33,7 +33,7 @@ export default function AttendanceIndicators({ organization, day, unit, specialt
     {result?.key === key && result.counts ? <ul className="grid grid-cols-2 gap-2">
       {metrics.map(metric => <li key={metric}><Link className="flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-xs hover:bg-state-hover"
         href={`/escala/presenca?${key}&presence=${metric}`}>
-        {attendanceStatus[metric]} <strong className="tabular-nums">{result.counts?.[metric] ?? 0}</strong>
+        {attendanceStatus[metric]} <strong key={result.counts?.[metric]} className="nv-metric tabular-nums">{result.counts?.[metric] ?? 0}</strong>
       </Link></li>)}
     </ul> : <p role="status" className="text-sm text-text-muted">{result?.key === key ? 'Indicadores de presença indisponíveis.' : 'Consultando presença…'}</p>}
   </details>;
