@@ -262,7 +262,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       if (active && !error) setExchangeState({ organization: orgId, ids: new Set(data as string[]) });
     });
     return () => { active = false; };
-  }, [orgId, opportunityRevision]);
+  }, [orgId, opportunityRevision, overview.live.queue, overview.live.schedule]);
   const eligibilityKey = form ? JSON.stringify({ id: form.id || '__draft__', organization_id: form.organizationId,
     unit_id: form.unitId, sector_id: form.sectorId || null, specialty: form.specialty || null, coverage_mode: form.coverageMode || 'regular',
     date: form.date, start_time: form.startTime, end_time: form.endTime }) : '';

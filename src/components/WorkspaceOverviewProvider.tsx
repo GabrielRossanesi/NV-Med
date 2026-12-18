@@ -6,11 +6,12 @@ import { canViewPermission } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/client';
 import { workspaceDay } from '@/lib/workspaceScope';
 import type { DocumentOverview, FinanceOverview, OperationalCounts } from '@/lib/workspaceOverview';
+import { advanceStaffUpdates, initialStaffUpdates, subscribeStaffChanges } from '@/lib/staffRealtime';
 
 type Snapshot<T> = { key?: string; data?: T; error?: string };
 type Overview = { documents: Snapshot<DocumentOverview>; finance: Snapshot<FinanceOverview>;
-  operational: Snapshot<OperationalCounts>; reload: () => void };
-const Context = createContext<Overview>({ documents: {}, finance: {}, operational: {}, reload: () => {} });
+  operational: Snapshot<OperationalCounts>; live: typeof initialStaffUpdates; reload: () => void };
+const Context = createContext<Overview>({ documents: {}, finance: {}, operational: {}, live: initialStaffUpdates, reload: () => {} });
 export const useWorkspaceOverview = () => useContext(Context);
 
 function CompanyOverview({ children }: { children: React.ReactNode }) {
@@ -24,6 +25,15 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
   const [refresh, setRefresh] = useState(0);
   const reload = useCallback(() => setRefresh(value => value + 1), []);
   const permissions = JSON.stringify([user.type, user.role, user.additionalPermissions]);
+  const [live, setLive] = useState(initialStaffUpdates);
+  const subscribe = pathname === '/dashboard' ? canViewPermission(user, 'dashboard')
+    : ['/escala', '/escala/candidaturas', '/escala/presenca'].includes(pathname) && canViewPermission(user, 'escala');
+  useEffect(() => {
+    if (!subscribe || !org) return;
+    const client = createClient();
+    if (!client) return;
+    return subscribeStaffChanges(client, org, areas => setLive(previous => advanceStaffUpdates(previous, areas)));
+  }, [subscribe, org, permissions]);
   const showScheduledIssues = pathname === '/dashboard' && canViewPermission(user, 'documentos') && canViewPermission(user, 'escala');
   const key = `${org}/${revision}/${refresh}/${workspaceDay()}/${permissions}/${showScheduledIssues}`;
   const needDocuments = (alertEnabled && canViewPermission(user, 'documentos'))
@@ -32,6 +42,8 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
   const needFinance = pathname === '/dashboard' && canViewPermission(user, 'financeiro');
   const needOperational = pathname === '/dashboard'
     && (canViewPermission(user, 'escala') || canViewPermission(user, 'medicos'));
+  const summaryRevision = live.documents + live.directory + (pathname === '/dashboard' ? live.schedule : 0);
+  const countsRevision = live.queue + live.schedule + live.directory;
   useEffect(() => {
     if (!org || !needDocuments && !needFinance) return;
     let active = true;
@@ -54,7 +66,7 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
         if (needFinance) setFinance({ key, error: 'Não foi possível consultar o resumo financeiro.' });
       }).finally(() => clearTimeout(timeout));
     return () => { active = false; controller.abort(); clearTimeout(timeout); };
-  }, [org, needDocuments, needFinance, key, showScheduledIssues]);
+  }, [org, needDocuments, needFinance, key, showScheduledIssues, summaryRevision]);
   useEffect(() => {
     if (!org || !needOperational) return;
     let active = true;
@@ -69,8 +81,8 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
       } finally { clearTimeout(timeout); }
     })();
     return () => { active = false; controller.abort(); clearTimeout(timeout); };
-  }, [org, needOperational, key]);
-  return <Context.Provider value={{ documents: documents.key === key ? documents : {}, finance: finance.key === key ? finance : {},
+  }, [org, needOperational, key, countsRevision]);
+  return <Context.Provider value={{ live, documents: documents.key === key ? documents : {}, finance: finance.key === key ? finance : {},
     operational: operational.key === key ? operational : {}, reload }}>{children}</Context.Provider>;
 }
 export default function WorkspaceOverviewProvider({ children }: { children: React.ReactNode }) {

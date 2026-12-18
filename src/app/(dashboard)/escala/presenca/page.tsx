@@ -10,6 +10,7 @@ import AccessGuard from '@/components/AccessGuard';
 import { createClient } from '@/lib/supabase/client';
 import { portalError } from '@/lib/doctorPortal';
 import { useStore } from '@/store/useStore';
+import { useWorkspaceOverview } from '@/components/WorkspaceOverviewProvider';
 import AttendanceReport from '@/components/schedule/AttendanceReport';
 import { attendanceTime } from '@/lib/shiftAttendance';
 
@@ -17,6 +18,7 @@ type Request = { id: string; kind: 'check_in' | 'check_out'; source?: 'manual' |
   at: string; unit: string; doctor: string; reason: string; zone?: string; geofence_required?: boolean | null };
 
 function Queue({ organization }: { organization: string }) {
+  const { live } = useWorkspaceOverview();
   const confirm = useConfirmation();
   const [queue, setQueue] = useState<Request[] | null>(null);
   const [error, setError] = useState('');
@@ -31,7 +33,7 @@ function Queue({ organization }: { organization: string }) {
       else setQueue(result.data);
     });
     return () => { active = false; };
-  }, [organization]);
+  }, [organization, live.attendance, live.schedule]);
   async function review(event: React.FormEvent<HTMLFormElement>, item: Request) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

@@ -14,6 +14,7 @@ import { canEditPermission, canPerformAction } from '@/lib/permissions';
 import { useScheduleEdit, useScheduleDraft } from './ScheduleEditGuard';
 import { allocationMinutes, buildRequiredPjAgreement, chooseShiftRate, formatShiftMoney, initialAgreementDraft, sectorFinanceDefaults } from '@/lib/shiftPricing';
 import { useStore } from '@/store/useStore';
+import { useWorkspaceOverview } from '@/components/WorkspaceOverviewProvider';
 import type { EmploymentType, Shift, ShiftType } from '@/types';
 import EmploymentBadge from './EmploymentBadge';
 import { ShiftAgreementFields, useShiftRates } from './ShiftFinancialDetails';
@@ -62,7 +63,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    if (!candidate || !employment || item.settled || busy || !guard.check()) return;
+    if (!item.candidates.some(person => person.id === candidate) || !employment || item.settled || busy || !guard.check()) return;
     setError('');
     try {
       if (employment === 'pj' && (!canEditFinance || !rates.ready)) {
@@ -136,7 +137,8 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
         ? <ShiftAgreementFields draft={agreementDraft} onChange={setDraft} rate={reference} minutes={minutes} dueFor={proposed}/>
         : <p className="text-sm text-text-muted" role="status">{rates.error || 'Consultando valores padrão…'}{rates.error && <button type="button" className="ml-2 underline" onClick={rates.reload}>Tentar novamente</button>}</p>)
         : <p className="text-sm text-warning">A confirmação de um acordo PJ exige permissão financeira.</p>)}
-      <AsyncButton busy={action === 'approve'} pendingLabel="Registrando…" className="nv-button" disabled={busy || item.settled || (employment === 'pj' && (!canEditFinance || !rates.ready))}>Aprovar candidato</AsyncButton>
+        {candidate && !item.candidates.some(person => person.id === candidate) && <p role="status" className="text-sm text-warning">Esta candidatura não está mais disponível. Selecione outro médico.</p>}
+        <AsyncButton busy={action === 'approve'} pendingLabel="Registrando…" className="nv-button" disabled={busy || !item.candidates.some(person => person.id === candidate) || item.settled || (employment === 'pj' && (!canEditFinance || !rates.ready))}>Aprovar candidato</AsyncButton>
     </form>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     <AsyncButton disabled={busy} busy={action === 'cancel'} pendingLabel="Encerrando…" className="nv-button-secondary" type="button" onClick={() => void cancel()}>
@@ -154,6 +156,7 @@ export default function ShiftSelectionPanel({ organization, shiftId, scope, onCh
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const { live } = useWorkspaceOverview();
   useEffect(() => {
     const client = createClient();
     let active = true;
@@ -164,12 +167,13 @@ export default function ShiftSelectionPanel({ organization, shiftId, scope, onCh
       if (!active) return;
       if (opportunities.error || events?.error) setError('Não foi possível carregar as candidaturas e o histórico.');
       else {
+        setError('');
         setQueue(opportunities.data);
         setHistory(events?.data || []);
       }
     });
     return () => { active = false; };
-  }, [organization, shiftId, scope, revision, canHistory]);
+  }, [organization, shiftId, scope, revision, canHistory, live.queue, live.schedule, live.directory]);
   return <section className="space-y-3">
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {!queue && !error && <LoadingRows label="Carregando candidaturas…"/>}

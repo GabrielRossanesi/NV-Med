@@ -1,5 +1,7 @@
 # Banco de dados do NV Med
 
+Depois da 64, aplique `65_staff_realtime.sql` para os avisos privados do painel administrativo. Conecte um cliente ao Realtime antes do primeiro envio para inicializar as partições de mensagens. O canal `nv-staff:<empresa>` exige acesso administrativo à empresa ativa e permissão de visualização do painel ou da escala. Os gatilhos enviam apenas a categoria da mudança. Os dados continuam sujeitos às permissões de cada consulta. Para desativar os avisos administrativos, remova os gatilhos `nv_staff_change` das tabelas listadas na migration e a política `nv_staff_receive` de `realtime.messages`.
+
 Após a 63, aplique `64_portal_realtime.sql` no Supabase com Realtime habilitado. O Portal Médico recebe apenas avisos privados de mudança por empresa e consulta novamente a aba visível. O acesso exige credenciamento aprovado, médico e empresa ativos. Não é necessário publicar tabelas de negócio para replicação. Para desativar os avisos, remova os quatro gatilhos `nv_portal_change` da migration. As consultas periódicas continuam disponíveis.
 
 O repasse por hora médica usa a migration `62_hourly_shift_pricing.sql`, após a 61. Confira o [inventário prévio](hourly-shift-pricing.preflight.sql) e o [guia de regras e ativação](../docs/valor-hora-plantoes.md).

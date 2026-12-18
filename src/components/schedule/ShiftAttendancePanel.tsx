@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { useWorkspaceOverview } from '@/components/WorkspaceOverviewProvider';
 import { portalError } from '@/lib/doctorPortal';
 import { notify } from '@/lib/notifications';
 import { attendanceDuration, attendanceOrigin, attendanceStatus, attendanceTime, type AttendanceKind, type AttendanceSummary } from '@/lib/shiftAttendance';
@@ -110,6 +111,7 @@ export default function ShiftAttendancePanel({ target, selectedId, active, onClo
   target: string; selectedId?: string; active: boolean; onClose(): void;
 }) {
   const [rows, setRows] = useState<Segment[]>();
+  const { live } = useWorkspaceOverview();
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   const [view, setView] = useState<{ key?: string; id: string }>();
@@ -121,7 +123,7 @@ export default function ShiftAttendancePanel({ target, selectedId, active, onClo
   }, [active]);
   useEffect(() => {
     let active = true;
-    const key = target + ':' + revision;
+    const key = target + ':' + (revision + live.attendance + live.schedule);
     if (request.current?.key !== key) {
       const client = createClient();
       if (client) request.current = { key, response: Promise.resolve(client.rpc('nv_attendance_post', { target })) };
@@ -132,7 +134,7 @@ export default function ShiftAttendancePanel({ target, selectedId, active, onClo
       if (!error) setRows(data || []);
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
-  }, [target, revision]);
+  }, [target, revision, live.attendance, live.schedule]);
   const showConsolidated = rows?.length && (view?.key === selectedId && view?.id === '' || rows.length > 1);
   return <section id="shift-attendance-panel" aria-label="Check-in / Check-out" className="min-w-0 space-y-4">
     <div className="flex items-center justify-between gap-2">

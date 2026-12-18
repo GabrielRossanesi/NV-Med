@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { useWorkspaceOverview } from '@/components/WorkspaceOverviewProvider';
 import { useStore } from '@/store/useStore';
 import { attendanceDuration, attendanceOrigin, attendanceStatus, attendanceTime, type AttendanceReport as Report, type AttendanceReportRow } from '@/lib/shiftAttendance';
 import { localDate } from '@/lib/scheduling';
@@ -31,6 +32,7 @@ function Row({ row }: { row: AttendanceReportRow }) {
 }
 
 function ReportPanel({ org, params }: { org: string; params: URLSearchParams }) {
+  const { live } = useWorkspaceOverview();
   const units = useStore(state => state.units);
   const sectors = useStore(state => state.sectors);
   const doctors = useStore(state => state.doctors);
@@ -62,7 +64,7 @@ function ReportPanel({ org, params }: { org: string; params: URLSearchParams }) 
       setLoaded(requestKey);
     });
     return () => { active = false; };
-  },[org,offset,filterKey,requestKey]);
+  },[org,offset,filterKey,requestKey,live.attendance,live.schedule]);
   const update = (key: keyof typeof filters,value: string) => {
     setOffset(0); setExportError('');
     setFilters(current => ({ ...current,[key]:value,...key === 'unit' ? { sector:'' } : {} }));
