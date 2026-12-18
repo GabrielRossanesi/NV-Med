@@ -148,6 +148,7 @@ html:has(dialog[open]) { overflow: hidden; }
     [role="menu"]:not([popover]), [role="listbox"]) { animation: nv-fade var(--nv-control) ease-out; }
   .nv-dialog[open]:not(.nv-confirmation, [data-day]) { animation-duration: var(--nv-dialog); }
   .nv-dialog[open]::backdrop { animation: nv-fade var(--nv-control) ease-out; }
+  .nv-dialog[open][data-dismissing]::backdrop { opacity: 0; transition: opacity var(--nv-press) ease-in; }
   .nv-dialog[open][data-day] > div { animation: nv-fade var(--nv-page) ease-out 75ms backwards; }
   .nv-dialog[open][data-exiting] > div { animation: none; transition: opacity var(--nv-press); }
   .nv-dialog[open][data-exiting]::backdrop { opacity: 0; transition: opacity var(--nv-page); }

@@ -1232,7 +1232,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     </details>
     </>}
     {historyTarget && canPerformAction(store.currentUser, 'escala', 'history') && <ScheduleHistory organization={orgId} unitId={unitId} sectorIds={sectorIds} shiftId={historyTarget.shiftId} units={units} sectors={sectors} shifts={shifts} onClose={() => setHistoryTarget(null)}/>}
-    {selectionShift && <Dialog title="Candidaturas e histórico do plantão" onClose={() => editGuard.transition(() => setSelectionShift(null))}>
+    {selectionShift && <Dialog title="Candidaturas e histórico do plantão" hasUnsavedChanges={editGuard.hasDirty} onClose={() => editGuard.transition(() => setSelectionShift(null))}>
       <ShiftSelectionPanel organization={orgId} shiftId={selectionShift.id} onChanged={() => {
         setOpportunityRevision(value => value + 1);
         void store.refreshWorkspace().catch(() => {
@@ -1258,7 +1258,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
         try { await refreshMasterShifts(); }
         catch { notify.warning('Atualize a página para consultar a aprovação.'); }
       }}/>}
-    {form && <Dialog title={formTitle} closeDisabled={store.saving || cashBusy || checkingCoverage} stackHeaderOnMobile
+    {form && <Dialog title={formTitle} hasUnsavedChanges={editGuard.hasDirty} closeDisabled={store.saving || cashBusy || checkingCoverage} stackHeaderOnMobile
       headerActions={<div className="flex flex-wrap gap-1 sm:justify-end">
         {canViewCoverage && <button type="button" ref={coverageToggle} aria-expanded={coveragePanelOpen && presencePanel !== 'open'}
           aria-controls={coveragePanelOpen && presencePanel !== 'open' ? 'shift-coverage-panel' : undefined} onClick={() => {

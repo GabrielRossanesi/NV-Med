@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useId, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { X, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { registerNotificationDialog } from '@/lib/notifications';
 import Notifications from './Notifications';
@@ -31,7 +32,7 @@ function dayTransition(dialog: HTMLDialogElement, origin: HTMLElement | null, ex
   });
 }
 
-export default function Dialog({ dayOrigin, title, children, onClose, size = 'md', footer, headerActions, aside, closeDisabled = false, closing = false, variant = 'default', icon, confirmationTone = 'info', stackHeaderOnMobile = false }: { dayOrigin?: HTMLButtonElement | null; title: string; children: React.ReactNode; onClose: () => void; size?: keyof typeof widthClasses; footer?: React.ReactNode; headerActions?: React.ReactNode; aside?: React.ReactNode; closeDisabled?: boolean; closing?: boolean; variant?: 'default' | 'confirmation'; icon?: React.ReactNode; confirmationTone?: keyof typeof contextIcons; stackHeaderOnMobile?: boolean }) {
+export default function Dialog({ dayOrigin, title, children, onClose, hasUnsavedChanges, size = 'md', footer, headerActions, aside, closeDisabled = false, closing = false, variant = 'default', icon, confirmationTone = 'info', stackHeaderOnMobile = false }: { dayOrigin?: HTMLButtonElement | null; title: string; children: React.ReactNode; onClose: () => void; hasUnsavedChanges?: () => boolean; size?: keyof typeof widthClasses; footer?: React.ReactNode; headerActions?: React.ReactNode; aside?: React.ReactNode; closeDisabled?: boolean; closing?: boolean; variant?: 'default' | 'confirmation'; icon?: React.ReactNode; confirmationTone?: keyof typeof contextIcons; stackHeaderOnMobile?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const animation = useRef<Animation | undefined>(undefined);
   function cycleDayFocus(event: React.KeyboardEvent<HTMLDialogElement>) {
@@ -48,7 +49,7 @@ export default function Dialog({ dayOrigin, title, children, onClose, size = 'md
   }
   function dismiss() {
     const dialog = ref.current;
-    if (closeDisabled || !dialog || dialog.dataset.exiting || closing) return;
+    if (closeDisabled || !dialog || dialog.dataset.exiting || dialog.dataset.dismissing || closing) return;
     if (dayOrigin !== undefined) {
       animation.current?.cancel();
       dialog.dataset.exiting = 'true';
@@ -58,16 +59,23 @@ export default function Dialog({ dayOrigin, title, children, onClose, size = 'md
         exit.onfinish = () => { if (dialog.open) onClose(); };
         return;
       }
-    } else if (variant === 'default' && dialog.animate &&
+    } else if (variant === 'default' && !hasUnsavedChanges?.() && dialog.animate &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // A guarded editor may open a confirmation instead of unmounting.
-      // Keep its contents available and reset the effect before asking.
-      if (animation.current?.playState === 'running') return;
-      const exit = dialog.animate([{ opacity: 1 }, { opacity: .25, translate: '0 3px' }], {
-        duration: 120, easing: 'ease-in',
+      const { opacity, translate } = getComputedStyle(dialog);
+      dialog.dataset.dismissing = 'true';
+      const exit = dialog.animate([{ opacity, translate }, { opacity: 0, translate: '0 3px' }], {
+        duration: 120, easing: 'ease-in', fill: 'forwards',
       });
       animation.current = exit;
-      exit.onfinish = () => { if (dialog.open && !dialog.dataset.locked) onClose(); };
+      exit.onfinish = () => {
+        // Hold the last frame through React's commit. Restore only an editor
+        // that stayed mounted (e.g. a draft guard asked for confirmation).
+        if (dialog.open && !dialog.dataset.locked) flushSync(onClose);
+        if (dialog.isConnected && dialog.open) {
+          delete dialog.dataset.dismissing;
+          exit.cancel();
+        }
+      };
       return;
     }
     onClose();
@@ -96,9 +104,9 @@ export default function Dialog({ dayOrigin, title, children, onClose, size = 'md
     return () => {
       viewport?.removeEventListener('resize', fitViewport);
       viewport?.removeEventListener('scroll', fitViewport);
-      animation.current?.cancel();
       unregisterNotifications();
       dialog.close();
+      animation.current?.cancel();
       if (opener instanceof HTMLElement && opener.isConnected && (document.activeElement === document.body || dayOrigin && !document.activeElement?.closest('dialog[open]'))) {
         opener.focus({ preventScroll: true });
       }

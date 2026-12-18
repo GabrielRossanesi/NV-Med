@@ -7,10 +7,10 @@ import { scheduleIdleMs, scheduleLeaseValid } from '@/lib/scheduleScope';
 import { useStore } from '@/store/useStore';
 
 type Draft = { dirty: boolean; saving: boolean; discard: () => void };
-type Guard = { unlocked: boolean; busy: boolean; allowed: boolean; check: () => boolean; touch: () => void;
+type Guard = { unlocked: boolean; busy: boolean; allowed: boolean; hasDirty: () => boolean; check: () => boolean; touch: () => void;
   run: <T>(operation: () => Promise<T>) => Promise<T | undefined>; transition: (action: () => void) => void;
   register: (id: string, draft: Draft | null) => void; askUnlock: () => void; lock: () => void };
-const unavailable: Guard = { unlocked: false, busy: false, allowed: false, check: () => false, touch: () => {}, run: async () => undefined,
+const unavailable: Guard = { unlocked: false, busy: false, allowed: false, hasDirty: () => false, check: () => false, touch: () => {}, run: async () => undefined,
   transition: action => action(), register: () => {}, askUnlock: () => {}, lock: () => {} };
 const Context = createContext<Guard>(unavailable);
 export const useScheduleEdit = () => useContext(Context);
@@ -156,7 +156,7 @@ function Provider({ children, allowed, userId, organizationId }: { children: Rea
   }, [hasDirty, isSaving, lock, transition]);
   useEffect(() => { if (!allowed && state.current.unlocked) lock(); }, [allowed, lock]);
   function enable() { if (!allowedNow()) return; state.current = { unlocked: true, last: Date.now(), pending: 0, locking: false }; next.current = null; setUnlocked(true); setPrompt(null); }
-  return <Context.Provider value={{ unlocked: allowed && unlocked, allowed, busy, check, touch, run, transition, register, lock, askUnlock: () => allowed && setPrompt('unlock') }}>
+  return <Context.Provider value={{ unlocked: allowed && unlocked, allowed, busy, hasDirty, check, touch, run, transition, register, lock, askUnlock: () => allowed && setPrompt('unlock') }}>
     <div onChangeCapture={event => {
       if (!(event.target as Element).closest('[data-schedule-edit]') || !check()) return;
       state.current.last = Date.now();
