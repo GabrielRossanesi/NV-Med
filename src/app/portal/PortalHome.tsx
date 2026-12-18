@@ -239,7 +239,7 @@ export default function PortalHome({ email, initialOrganization }: { email: stri
     {editingDoctor && <DoctorProfileEditor doctorId={editingDoctor} own onClose={() => setEditingDoctor(null)} onSaved={() => { setEditingDoctor(null); setRevision(v => v + 1); }}/>}
     {!email ? <RegisterAccount organization={initialOrganization}/> : <>
       {enrollments === null && !error && <LoadingRows label="Carregando credenciamento…"/>}
-      {enrollments?.some(item => item.status === 'approved') && <><PortalSchedule/><PortalAbsences key={`${email}:${organization}`}/></>}
+      {enrollments?.some(item => item.status === 'approved') && <><PortalSchedule enrollments={enrollments}/><PortalAbsences key={`${email}:${organization}`}/></>}
       {enrollments?.map((item, index) => <section key={item.doctor_id} id={index === 0 ? 'portal-perfil' : undefined} className="space-y-3">
         <div className="nv-panel p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">{item.organization}</p>

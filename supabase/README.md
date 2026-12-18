@@ -1,5 +1,7 @@
 # Banco de dados do NV Med
 
+Após a 63, aplique `64_portal_realtime.sql` no Supabase com Realtime habilitado. O Portal Médico recebe apenas avisos privados de mudança por empresa e consulta novamente a aba visível. O acesso exige credenciamento aprovado, médico e empresa ativos. Não é necessário publicar tabelas de negócio para replicação. Para desativar os avisos, remova os quatro gatilhos `nv_portal_change` da migration. As consultas periódicas continuam disponíveis.
+
 O repasse por hora médica usa a migration `62_hourly_shift_pricing.sql`, após a 61. Confira o [inventário prévio](hourly-shift-pricing.preflight.sql) e o [guia de regras e ativação](../docs/valor-hora-plantoes.md).
 
 A correção de status cadastral utiliza `53_doctor_status.sql` após a 52. Ela grava apenas o status, preserva as validações existentes e registra estado anterior/novo na auditoria. Não aplicar em produção nem publicar sem autorização. Consulte o [diagnóstico e padrão de confirmações](../docs/correcao-status-medicos.md).

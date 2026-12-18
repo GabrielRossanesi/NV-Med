@@ -15,7 +15,7 @@ import PresencePanel from '@/components/schedule/PresencePanel';
 import { useLocationHash } from '@/components/useLocationHash';
 import { coverageDuration } from '@/lib/fractionalCoverage';
 import { portalSlot, vacancyLabels } from '@/lib/vacancy';
-import { watchPortalUpdates } from '@/lib/portalRefresh';
+import { subscribePortalChanges, watchPortalUpdates } from '@/lib/portalRefresh';
 
 type Status = keyof typeof vacancyLabels | 'exchange' | 'confirmed' | 'cancelled' | 'completed' | 'pending';
 type ApplicationStatus = 'pending' | 'selected' | 'not_selected' | 'cancelled';
@@ -134,7 +134,14 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
   </Dialog>;
 }
 
-export default function PortalSchedule() {
+export default function PortalSchedule({ enrollments }: {
+  enrollments: readonly { organization_id: string; status: string }[];
+}) {
+  const [updates] = useState(() => new EventTarget());
+  useEffect(() => {
+    const client = createClient();
+    if (client) return subscribePortalChanges(client, enrollments, updates);
+  }, [enrollments, updates]);
   const [today] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
@@ -171,8 +178,8 @@ export default function PortalSchedule() {
         if (tab === 'applications') setApplications(null);
         else setSchedule(null);
       }
-    });
-  }, [first, last, tab, revision]);
+    }, updates);
+  }, [first, last, tab, revision, updates]);
   useEffect(() => {
     const next = schedule?.reduce((earliest, item) => {
       const start = Date.parse(item.starts_at || '');
