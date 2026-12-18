@@ -11,10 +11,11 @@ import { useAvailableScheduleVacancies } from '@/components/schedule/useAvailabl
 import UserAvatar from '@/components/UserAvatar';
 import { coverageDays, coverageWeeks, dashboardAgenda, dashboardRange, dashboardShiftMatches, moveDashboardMonth, shiftScheduleHref, type DashboardPeriod } from '@/lib/dashboardOverview';
 import { coverageDate, coverageDuration, coverageGroups, summarizeRegisteredCoverage } from '@/lib/fractionalCoverage';
+import { vacancyCounts, type VacancyContext } from '@/lib/scheduleCalendar';
 import { urgentDashboardItems, vacanciesWithin24Hours } from '@/lib/dashboardPending';
 import { saoPauloDate } from '@/lib/financeState';
 import { canPerformAction, canViewPermission } from '@/lib/permissions';
-import { employmentLabels, localDate, shiftInterval } from '@/lib/scheduling';
+import { employmentLabels, localDate } from '@/lib/scheduling';
 import { useStore } from '@/store/useStore';
 import { useWorkspacePeriod } from '@/components/WorkspaceDataBoundary';
 import { useWorkspaceOverview } from '@/components/WorkspaceOverviewProvider';
@@ -104,15 +105,14 @@ function ScheduleFilterBar({ units, specialties, filters, onFilter }: {
   </div>;
 }
 
-function CoveragePanel({ today, sectors, shifts, unitById, doctorById, filters }: {
+function CoveragePanel({ vacancyContext, availabilityPending, today, sectors, shifts, unitById, doctorById, filters }: {
   today: string; sectors: Sector[]; shifts: Shift[]; unitById: Map<string, Unit>; doctorById: Map<string, Doctor>;
-  filters: CoverageFilters;
+  filters: CoverageFilters; vacancyContext: VacancyContext; availabilityPending: boolean;
 }) {
   const [range, setRange] = useState<DashboardPeriod>('week');
   const [month, setMonth] = useState(today.slice(0, 7));
   const [groupBy, setGroupBy] = useState<'unit' | 'sector' | 'specialty'>('unit');
   const [showAll, setShowAll] = useState(false);
-  const [referenceTime] = useState(Date.now);
   const { start, end, length } = dashboardRange(today, range, month);
   useWorkspacePeriod('coverage',{start,end});
   const periodShifts = shifts.filter(shift => shift.status !== 'cancelled' && coverageDate(shift) >= start && coverageDate(shift) <= end);
@@ -122,9 +122,7 @@ function CoveragePanel({ today, sectors, shifts, unitById, doctorById, filters }
   const columns = range === 'month' ? coverageWeeks(visibleDays) : visibleDays.map(day => ({ ...day, end: day.day }));
   const required = visibleDays.reduce((sum, day) => sum + day.required, 0);
   const deficit = visibleDays.reduce((sum, day) => sum + day.deficit, 0);
-  const vacancies = periodShifts.filter(shift => !shift.doctorId).map(shiftInterval);
-  const upcomingVacancies = vacancies.filter(vacancy => vacancy.start > referenceTime).length;
-  const historicalGaps = vacancies.filter(vacancy => vacancy.end <= referenceTime).length;
+  const { open: upcomingVacancies, uncovered: historicalGaps, unavailable } = vacancyCounts(periodShifts, vacancyContext);
   const confirmed = periodShifts.filter(shift => shift.status === 'confirmed' && shift.doctorId).length;
   const percent = required ? Math.round((required - deficit) / required * 100) : null;
   const peak = Math.max(1, ...columns.map(day => day.required));
@@ -182,9 +180,9 @@ function CoveragePanel({ today, sectors, shifts, unitById, doctorById, filters }
 
     <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-border py-3">
       <div><dt className="text-xs text-text-muted">Plantões confirmados</dt><dd key={confirmed} className="mt-1 text-lg font-semibold nv-metric tabular-nums text-primary">{confirmed}</dd></div>
-      <div><dt className="text-xs text-text-muted">Intervalos vagos</dt><dd key={vacancies.length} className={`mt-1 text-lg font-semibold nv-metric tabular-nums ${vacancies.length ? 'text-warning' : 'text-text-primary'}`}>{vacancies.length}</dd></div>
-      <div><dt className="text-xs text-text-muted">Vagas futuras</dt><dd key={upcomingVacancies} className="mt-1 text-lg font-semibold nv-metric tabular-nums">{upcomingVacancies}</dd></div>
-      <div><dt className="text-xs text-text-muted">Intervalos encerrados sem cobertura</dt><dd key={historicalGaps} className="mt-1 text-lg font-semibold nv-metric tabular-nums">{historicalGaps}</dd></div>
+      <div><dt className="text-xs text-text-muted">Indisponíveis para captação</dt><dd key={unavailable} className={`mt-1 text-lg font-semibold nv-metric tabular-nums ${unavailable ? 'text-warning' : 'text-text-primary'}`}>{availabilityPending ? '—' : unavailable}</dd></div>
+      <div><dt className="text-xs text-text-muted">Vagas abertas</dt><dd key={upcomingVacancies} className="mt-1 text-lg font-semibold nv-metric tabular-nums">{availabilityPending ? '—' : upcomingVacancies}</dd></div>
+      <div><dt className="text-xs text-text-muted">Postos sem médico</dt><dd key={historicalGaps} className="mt-1 text-lg font-semibold nv-metric tabular-nums">{historicalGaps}</dd></div>
     </dl>
     {registered.plannedMinutes > 0 && <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
       {[
@@ -425,7 +423,7 @@ function DashboardContent({ organization }: { organization: string }) {
       {canSeeSchedule && <section aria-label="Cobertura e agenda de plantões" className="space-y-3">
         <ScheduleFilterBar units={orgUnits} specialties={specialties} filters={scheduleFilters} onFilter={setScheduleFilters}/>
         <div className="nv-overview-grid grid gap-4 lg:gap-5">
-          <CoveragePanel today={today} sectors={activeSectors.filter(sector => !scheduleFilters.unit || sector.unitId === scheduleFilters.unit)} shifts={scheduleShifts} unitById={unitById} doctorById={doctorById} filters={scheduleFilters} />
+          <CoveragePanel availabilityPending={available.loading || Boolean(available.error)} vacancyContext={{ availableVacancyIds: available.ids, now: referenceTime }} today={today} sectors={activeSectors.filter(sector => !scheduleFilters.unit || sector.unitId === scheduleFilters.unit)} shifts={scheduleShifts} unitById={unitById} doctorById={doctorById} filters={scheduleFilters} />
           <UpcomingPanel today={today} shifts={scheduleShifts} unitById={unitById} doctorById={doctorById} filters={scheduleFilters} />
         </div>
       </section>}

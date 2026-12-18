@@ -70,7 +70,7 @@ function SegmentDetails({ segment, onSaved }: { segment: Segment; onSaved(): voi
         item.accuracy_m != null && `precisão de ${item.accuracy_m} m`].filter(Boolean).join(' · ') }];
   });
   return <div className="space-y-4">
-    <div><p className="font-semibold">{segment.doctor || 'Vaga aberta'}</p>
+    <div><p className="font-semibold">{segment.doctor || 'Sem médico atribuído'}</p>
       <p className="text-sm text-text-secondary">{attendanceStatus[info.status]}</p>
     </div>
     <dl className="grid grid-cols-2 gap-3 border-y border-border py-3 text-sm">

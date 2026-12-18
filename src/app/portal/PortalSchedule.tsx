@@ -14,8 +14,9 @@ import { notify } from '@/lib/notifications';
 import PresencePanel from '@/components/schedule/PresencePanel';
 import { useLocationHash } from '@/components/useLocationHash';
 import { coverageDuration } from '@/lib/fractionalCoverage';
+import { portalSlot, vacancyLabels } from '@/lib/vacancy';
 
-type Status = 'open' | 'exchange' | 'confirmed' | 'cancelled' | 'completed' | 'pending';
+type Status = keyof typeof vacancyLabels | 'exchange' | 'confirmed' | 'cancelled' | 'completed' | 'pending';
 type ApplicationStatus = 'pending' | 'selected' | 'not_selected' | 'cancelled';
 type Shift = {
   employment?: EmploymentType;
@@ -23,11 +24,13 @@ type Shift = {
   duration_minutes?: number;
   id: string; date: string; start_time: string; end_time: string; organization: string; unit: string;
   sector: string; specialty?: string; status: Status; notes?: string; assigned_to_me: boolean;
-  upcoming: boolean; application?: ApplicationStatus;
+  starts_at?: string; upcoming: boolean; application?: ApplicationStatus;
 };
 type Application = Omit<Shift, 'status'> & { status: ApplicationStatus };
 const shiftStyles = {
-  open: { label: 'Vaga aberta', color: 'bg-danger/10 text-danger', icon: AlertCircle },
+  uncovered: { label: vacancyLabels.uncovered, color: 'bg-surface-muted text-text-secondary', icon: AlertCircle },
+  unavailable: { label: vacancyLabels.unavailable, color: 'bg-surface-muted text-text-secondary', icon: XCircle },
+  open: { label: vacancyLabels.open, color: 'bg-danger/10 text-danger', icon: AlertCircle },
   exchange: { label: 'Disponível para troca', color: 'bg-warning/10 text-warning', icon: Repeat2 },
   confirmed: { label: 'Confirmado', color: 'bg-success/10 text-success', icon: CheckCircle2 },
   cancelled: { label: 'Cancelado', color: 'bg-surface-muted text-text-secondary', icon: XCircle },
@@ -77,6 +80,10 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
     }
   }
   async function act() {
+    if (!portalSlot(shift, Date.now()).upcoming) {
+      setError('O prazo para este plantão terminou.');
+      return;
+    }
     setAction('act');
     setError('');
     try {
@@ -134,7 +141,8 @@ export default function PortalSchedule() {
   const [tab, setTab] = useState<'agenda' | 'schedule' | 'applications'>('agenda');
   const [schedule, setSchedule] = useState<Shift[] | null>(null);
   const [applications, setApplications] = useState<Application[] | null>(null);
-  const [selected, setSelected] = useState<Shift | null>(null);
+  const [selectedId, setSelected] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [year, monthNumber] = month.split('-').map(Number);
@@ -145,17 +153,50 @@ export default function PortalSchedule() {
   useEffect(() => {
     let current = true;
     const client = createClient();
-    if (client) void (async () => {
-      const result = tab === 'applications'
-        ? await client.rpc('nv_portal_applications')
-        : await client.rpc('nv_portal_schedule', { from_date: first, to_date: last, mine: tab === 'agenda' });
-      if (!current) return;
-      if (result.error) setError('Não foi possível carregar os plantões.');
-      else if (tab === 'applications') setApplications(result.data);
-      else setSchedule(result.data);
-    })();
-    return () => { current = false; };
+    if (!client) return;
+    let loading = false;
+    const load = async () => {
+      if (loading) return;
+      loading = true;
+      try {
+        const result = tab === 'applications'
+          ? await client.rpc('nv_portal_applications')
+          : await client.rpc('nv_portal_schedule', { from_date: first, to_date: last, mine: tab === 'agenda' });
+        if (!current) return;
+        if (result.error) throw result.error;
+        setError('');
+        setNow(Date.now());
+        if (tab === 'applications') setApplications(result.data);
+        else setSchedule(result.data);
+      } catch {
+        if (!current) return;
+        setError('Não foi possível carregar os plantões.');
+        if (tab === 'schedule') setSchedule(null);
+      } finally {
+        loading = false;
+      }
+    };
+    void load();
+    const refresh = () => {
+      if (document.visibilityState === 'visible' && tab === 'schedule') void load();
+    };
+    const timer = tab === 'schedule' ? window.setInterval(refresh, 60_000) : undefined;
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      current = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [first, last, tab, revision]);
+  useEffect(() => {
+    const next = schedule?.reduce((earliest, item) => {
+      const start = Date.parse(item.starts_at || '');
+      return item.upcoming && start > now ? Math.min(start, earliest) : earliest;
+    }, Infinity);
+    if (!next || !Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, Math.max(0, next - Date.now())));
+    return () => clearTimeout(timer);
+  }, [schedule, now]);
   function navigate(offset: number) {
     const next = new Date(year, monthNumber - 1 + offset, 1);
     const value = shiftDate(next.getFullYear(), next.getMonth() + 1, 1);
@@ -165,13 +206,16 @@ export default function PortalSchedule() {
     setError('');
   }
   const grouped = new Map<string, Shift[]>();
-  for (const shift of schedule || []) {
+  const slots = schedule?.map(item => portalSlot(item, now));
+  const selected = slots?.find(item => item.id === selectedId);
+  for (const shift of slots || []) {
     const existing = grouped.get(shift.date) || [];
     existing.push(shift);
     grouped.set(shift.date, existing);
   }
   function selectTab(value: typeof tab) {
     if (tab === value) return;
+    setSelected(null);
     setTab(value);
     setSchedule(null);
     setApplications(null);
@@ -229,7 +273,7 @@ export default function PortalSchedule() {
         {!schedule && !error && <LoadingRows label="Carregando plantões…"/>}
         {schedule && !grouped.get(day)?.length && <p className="text-sm text-text-muted">Nenhum plantão nesta data.</p>}
         <ul className="space-y-2">{grouped.get(day)?.map(item => <li key={item.id}>
-          <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card-bg p-3 text-left transition-colors hover:border-primary/45 hover:bg-table-row-hover" onClick={() => setSelected(item)}>
+          <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card-bg p-3 text-left transition-colors hover:border-primary/45 hover:bg-table-row-hover" onClick={() => setSelected(item.id)}>
             <span><strong className="block text-sm tabular-nums">{item.start_time}–{item.end_time} · {item.unit}</strong>
               <span className="mt-1 block text-xs text-text-muted">{item.organization} · {item.sector}{item.specialty && ' · ' + item.specialty}</span></span>
             <div className="flex flex-wrap justify-end gap-1"><StatusLabel status={item.status}/>{(item.assigned_to_me || item.status === 'open') && <EmploymentBadge employment={item.employment} provisional={item.status === 'open'}/>}</div>

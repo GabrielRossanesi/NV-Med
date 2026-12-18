@@ -95,7 +95,7 @@ export interface CoveragePeriodSummary {
   required: number;
   created: number;
   filled: number;
-  open: number;
+  unassigned: number;
   uncreated: number;
   deficit: number;
 }
@@ -106,7 +106,7 @@ export interface SectorCoverageSummary {
   required: number;
   created: number;
   filled: number;
-  open: number;
+  unassigned: number;
   uncreated: number;
   deficit: number;
 }
@@ -148,7 +148,7 @@ export function summarizeSectorCoverage(
       required,
       created: regular.created + extra.created,
       filled: regular.filled + extra.filled,
-      open: vacancies.length,
+      unassigned: vacancies.length,
       uncreated: Math.max(regularRequired - regular.created, 0),
       deficit: Math.max(regularRequired - regular.filled, 0) + extra.created - extra.filled,
     };
@@ -160,10 +160,10 @@ export function summarizeSectorCoverage(
     required: total.required + summary.required,
     created: total.created + summary.created,
     filled: total.filled + summary.filled,
-    open: total.open + summary.open,
+    unassigned: total.unassigned + summary.unassigned,
     uncreated: total.uncreated + summary.uncreated,
     deficit: total.deficit + summary.deficit,
-  }), { periods: [], items: [], required: 0, created: 0, filled: 0, open: 0, uncreated: 0, deficit: 0 });
+  }), { periods: [], items: [], required: 0, created: 0, filled: 0, unassigned: 0, uncreated: 0, deficit: 0 });
 }
 
 export function copyableRegularShifts(shifts: Shift[]) {

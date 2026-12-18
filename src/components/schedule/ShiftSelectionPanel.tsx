@@ -88,7 +88,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
   }
   async function cancel() {
     if (!guard.check()) return;
-    if (!await confirm({ title: item.kind === 'exchange' ? 'Encerrar solicitação de troca?' : 'Encerrar candidaturas?', description: item.kind === 'exchange' ? 'O médico atual continuará responsável pelo plantão.' : 'A vaga continuará aberta.', tone: 'warning', confirmLabel: 'Encerrar solicitação' })) return;
+    if (!await confirm({ title: item.kind === 'exchange' ? 'Encerrar solicitação de troca?' : 'Encerrar candidaturas?', description: item.kind === 'exchange' ? 'O médico atual continuará responsável pelo plantão.' : 'O posto continuará sem médico atribuído.', tone: 'warning', confirmLabel: 'Encerrar solicitação' })) return;
     setAction('cancel');
     setError('');
     try {
@@ -97,7 +97,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
       if (result.error) throw new Error(portalError(result.error));
       onSaved();
       if (item.kind === 'exchange') notify.success('Solicitação de troca encerrada.', { withinDialog: true });
-      else notify.info('Candidaturas encerradas.', { description: 'A vaga segue aberta.', withinDialog: true });
+      else notify.info('Candidaturas encerradas.', { description: 'O posto continua sem médico atribuído.', withinDialog: true });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível encerrar a troca.');
     } finally {
@@ -108,7 +108,7 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
   return <article><fieldset data-schedule-edit disabled={!guard.unlocked || busy} className="space-y-3 rounded-xl border border-border bg-card-bg p-4">
     <p className={'flex items-center gap-2 text-sm font-semibold ' + (item.kind === 'exchange' ? 'text-warning' : 'text-danger')}>
       {item.kind === 'exchange' ? <ArrowRightLeft size={17}/> : <Users size={17}/>}
-      {item.kind === 'exchange' ? 'Troca de plantão' : 'Vaga aberta'}
+      {item.kind === 'exchange' ? 'Troca de plantão' : 'Candidaturas para o posto'}
     </p>
     <h3 className="font-semibold">{item.unit} · {item.sector}</h3>
     <p className="text-sm text-text-muted">{item.date.split('-').reverse().join('/')} · {item.start_time}–{item.end_time}{item.specialty && ' · ' + item.specialty}</p>
@@ -182,7 +182,7 @@ export default function ShiftSelectionPanel({ organization, shiftId, scope, onCh
       <h3 className="flex items-center gap-2 text-sm font-semibold"><History size={16}/>Histórico de responsáveis e contratações</h3>
       {history.length === 0 && <p className="text-sm text-text-muted">Nenhuma mudança de responsável registrada.</p>}
       <ul className="divide-y divide-border">{history.map(event => <li key={event.id} className="py-2 text-sm">
-        <p>{event.previous || 'Vaga aberta'} → {event.next || 'Vaga aberta'}</p>
+        <p>{event.previous || 'Sem médico atribuído'} → {event.next || 'Sem médico atribuído'}</p>
         {(event.previous_employment || event.next_employment) && <p className="text-xs text-text-secondary">{employmentLabel(event.previous_employment)} → {employmentLabel(event.next_employment)}</p>}
         <p className="text-xs text-text-muted">{new Date(event.at).toLocaleString('pt-BR')}{event.actor && ' · ' + event.actor}</p>
       </li>)}</ul>

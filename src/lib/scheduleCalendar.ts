@@ -1,3 +1,4 @@
+import { vacancyLabels, vacancyState } from './vacancy.ts';
 import { hasConflict, shiftInterval, type CoveragePeriodSummary } from './scheduling.ts';
 import { coverageDuration, coverageMinutes, coveragePlanInterval, coverageSpan } from './fractionalCoverage.ts';
 import type { Doctor, Sector, Shift, Unit } from '../types/index.ts';
@@ -26,22 +27,35 @@ export type ScheduleAllocation = {
   duration?: string;
 };
 
-type VacancyContext = { availableVacancyIds: ReadonlySet<string>; now: number };
+export type VacancyContext = { availableVacancyIds: ReadonlySet<string>; now: number };
 
 // The server reports the actual start of each segment, including after midnight.
 // An uncovered interval alone does not imply that applications are open.
-export function scheduleVacancy(shift: Shift, context: VacancyContext) {
+export function scheduleVacancy(shift: Shift, context: { now: number; availableVacancyIds?: ReadonlySet<string> }) {
   const post = shift.coveragePost;
+  if (shift.doctorId || shift.status !== 'open' || post?.cancelled) {
+    return { available: false, label: vacancyLabels.unavailable, state: 'unavailable' } as const;
+  }
   const start = post ? Date.parse(post.segmentStartsAt)
     : shift.approvalStartedAt ? Date.parse(shift.approvalStartedAt)
     : shift.timeZone ? coveragePlanInterval(shift, shift.timeZone)?.start ?? NaN
     : shiftInterval(shift).start;
-  if (start <= context.now) return { available: false, label: 'Posto sem médico' };
-  if (start > context.now && !shift.doctorId && shift.status === 'open' && shift.paymentStatus !== 'paid'
-    && !post?.cancelled && post?.published !== false && context.availableVacancyIds.has(shift.id)) {
-    return { available: true, label: shift.coverageMode === 'adhoc' && !post ? 'Vaga avulsa' : 'Vaga aberta' };
+  const eligible = shift.paymentStatus !== 'paid' && post?.published !== false
+    && (context.availableVacancyIds?.has(shift.id) ?? shift.vacancyEligible === true);
+  const state = vacancyState(start, context.now, eligible);
+  const available = state === 'open';
+  const label = available && shift.coverageMode === 'adhoc' && !post ? 'Vaga avulsa' : vacancyLabels[state];
+  return { available, label, state } as const;
+}
+
+export function vacancyCounts(shifts: Shift[], context: VacancyContext) {
+  const counts = { open: 0, uncovered: 0, unavailable: 0 };
+  for (const shift of shifts) {
+    if (!shift.doctorId && shift.status === 'open' && !shift.coveragePost?.cancelled) {
+      counts[scheduleVacancy(shift, context).state]++;
+    }
   }
-  return { available: false, label: 'Indisponível para captação' };
+  return counts;
 }
 
 // Both calendar views use the existing coverage summary; administrative state stays in the inspector.

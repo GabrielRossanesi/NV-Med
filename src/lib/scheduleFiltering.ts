@@ -4,7 +4,7 @@ import { coverageDate } from './fractionalCoverage.ts';
 import type { CoveragePeriodKind, EmploymentType, Sector, Shift } from '../types/index.ts';
 
 export type ScheduleFilters = {
-  statusFilter: Shift['status'] | 'all' | 'exchange'; coverageFilter: ScheduleCoverageFilter;
+  statusFilter: Shift['status'] | 'all' | 'exchange' | 'uncovered' | 'unavailable'; coverageFilter: ScheduleCoverageFilter;
   employment: EmploymentType | ''; doctorId: string; periodKind: CoveragePeriodKind | '';
   documentFilter: 'all' | 'regular' | 'pending'; specialty?: string; coverageMode?: 'all' | 'regular' | 'adhoc';
 };
@@ -21,9 +21,13 @@ export function scheduleHasFilters(filters: ScheduleFilters) {
 }
 export function scheduleShiftMatches(shift: Shift, sector: Sector, period: CoveragePeriodSummary, filters: ScheduleFilters, context: ScheduleFilterContext) {
   if (shift.status === 'cancelled' && filters.statusFilter !== 'cancelled') return false;
-  if (filters.statusFilter === 'all' ? shift.status === 'cancelled'
-    : filters.statusFilter === 'open' ? !isAvailableScheduleVacancy(shift, context)
-    : filters.statusFilter === 'exchange' ? !shift.exchangeRequested : shift.status !== filters.statusFilter) return false;
+  const { statusFilter } = filters;
+  if (statusFilter === 'open' || statusFilter === 'uncovered' || statusFilter === 'unavailable') {
+    if (shift.status !== 'open' || shift.doctorId || shift.coveragePost?.cancelled) return false;
+    if (scheduleVacancy(shift, context).state !== statusFilter) return false;
+  } else if (statusFilter === 'exchange' ? !shift.exchangeRequested : statusFilter !== 'all' && shift.status !== statusFilter) {
+    return false;
+  }
   if (filters.periodKind && period.period.kind !== filters.periodKind) return false;
   if (filters.employment && shift.employmentType !== filters.employment) return false;
   if (filters.doctorId && shift.doctorId !== filters.doctorId) return false;
@@ -48,5 +52,6 @@ export function filterSchedulePeriod(period: CoveragePeriodSummary, sector: Sect
   const showPlanned = !hasItemFilters && (!filters.periodKind || period.period.kind === filters.periodKind)
     && (filters.coverageFilter === 'all' || filters.coverageFilter === 'deficit' && period.deficit > 0
       || filters.coverageFilter === 'critical' && isCriticalCoverage(period, day, context.conflicts, context.warnings, context.now));
-  return { ...period, items, assigned: items.filter(shift => Boolean(shift.doctorId)), vacancies: items.filter(shift => !shift.doctorId), uncreated: showPlanned ? period.uncreated : 0 };
+  const vacancies = items.filter(shift => !shift.doctorId);
+  return { ...period, items, unassigned: vacancies.length, assigned: items.filter(shift => Boolean(shift.doctorId)), vacancies, uncreated: showPlanned ? period.uncreated : 0 };
 }

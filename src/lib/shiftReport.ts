@@ -1,7 +1,8 @@
+import { vacancyLabels } from './vacancy.ts';
 import type { EmploymentType, Sector } from '@/types';
 
 export const shiftReportStates = {
-  open: 'Vaga aberta', exchange: 'Troca solicitada', confirmed: 'Confirmado', pending: 'Aguardando confirmação',
+  ...vacancyLabels, exchange: 'Troca solicitada', confirmed: 'Confirmado', pending: 'Aguardando confirmação',
   completed: 'Concluído', cancelled: 'Cancelado',
 };
 export const presenceReportStates = { pending: 'Check-in pendente', checked_in: 'Check-in registrado', checked_out: 'Check-out registrado' };

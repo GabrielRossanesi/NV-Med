@@ -1,16 +1,17 @@
+import { vacancyLabels } from '@/lib/vacancy';
 import { shiftTypeLabels } from '@/lib/shiftPricing';
 import type { Shift } from '@/types';
 import EmploymentBadge from './EmploymentBadge';
 import { shiftApprovalLabels, automaticShiftApprovalMessage } from '@/lib/shiftApproval';
 import { ChevronDown } from 'lucide-react';
 
-export const shiftRecordStatusLabels = { open: 'Vaga aberta', confirmed: 'Confirmado', pending: 'Aguardando confirmação', completed: 'Concluído', cancelled: 'Cancelado' };
+export const shiftRecordStatusLabels = { open: vacancyLabels.open, confirmed: 'Confirmado', pending: 'Aguardando confirmação', completed: 'Concluído', cancelled: 'Cancelado' };
 
 export default function ShiftRecordSummary({ shift, organization, unit, sector, doctor, vacancyLabel }: {
   shift: Shift; organization?: string; unit?: string; sector?: string; doctor?: string; vacancyLabel?: string;
 }) {
-  const assignee = shift.doctorId ? doctor || 'Médico escalado' : vacancyLabel || 'Posto sem médico';
-  const status = shift.status === 'open' && !shift.doctorId && vacancyLabel !== 'Vaga aberta' ? 'Aberto' : shiftRecordStatusLabels[shift.status];
+  const assignee = shift.doctorId ? doctor || 'Médico escalado' : 'Sem médico atribuído';
+  const status = shift.status === 'open' && !shift.doctorId ? vacancyLabel || 'Sem médico atribuído' : shiftRecordStatusLabels[shift.status];
   const date = shift.date.split('-').reverse().join('/');
   const time = `${shift.startTime}–${shift.endTime}`;
   const details = [

@@ -87,7 +87,7 @@ function excelCell(column: Column, row: ReportRow): Cell {
   if (column.kind === 'date') return { type: Date, value: new Date(String(value) + 'T00:00:00Z'), format: dateFormat };
   if (column.kind === 'datetime') return { type: String, value: dateTime.format(new Date(value)) };
   if (column.highlight) {
-    const danger = value === 'Vaga aberta' || value === 'Em atraso';
+    const danger = value === shiftReportStates.open || value === shiftReportStates.uncovered || value === 'Em atraso';
     const warning = value === 'Troca solicitada' || value === 'Aguardando confirmação';
     const success = value === 'Confirmado' || value === 'Pago';
     return {

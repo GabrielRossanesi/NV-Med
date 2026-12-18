@@ -146,6 +146,7 @@ interface DbShift {
   coverage_post?: Shift['coveragePost'] | null;
   shift_time_zone?: string;
   approval_started_at?: string;
+  vacancy_eligible?: boolean | null;
   approval_source?: Shift['approvalSource'];
   approval_revision?: number;
   approval_ended_at?: string;
@@ -319,6 +320,7 @@ export function mapShiftFromDb(row: DbShift): Shift {
     coveragePost: row.coverage_post || undefined,
     timeZone: row.shift_time_zone,
     approvalStartedAt: row.approval_started_at,
+    vacancyEligible: row.vacancy_eligible ?? undefined,
     approvalSource: row.approval_source ?? undefined,
     approvalRevision: row.approval_revision,
     approvalEndedAt: row.approval_ended_at,

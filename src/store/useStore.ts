@@ -210,7 +210,7 @@ export const useStore = create<NVMedState>()(persist((set, get) => {
     updateSector: (sector, finance) => commit(async () => { await cloud.saveSectorToSupabase(sector, false, finance); set({ sectors: get().sectors.map(s => s.id === sector.id ? sector : s) }); }, { success: 'Setor atualizado.', inlineError: true }),
     deleteSector: id => commit(async () => { await cloud.deleteSectorFromSupabase(id); set({ sectors: get().sectors.filter(s => s.id !== id) }); }),
     addShift: (input, draftId) => {
-      let message = input.doctorId ? 'Plantão cadastrado.' : 'Vaga cadastrada.';
+      let message = input.doctorId ? 'Plantão cadastrado.' : 'Posto cadastrado.';
       return commit(async () => {
         const shift = { ...input, id: input.cashPayment?.id || draftId || crypto.randomUUID(), organizationId: orgId() };
         const saved = input.coveragePlan ? await cloud.saveFractionalShiftToSupabase(shift) : [await cloud.saveShiftToSupabase(shift)];
@@ -225,7 +225,7 @@ export const useStore = create<NVMedState>()(persist((set, get) => {
       set({ shifts: [...get().shifts, ...saved] });
     }, { success: 'Plantões cadastrados.', inlineError: true, ...feedback }),
     updateShift: shift => {
-      let message = shift.doctorId ? 'Plantão atualizado.' : 'Vaga atualizada.';
+      let message = shift.doctorId ? 'Plantão atualizado.' : 'Posto atualizado.';
       return commit(async () => {
         if (shift.coveragePlan || shift.coveragePost) {
           const saved = await cloud.saveFractionalShiftToSupabase(shift);

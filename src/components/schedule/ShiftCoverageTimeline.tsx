@@ -1,9 +1,10 @@
 'use client';
+import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
 import { useEffect, useState } from 'react';
 import { Pencil, Plus, X } from 'lucide-react';
 import { coverageClock, coverageDraftInterval, type CoverageDraftSegment, type editCoverageSegment } from '@/lib/coverageDraft';
-import { coverageDuration, coverageMinutes, type CoverageSpan } from '@/lib/fractionalCoverage';
+import { coverageDuration, coverageMinutes, coverageSpan, type CoverageSpan } from '@/lib/fractionalCoverage';
 import type { CoveragePeriodKind, Doctor, Shift } from '@/types';
 
 export interface CoverageAssignment {
@@ -47,7 +48,7 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
       onChange={event => { setDivision(event.target.value); setError(''); }}/></label>
     <label className="nv-label">Médico do segundo intervalo<select className="nv-input" value={doctorId} disabled={!checked || Boolean(checked.error)}
       onChange={event => { setDoctorId(event.target.value); setError(''); }}>
-      <option value="">Deixar como vaga aberta</option>
+      <option value="">Deixar sem médico</option>
       {doctorId && !checked?.ids.includes(doctorId) && <option value={doctorId} disabled>{doctors.find(item => item.id === doctorId)?.name || 'Médico selecionado'}</option>}
       {doctors.filter(item => checked?.ids.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select></label>
@@ -66,7 +67,8 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
   </div>;
 }
 
-export default function ShiftCoverageTimeline({ result, doctors, timeZone, kind, selectedKey, selectedId, onClose, restriction, canEdit, canAdd, onSelect, busy }: {
+export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, restriction, canEdit, canAdd, onSelect, busy }: {
+  vacancyContext: VacancyContext;
   result: ReturnType<typeof editCoverageSegment>;
   doctors: Doctor[];
   timeZone: string;
@@ -85,8 +87,14 @@ export default function ShiftCoverageTimeline({ result, doctors, timeZone, kind,
   const selected = (item: CoverageDraftSegment) => item.key === selectedKey || Boolean(selectedId && item.shift?.id === selectedId);
   const time = (at: number) => coverageClock(at, timeZone);
   const range = (span: CoverageSpan) => `${time(span.start)}–${time(span.end)}`;
+  const vacancy = (item: CoverageDraftSegment) => {
+    if (!item.shift || item.shift.doctorId) return;
+    const saved = coverageSpan(item.shift);
+    if (saved && (saved.start !== item.start || saved.end !== item.end)) return;
+    return scheduleVacancy(item.shift, vacancyContext);
+  };
   const name = (item: CoverageDraftSegment) => item.shift?.doctorId
-    ? doctors.find(doctor => doctor.id === item.shift?.doctorId)?.name || 'Médico escalado' : 'Vaga aberta';
+    ? doctors.find(doctor => doctor.id === item.shift?.doctorId)?.name || 'Médico escalado' : vacancy(item)?.label || 'Intervalo sem médico';
   const select = (item: CoverageDraftSegment, split = false) => {
     setChooseAllocation(false);
     onSelect(item, split);
@@ -119,7 +127,7 @@ export default function ShiftCoverageTimeline({ result, doctors, timeZone, kind,
             return <button type="button" key={segment.key} onClick={() => select(segment)} aria-pressed={selected(segment)}
               aria-label={`${name(segment)}, ${range(segment)}`} title={`${name(segment)}, ${range(segment)}`}
               style={{ gridArea: `${lane + 1} / 1`, width: `${width}%`, marginInlineStart: `${(segment.start - result.span.start) / duration * 100}%` }}
-              data-schedule-tone={segment.shift?.doctorId ? kind : 'available'} className="nv-coverage-segment nv-schedule-entry min-h-11 min-w-0 overflow-hidden rounded-sm text-xs font-medium hover:brightness-95 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-primary">
+              data-schedule-tone={segment.shift?.doctorId ? kind : vacancy(segment)?.available ? 'available' : 'unpublished'} className="nv-coverage-segment nv-schedule-entry min-h-11 min-w-0 overflow-hidden rounded-sm text-xs font-medium hover:brightness-95 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-primary">
               {width >= 24 && <span aria-hidden="true" className="block truncate px-1">{name(segment)}</span>}
             </button>;
           })}

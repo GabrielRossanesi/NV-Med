@@ -30,7 +30,7 @@ interface Props {
   documentFilter: 'all' | 'regular' | 'pending';
   focus: (Selection & { nonce: number }) | null;
   coverageFilter: CoverageFilter;
-  statusFilter: Exclude<Shift['status'], 'cancelled'> | 'all' | 'exchange';
+  statusFilter: Exclude<ScheduleFilters['statusFilter'], 'cancelled'>;
   specialty?: string;
   coverageMode?: 'all' | 'regular' | 'adhoc';
   availableVacancyIds?: ReadonlySet<string>;

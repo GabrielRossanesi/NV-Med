@@ -72,10 +72,10 @@ export function coverageSaveMessage(prefix: string, saved: Shift[], previous: Sh
     if (!span) return prefix;
     const minutes = coverageMinutes(span);
     const label = minutes === 60 ? '1 hora' : minutes % 60 === 0 ? `${minutes / 60} horas` : coverageDuration(minutes);
-    return `${prefix} Uma vaga de ${label} foi gerada automaticamente.`;
+    return `${prefix} Um intervalo sem médico de ${label} foi gerado automaticamente.`;
   }
-  if (gaps.length === 2) return `${prefix} Duas vagas descobertas foram geradas automaticamente.`;
-  return gaps.length > 2 ? `${prefix} ${gaps.length} vagas descobertas foram geradas automaticamente.` : prefix;
+  if (gaps.length === 2) return `${prefix} Dois intervalos sem médico foram gerados automaticamente.`;
+  return gaps.length > 2 ? `${prefix} ${gaps.length} intervalos sem médico foram gerados automaticamente.` : prefix;
 }
 
 export function calculateFractionalCoverage(planned: CoverageSpan, capacity: number, allocations: CoverageSpan[]) {

@@ -254,6 +254,7 @@ export interface Shift {
   timeZone?: string;
   approvalSource?: ShiftApproval;
   approvalStartedAt?: string;
+  vacancyEligible?: boolean;
   approvalRevision?: number;
   approvalEndedAt?: string;
   exchangeRequested?: boolean;

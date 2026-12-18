@@ -104,7 +104,10 @@ test('rolling vacancies use the allocation clock and include the 24-hour boundar
     { ...shift, id: 'fragment', coveragePost: { date: '2026-12-07', timeZone: 'America/Manaus',
       segmentStartsAt: '2026-12-08T02:00:00Z', segmentEndsAt: '2026-12-08T03:00:00Z' } },
   ];
-  const available = new Set(shifts.filter(item => !['unavailable', 'fragment'].includes(item.id)).map(item => item.id));
+  const fragment = shifts.at(-1);
+  shifts.push({ ...fragment, id: 'missing-publication' },
+    { ...fragment, id: 'withdrawn', coveragePost: { ...fragment.coveragePost, published: false } });
+  const available = new Set(shifts.filter(item => !['unavailable', 'missing-publication'].includes(item.id)).map(item => item.id));
   const vacancies = vacanciesWithin24Hours(shifts, available, now, new Map([['unit', 'America/Manaus']]));
   assert.deepEqual(urgentDashboardItems(vacancies, [], now).map(item => [item.shift.id, item.shift.date]),
     [['fragment', '2026-12-07'], ['boundary', '2026-12-08']]);

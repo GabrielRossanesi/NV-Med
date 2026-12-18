@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { AlertTriangle, Banknote, Building2, CalendarRange, CheckCircle2, Download, FileSpreadsheet, ShieldCheck, Users } from 'lucide-react';
 import AccessGuard from '@/components/AccessGuard';
+import { scheduleVacancy } from '@/lib/scheduleCalendar';
+import { shiftReportStates } from '@/lib/shiftReport';
 import { downloadCsv } from '@/lib/csv';
 import { employmentLabels, localDate, paymentFrequencyLabels } from '@/lib/scheduling';
 import { canPerformAction, canViewPermission } from '@/lib/permissions';
@@ -17,7 +19,7 @@ import type { Shift } from '@/types';
 
 type PeriodMode = 'week' | 'month';
 
-const shiftStatusLabels = { open: 'Vaga aberta', confirmed: 'Confirmado', pending: 'Aguardando confirmação', completed: 'Concluído', cancelled: 'Cancelado' };
+
 const shiftTypeLabels = { onsite: 'Presencial', oncall: 'Sobreaviso', telemedicine: 'Telemedicina' };
 const documentStatusLabels = { not_sent: 'Não enviado', sent: 'Enviado', analyzing: 'Em análise', approved: 'Aprovado', expired: 'Vencido', rejected: 'Reprovado' };
 
@@ -52,12 +54,12 @@ function safeName(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 }
 
-function ExportRow({ icon: Icon, title, description, count, onExport }: { icon: typeof CalendarRange; title: string; description: string; count: number; onExport: () => void }) {
+function ExportRow({ icon: Icon, title, description, count, onExport }: { icon: typeof CalendarRange; title: string; description: string; count: number; onExport: (now: number) => void }) {
   return (
     <div className="flex flex-col gap-4 border-b border-border py-5 last:border-b-0 sm:flex-row sm:items-center">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon size={18}/></span>
       <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h3 className="font-semibold text-text-primary">{title}</h3><span className="rounded-md bg-surface-muted px-2 py-0.5 text-[11px] tabular-nums text-text-muted">{count} registros</span></div><p className="mt-1 text-sm text-text-muted">{description}</p></div>
-      <button type="button" className="nv-button-secondary shrink-0" onClick={onExport} disabled={!count}><Download size={15}/>Exportar CSV</button>
+      <button type="button" className="nv-button-secondary shrink-0" onClick={() => onExport(Date.now())} disabled={!count}><Download size={15}/>Exportar CSV</button>
     </div>
   );
 }
@@ -107,10 +109,10 @@ export default function ReportsPage() {
   const filenameBase = `${safeName(organization?.name || 'empresa')}-${bounds.start}-${bounds.end}`;
   function exported(label: string) { setLastExport(`${label} exportado em ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`); }
 
-  function exportShifts() {
+  function exportShifts(now: number) {
     downloadCsv(`plantoes-${filenameBase}`, ['Data', 'Início', 'Fim', 'Unidade', 'Setor', 'Especialidade', 'Médico', 'CRM', 'Modalidade de contratação', 'Empregador', 'Modalidade', 'Situação'], periodShifts.map(item => {
       const unit = units.find(value => value.id === item.unitId); const sector = sectors.find(value => value.id === item.sectorId); const doctor = store.doctors.find(value => value.id === item.doctorId);
-      return [displayDate(item.date), item.startTime, item.endTime, unit?.name, sector?.name || item.sector, item.specialty, doctor?.name || 'Vaga aberta', doctor ? `${doctor.crm}-${doctor.crmUf}` : '', item.employmentType ? employmentLabels[item.employmentType] : 'Não definida', item.employerName, shiftTypeLabels[item.type], shiftStatusLabels[item.status]];
+      return [displayDate(item.date), item.startTime, item.endTime, unit?.name, sector?.name || item.sector, item.specialty, doctor?.name || (item.doctorId ? 'Médico escalado' : ''), doctor ? `${doctor.crm}-${doctor.crmUf}` : '', item.employmentType ? employmentLabels[item.employmentType] : 'Não definida', item.employerName, shiftTypeLabels[item.type], shiftReportStates[item.status === 'open' ? scheduleVacancy(item, { now }).state : item.exchangeRequested ? 'exchange' : item.status]];
     })); exported('Plantões');
   }
 

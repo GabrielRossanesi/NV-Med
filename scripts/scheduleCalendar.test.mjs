@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
-import { assignmentConfirmation, isCriticalCoverage, scheduleAllocations, scheduleConflictIds, selectedScheduleSector } from '../src/lib/scheduleCalendar.ts';
+import { portalSlot, vacancyLabels } from '../src/lib/vacancy.ts';
+import { scheduleVacancy, vacancyCounts, assignmentConfirmation, isCriticalCoverage, scheduleAllocations, scheduleConflictIds, selectedScheduleSector } from '../src/lib/scheduleCalendar.ts';
 import { summarizeSectorCoverage } from '../src/lib/scheduling.ts';
 import { filterSchedulePeriod, scheduleShiftMatches, isAvailableScheduleVacancy } from '../src/lib/scheduleFiltering.ts';
 
@@ -528,4 +529,34 @@ test('automatic history identifies the system and legacy events do not fabricate
   assert.ok(html.includes('Sistema — Geração automática'));
   assert.ok(!html.includes('Gestão de validação'));
   assert.ok(!html.includes('Correlação:'));
+});
+
+test('dashboard totals and schedule filters partition active unassigned shifts only', () => {
+  const start = '2031-02-04T04:15:00Z';
+  const now = Date.parse(start);
+  const slot = { id: 'published', status: 'open', approvalStartedAt: '2031-02-04T04:16:00Z', vacancyEligible: true };
+  const shifts = [slot, { ...slot, id: 'past', approvalStartedAt: start },
+    { ...slot, id: 'hidden', vacancyEligible: false }, { ...slot, id: 'paid', paymentStatus: 'paid' },
+    { ...slot, id: 'cancelled', status: 'cancelled' }, { ...slot, id: 'assigned', doctorId: 'doctor', status: 'confirmed' }];
+  const context = { now, availableVacancyIds: new Set(['past', 'paid', 'published']) };
+  assert.deepEqual(vacancyCounts(shifts, context), { open: 1, uncovered: 1, unavailable: 2 });
+  for (const [statusFilter, expected] of Object.entries({ open: ['published'], uncovered: ['past'], unavailable: ['hidden', 'paid'] })) {
+    const filters = { statusFilter, coverageFilter: 'all', documentFilter: 'all' };
+    assert.deepEqual(shifts.filter(item => scheduleShiftMatches(item, {}, {}, filters, context)).map(item => item.id), expected);
+    for (const id of expected) assert.equal(scheduleVacancy(shifts.find(item => item.id === id), { now }).label, vacancyLabels[statusFilter]);
+  }
+});
+
+test('portal cards and details expire at the segment start and never reopen a server-closed vacancy', () => {
+  const slot = { status: 'open', upcoming: true, starts_at: '2031-02-04T00:15:00-04:00' };
+  const now = Date.parse('2031-02-04T04:15:00Z');
+  assert.equal(portalSlot(slot, now - 1).status, 'open');
+  assert.deepEqual(portalSlot(slot, now), { ...slot, upcoming: false, status: 'uncovered' });
+  assert.equal(portalSlot({ ...slot, status: 'unavailable' }, now - 1).status, 'unavailable');
+  assert.equal(portalSlot({ ...slot, upcoming: false }, now - 1).status, 'uncovered');
+  assert.equal(portalSlot({ status: 'open', upcoming: false }, now).status, 'uncovered');
+  assert.equal(portalSlot({ ...slot, starts_at: 'invalid' }, now).status, 'unavailable');
+  for (const status of ['confirmed', 'exchange', 'cancelled', 'completed', 'pending']) {
+    assert.equal(portalSlot({ ...slot, status }, now).status, status);
+  }
 });

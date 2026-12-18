@@ -1,4 +1,5 @@
 'use client';
+import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
 import { useState } from 'react';
 import { AlertTriangle, LoaderCircle, Trash2, UserMinus } from 'lucide-react';
@@ -8,6 +9,7 @@ import type { Doctor, Sector, Shift, Unit } from '@/types';
 import { useScheduleEdit, useScheduleDraft } from './ScheduleEditGuard';
 
 interface Props {
+  vacancyContext: VacancyContext;
   initial: ScheduleDeletionSelection;
   organizationId: string;
   shifts: Shift[];
@@ -27,7 +29,7 @@ const scopeLabels: Record<ScheduleDeletionScope, string> = {
   doctor: 'Retirar médico da escala',
 };
 
-export default function ScheduleDeleteDialog({ initial, organizationId, shifts, sectors, units, doctors, canSeeFinancial, canEditFinancial, onClose, onConfirm }: Props) {
+export default function ScheduleDeleteDialog({ vacancyContext, initial, organizationId, shifts, sectors, units, doctors, canSeeFinancial, canEditFinancial, onClose, onConfirm }: Props) {
   const guard = useScheduleEdit();
   const [selection, setSelection] = useState(initial);
   const [confirmation, setConfirmation] = useState('');
@@ -63,8 +65,8 @@ export default function ScheduleDeleteDialog({ initial, organizationId, shifts, 
           <option value="period">Excluir período</option><option value="turn">Excluir turno</option><option value="doctor">Retirar médico da escala</option>
         </select>
       </label>}
-      {selection.scope === 'shift' ? <div className="text-sm text-text-secondary"><p className="font-semibold text-text-primary">{targets[0] ? `${new Date(`${targets[0].date}T12:00:00`).toLocaleDateString('pt-BR')} · ${targets[0].startTime}–${targets[0].endTime}` : 'Plantão não encontrado'}</p><p className="mt-1">{sectors.find(sector => sector.id === targets[0]?.sectorId)?.name || targets[0]?.sector || 'Setor'} · {doctors.find(doctor => doctor.id === targets[0]?.doctorId)?.name || 'Vaga aberta'}</p><p className="mt-2">Este posto será removido da escala. O cadastro do médico será preservado.</p></div> : <>
-        <p className="text-sm text-text-secondary">{isDoctor ? 'Os plantões selecionados continuarão como vagas abertas. O cadastro do médico será preservado.' : 'Os postos salvos no recorte selecionado serão excluídos. A previsão de cobertura do setor continuará configurada.'}</p>
+      {selection.scope === 'shift' ? <div className="text-sm text-text-secondary"><p className="font-semibold text-text-primary">{targets[0] ? `${new Date(`${targets[0].date}T12:00:00`).toLocaleDateString('pt-BR')} · ${targets[0].startTime}–${targets[0].endTime}` : 'Plantão não encontrado'}</p><p className="mt-1">{sectors.find(sector => sector.id === targets[0]?.sectorId)?.name || targets[0]?.sector || 'Setor'} · {doctors.find(doctor => doctor.id === targets[0]?.doctorId)?.name || (targets[0] && !targets[0].doctorId ? scheduleVacancy(targets[0], vacancyContext).label : 'Médico escalado')}</p><p className="mt-2">Este posto será removido da escala. O cadastro do médico será preservado.</p></div> : <>
+        <p className="text-sm text-text-secondary">{isDoctor ? 'Os plantões selecionados ficarão sem médico atribuído. O cadastro do médico será preservado.' : 'Os postos salvos no recorte selecionado serão excluídos. A previsão de cobertura do setor continuará configurada.'}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="nv-label">{selection.scope === 'turn' ? 'Dia' : 'De'}<input className="nv-input" type="date" value={selection.from} onChange={event => setSelection({ ...selection, from: event.target.value, to: selection.scope === 'turn' ? event.target.value : selection.to })}/></label>
           {selection.scope !== 'turn' && <label className="nv-label">Até<input className="nv-input" type="date" min={selection.from} value={selection.to} onChange={event => setSelection({ ...selection, to: event.target.value })}/></label>}
@@ -76,7 +78,7 @@ export default function ScheduleDeleteDialog({ initial, organizationId, shifts, 
       </>}
       <div className="border-l-2 border-danger bg-danger/[0.045] px-4 py-3 text-sm">
         <p className="font-semibold text-text-primary">{targets.length} {targets.length === 1 ? 'plantão atingido' : 'plantões atingidos'}</p>
-        <p className="mt-1 text-xs text-text-secondary">{assigned} com médico · {targets.length - assigned} vagas abertas{canSeeFinancial && paid ? ` · ${paid} com pagamento marcado como pago` : ''}</p>
+        <p className="mt-1 text-xs text-text-secondary">{assigned} com médico · {targets.length - assigned} sem médico atribuído{canSeeFinancial && paid ? ` · ${paid} com pagamento marcado como pago` : ''}</p>
       </div>
       {!validRange && <p role="alert" className="flex items-center gap-2 text-xs text-danger"><AlertTriangle size={14}/>Informe um intervalo de datas válido.</p>}
       {selection.scope === 'turn' && !validScope && <p role="alert" className="flex items-center gap-2 text-xs text-danger"><AlertTriangle size={14}/>Selecione o setor e o turno.</p>}

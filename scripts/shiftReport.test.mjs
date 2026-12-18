@@ -79,3 +79,22 @@ test('distinguishes scheduled, overdue, cancelled, settled and unset payments', 
   assert.equal(financeState({ status: 'cancelled', paymentDueDate: '2026-11-08' }, '2026-11-09'), 'cancelled');
   assert.equal(financeState({ status: 'confirmed', paymentStatus: 'paid' }, '2026-11-09'), 'paid');
 });
+
+test('reports distinguish vacancies, missed coverage and unavailable posts without creating payables', async () => {
+  const rows = ['open', 'uncovered', 'unavailable'].map(status => ({
+    ...row, id: status, doctor: null, doctor_id: null, status, payment: 'unassigned', due: null,
+  }));
+  const sample = { ...report, rows };
+  const csv = buildReportCsv(sample);
+  const files = unzipSync(new Uint8Array(await buildReportWorkbook(sample)));
+  const sheet = strFromU8(files['xl/worksheets/sheet1.xml']);
+  const strings = [...strFromU8(files['xl/sharedStrings.xml']).matchAll(/<si><t>(.*?)<\/t><\/si>/gs)].map(match => match[1]);
+  const cells = [...sheet.matchAll(/<c [^>]*t="s"><v>(\d+)<\/v>/g)].map(match => strings[Number(match[1])]);
+  for (const label of ['Vaga aberta', 'Posto sem médico', 'Indisponível para captação']) {
+    assert.equal(csv.split(label).length, 2);
+    assert.equal(cells.filter(value => value === label).length, 1);
+  }
+  assert.equal(summarizeReport(sample).totals.agreed, '0.00');
+  const pdf = await buildReportPdf(sample, { from: row.date, to: row.date, financial: false, filters: [] });
+  assert.ok((await PDFDocument.load(pdf)).getPageCount() > 0);
+});

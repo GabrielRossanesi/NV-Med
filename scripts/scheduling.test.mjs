@@ -16,7 +16,7 @@ test('monthly recurrence keeps ordinal weekday',()=>assert.deepEqual(buildRecurr
 test('monthly recurrence skips months without the fifth weekday',()=>assert.deepEqual(buildRecurringDates('2026-09-30','2026-12-31','monthly'),['2026-09-30','2026-12-30']));
 test('daily and weekday recurrence use the selected range',()=>{assert.deepEqual(buildRecurringDates('2026-09-25','2026-09-28','daily'),['2026-09-25','2026-09-26','2026-09-27','2026-09-28']);assert.deepEqual(buildRecurringDates('2026-09-25','2026-09-29','weekdays'),['2026-09-25','2026-09-28','2026-09-29']);});
 test('12x36 and custom weekdays respect their schedule',()=>{assert.deepEqual(buildRecurringDates('2026-09-25','2026-10-01','every_other_day'),['2026-09-25','2026-09-27','2026-09-29','2026-10-01']);assert.deepEqual(buildRecurringDates('2026-09-25','2026-10-05','custom',[1,5]),['2026-09-25','2026-09-28','2026-10-02','2026-10-05']);});
-test('coverage separates assigned doctors, open vacancies and positions not yet created',()=>{
+test('coverage separates assigned doctors, unassigned positions and positions not yet created',()=>{
   const sector={coveragePeriods:[{kind:'day',startTime:'07:00',endTime:'19:00',requiredDoctors:3},{kind:'night',startTime:'19:00',endTime:'07:00',requiredDoctors:3}],defaultStartTime:'07:00',defaultEndTime:'19:00',requiredDoctors:6};
   const shifts=[
     {...base,id:'day-assigned'},
@@ -24,10 +24,10 @@ test('coverage separates assigned doctors, open vacancies and positions not yet 
     {...base,id:'night-assigned',startTime:'19:00',endTime:'07:00'},
   ];
   const summary=summarizeSectorCoverage(sector,shifts);
-  assert.deepEqual({required:summary.required,created:summary.created,filled:summary.filled,open:summary.open,uncreated:summary.uncreated,deficit:summary.deficit},{required:6,created:3,filled:2,open:1,uncreated:3,deficit:4});
-  assert.deepEqual(summary.periods.map(period=>({kind:period.period.kind,filled:period.filled,open:period.open,uncreated:period.uncreated})),[
-    {kind:'day',filled:1,open:1,uncreated:1},
-    {kind:'night',filled:1,open:0,uncreated:2},
+  assert.deepEqual({required:summary.required,created:summary.created,filled:summary.filled,unassigned:summary.unassigned,uncreated:summary.uncreated,deficit:summary.deficit},{required:6,created:3,filled:2,unassigned:1,uncreated:3,deficit:4});
+  assert.deepEqual(summary.periods.map(period=>({kind:period.period.kind,filled:period.filled,unassigned:period.unassigned,uncreated:period.uncreated})),[
+    {kind:'day',filled:1,unassigned:1,uncreated:1},
+    {kind:'night',filled:1,unassigned:0,uncreated:2},
   ]);
 });
 test('coverage assigns a custom-time shift to its closest day or night period',()=>{

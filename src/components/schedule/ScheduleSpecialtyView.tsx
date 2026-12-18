@@ -1,14 +1,15 @@
 'use client';
+import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
 import { AlertTriangle, Clock3, Moon, Sun } from 'lucide-react';
 import EmploymentBadge from './EmploymentBadge';
 import { coverageKindForShift, coveragePeriodLabel, hasConflict, sectorCoveragePeriods, shiftInterval } from '@/lib/scheduling';
 import type { Doctor, Sector, Shift } from '@/types';
 
-export default function ScheduleSpecialtyView({ doctors, sectors, shifts, allShifts, month, onEdit }: { doctors: Doctor[]; sectors: Sector[]; shifts: Shift[]; allShifts: Shift[]; month: string; onEdit: (shift: Shift) => void }) {
+export default function ScheduleSpecialtyView({ vacancyContext, doctors, sectors, shifts, allShifts, month, onEdit }: { vacancyContext: VacancyContext; doctors: Doctor[]; sectors: Sector[]; shifts: Shift[]; allShifts: Shift[]; month: string; onEdit: (shift: Shift) => void }) {
   const doctorById = new Map(doctors.map(doctor => [doctor.id, doctor]));
   const sectorById = new Map(sectors.map(sector => [sector.id, sector]));
-  const visible = shifts.filter(shift => shift.doctorId || shift.coveragePost && shift.status === 'open');
+  const visible = shifts.filter(shift => shift.doctorId || shift.status === 'open');
   const specialtyFor = (shift: Shift) => shift.specialty || doctorById.get(shift.doctorId || '')?.specialty || 'Sem especialidade';
   const specialties = [...new Set(visible.map(specialtyFor))].sort();
   const duration = (shift: Shift) => { const interval = shiftInterval(shift); return (interval.end - interval.start) / 3_600_000; };
@@ -24,8 +25,9 @@ export default function ScheduleSpecialtyView({ doctors, sectors, shifts, allShi
           const sector = sectorById.get(shift.sectorId || '');
           const kind = coverageKindForShift(shift, sector ? sectorCoveragePeriods(sector) : []);
           const Icon = kind === 'night' ? Moon : Sun;
-          const name = shift.doctorId ? doctorById.get(shift.doctorId)?.name || 'Médico escalado' : 'Vaga aberta';
-          return <button key={shift.id} type="button" onClick={() => onEdit(shift)} data-schedule-tone={shift.doctorId ? kind : 'available'}
+          const vacancy = scheduleVacancy(shift, vacancyContext);
+          const name = shift.doctorId ? doctorById.get(shift.doctorId)?.name || 'Médico escalado' : vacancy.label;
+          return <button key={shift.id} type="button" onClick={() => onEdit(shift)} data-schedule-tone={shift.doctorId ? kind : vacancy.available ? 'available' : 'unpublished'}
             title={name} className="nv-schedule-entry min-h-11 rounded-lg px-3 py-1.5 text-left">
             <span className="block max-w-44 wrap-anywhere text-xs font-semibold">{name}</span>
             <span className="mt-0.5 flex items-center gap-1 text-xs">

@@ -193,7 +193,7 @@ try {
   const location = `${pageUrl}/escala?view=list&date=${day}&unitId=${unit.id}&sectorId=${sector.id}`;
   const capture = name => page.screenshot({path:path.join(output,`${name}.png`),animations:'disabled'});
   async function openRow(index=0, vacancy=false) {
-    await page.getByRole('button',{name:vacancy?'Preencher':'Ver ficha',exact:true}).nth(index).click();
+    await page.getByRole('button',{name:vacancy?'Ver posto':'Ver ficha',exact:true}).nth(index).click();
     await panel.waitFor();
   }
   async function load() {
@@ -348,10 +348,10 @@ try {
   assert.equal(await form.getByLabel('Fim do médico').inputValue(),'19:00');
   assert.equal(await form.getByLabel('Data',{exact:true}).inputValue(),day);
   await capture('03-alocacao-verde');
-  await bar.getByRole('button',{name:'Vaga aberta, 07:00–10:00',exact:true}).click();
+  await bar.getByRole('button',{name:'Indisponível para captação, 07:00–10:00',exact:true}).click();
   assert.equal(await doctorField.inputValue(),'');
-  assert.equal(await form.getByLabel('Início da vaga').inputValue(),'07:00');
-  assert.equal(await form.getByLabel('Fim da vaga').inputValue(),'10:00');
+  assert.equal(await form.getByLabel('Início do intervalo').inputValue(),'07:00');
+  assert.equal(await form.getByLabel('Fim do intervalo').inputValue(),'10:00');
   await capture('02-vaga-vermelha');
   await selectDoctor('Médico','bruno');
   await intervals.getByRole('button',{name:/Bruno Reis.*07:00–10:00/}).waitFor();
@@ -382,7 +382,7 @@ try {
 
   seed([part('vacancy','07:00','08:00'),part('primary','08:00','19:00','ana')]);
   await load(); await openRow();
-  await bar.getByRole('button',{name:'Vaga aberta, 07:00–08:00',exact:true}).click();
+  await bar.getByRole('button',{name:'Indisponível para captação, 07:00–08:00',exact:true}).click();
   await selectDoctor('Médico','bruno');
   await bar.getByRole('button',{name:/Ana Ribeiro, 08:00–19:00/}).click();
   await selectDoctor('Médico','clara');
@@ -401,7 +401,7 @@ try {
   assert.equal(await secondDoctor.inputValue(),'');
   await button('Aplicar divisão').click();
   await intervals.getByRole('button',{name:/Ana Ribeiro.*07:00–13:00/}).waitFor();
-  await intervals.getByRole('button',{name:/Vaga aberta.*13:00–19:00/}).waitFor();
+  await intervals.getByRole('button',{name:/Intervalo sem médico.*13:00–19:00/}).waitFor();
   assert.equal(writes.length,0);
   await save();
   assert.deepEqual(writes[0].records.map(row=>[row.start_time,row.end_time,row.doctor_id]),[['07:00','13:00','ana']]);
@@ -423,14 +423,14 @@ try {
 
   seed([part('primary','07:00','10:00','ana'),part('vacancy','10:00','13:00')],{...plan,end_time:'13:00'});
   await load(); await openRow(); await add();
-  await form.getByLabel('Início da vaga').fill('10:45');
-  await form.getByLabel('Fim da vaga').fill('12:15');
+  await form.getByLabel('Início do intervalo').fill('10:45');
+  await form.getByLabel('Fim do intervalo').fill('12:15');
   await selectDoctor('Médico','bruno');
-  await intervals.getByRole('button',{name:/Vaga aberta.*10:00–10:45/}).waitFor();
-  await intervals.getByRole('button',{name:/Vaga aberta.*12:15–13:00/}).waitFor();
+  await intervals.getByRole('button',{name:/Intervalo sem médico.*10:00–10:45/}).waitFor();
+  await intervals.getByRole('button',{name:/Intervalo sem médico.*12:15–13:00/}).waitFor();
   await intervals.getByRole('button',{name:/Ana Ribeiro/}).focus(); await page.keyboard.press('Enter');
   await button('Remover alocação').click();
-  await intervals.getByRole('button',{name:/Vaga aberta.*07:00–10:45/}).waitFor();
+  await intervals.getByRole('button',{name:/Intervalo sem médico.*07:00–10:45/}).waitFor();
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   const discard = page.getByRole('dialog',{name:'Alterações não salvas',exact:true});
   await discard.getByRole('button',{name:'Descartar e bloquear',exact:true}).click();
@@ -492,16 +492,16 @@ try {
   await button('Remover alocação').click(); await save();
   assert.equal(writes[0].records.length,1);
   assert.equal(writes[0].records[0].id,'second');
-  await page.getByRole('button',{name:'Preencher',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Ver posto',exact:true}).first().waitFor();
   await capture('09-vaga-individual-na-escala');
   await openRow(0,true);
   await intervals.getByRole('button',{name:/Ana Ribeiro.*07:00–13:00/}).waitFor();
-  await intervals.getByRole('button',{name:/Vaga aberta.*13:00–19:00/}).waitFor();
+  await intervals.getByRole('button',{name:/Indisponível para captação.*13:00–19:00/}).waitFor();
   await page.getByRole('button',{name:'Cancelar',exact:true}).click();
   await openRow();
   await bar.getByRole('button',{name:/Ana Ribeiro/}).click();
   await form.getByText(/fluxo financeiro.*pagamento registrado/).waitFor();
-  await intervals.getByRole('button',{name:/Vaga aberta.*13:00–19:00/}).click();
+  await intervals.getByRole('button',{name:/Indisponível para captação.*13:00–19:00/}).click();
   assert.equal(await doctorField.inputValue(),'');
   await selectDoctor('Médico','clara');
   await save();

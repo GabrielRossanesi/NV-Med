@@ -42,9 +42,9 @@ test('makes each uncovered interval clickable and ordered across midnight', () =
   ]);
   assert.equal(entries[0].vacancyState, 'available');
   assert.equal(coverageSaveMessage('Plantão atualizado.', [doctor, firstGap], [doctor]),
-    'Plantão atualizado. Uma vaga de 2 horas foi gerada automaticamente.');
+    'Plantão atualizado. Um intervalo sem médico de 2 horas foi gerado automaticamente.');
   assert.equal(coverageSaveMessage('Plantão atualizado.', [doctor, firstGap, secondGap], [doctor]),
-    'Plantão atualizado. Duas vagas descobertas foram geradas automaticamente.');
+    'Plantão atualizado. Dois intervalos sem médico foram gerados automaticamente.');
   assert.equal(coverageSaveMessage('Plantão atualizado.', [doctor, firstGap, secondGap], [doctor, firstGap, secondGap]),
     'Plantão atualizado.');
 });

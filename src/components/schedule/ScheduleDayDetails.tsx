@@ -166,7 +166,7 @@ function ShiftRow({ shift, sector, controls }: Pick<TurnProps, 'sector' | 'contr
         </span>
       </button>
       {canDeleteSchedule && !shift.coveragePost && <button type="button" onClick={() => void onDeleteShift(shift)}
-        aria-label={vacant ? available ? 'Excluir vaga aberta' : 'Excluir posto sem médico' : `Excluir plantão de ${doctor?.name || 'médico'}`}
+        aria-label={vacant ? `Excluir ${label.toLocaleLowerCase('pt-BR')}` : `Excluir plantão de ${doctor?.name || 'médico'}`}
         className="grid size-11 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-danger/5 hover:text-danger">
         <Trash2 size={15} aria-hidden="true"/>
       </button>}
@@ -185,7 +185,7 @@ function TurnActions({ day, sector, period, controls, filtered }: TurnProps) {
   const { kind } = period.period;
   const tomorrow = offsetDay(day, 1);
   const deletable = period.items.filter(item => !item.coveragePost).length;
-  const firstPost = period.vacancies[0];
+  const firstPost = period.vacancies.find(item => scheduleVacancy(item, controls).available) || period.vacancies[0];
   const secondary = 'nv-button-secondary min-h-10 px-2 py-2 text-xs max-sm:min-h-11';
   return <footer className="mt-auto grid gap-2 rounded-b-xl border-t border-border bg-surface-muted/20 p-3 @min-[43rem]:grid-cols-2">
     <div className="flex flex-wrap gap-2">

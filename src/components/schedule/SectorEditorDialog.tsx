@@ -94,7 +94,7 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
       {!available.length && <p className="text-xs text-text-muted">Cadastre especialidades nas configurações da empresa e confira as autorizações da unidade.</p>}
       {Boolean(affected.length) && <div role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-text-secondary">
         Alteração bloqueada: {affected.length} plantão(ões) futuro(s) ou em andamento usam outra especialidade. Regularize as escalas, candidaturas e trocas antes de continuar.
-        <ul className="mt-2 space-y-1">{affected.slice(0, 5).map(item => <li key={item.id}>{item.date} · {item.startTime}–{item.endTime} · {store.doctors.find(doctor => doctor.id === item.doctorId)?.name || 'Vaga aberta'} · {item.specialty || 'Sem especialidade'}</li>)}</ul>
+        <ul className="mt-2 space-y-1">{affected.slice(0, 5).map(item => <li key={item.id}>{item.date} · {item.startTime}–{item.endTime} · {store.doctors.find(doctor => doctor.id === item.doctorId)?.name || 'Sem médico atribuído'} · {item.specialty || 'Sem especialidade'}</li>)}</ul>
       </div>}
       <fieldset><legend className="nv-label">Cobertura do setor</legend>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">{(['day', 'night'] as const).map(kind => {

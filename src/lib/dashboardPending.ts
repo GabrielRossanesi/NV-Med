@@ -1,3 +1,4 @@
+import { scheduleVacancy } from './scheduleCalendar.ts';
 import { applicableRequirements } from './documentGovernance.ts';
 import { coverageDate, coveragePlanInterval, coverageSpan } from './fractionalCoverage.ts';
 import { validWorkspaceDay, workspaceDay } from './workspaceScope.ts';
@@ -15,16 +16,17 @@ function pendingShift(shift: Shift, unitTimeZone?: string): PendingShift | undef
   const timeZone = shift.coveragePost?.timeZone || shift.timeZone || unitTimeZone || 'America/Sao_Paulo';
   const startsAt = Date.parse(shift.approvalStartedAt || '');
   const endsAt = Date.parse(shift.approvalEndedAt || '');
-  const interval = endsAt > startsAt ? { start: startsAt, end: endsAt }
-    : coverageSpan(shift) ?? coveragePlanInterval(shift, timeZone);
+  const interval = coverageSpan(shift) ?? (endsAt > startsAt ? { start: startsAt, end: endsAt }
+    : coveragePlanInterval(shift, timeZone));
   if (!interval || !(interval.end > interval.start)) return;
   return { id: shift.id, unitId: shift.unitId, sectorId: shift.sectorId, date: coverageDate(shift), timeZone, ...interval };
 }
 
 export function vacanciesWithin24Hours(shifts: Shift[], available: ReadonlySet<string>, now: number, timeZones: ReadonlyMap<string, string | undefined>) {
   return shifts.flatMap(shift => {
-    if (shift.status !== 'open' || shift.doctorId || shift.paymentStatus === 'paid' || shift.coveragePost?.cancelled
-      || (!shift.coveragePost && !available.has(shift.id))) return [];
+    if (!available.has(shift.id)) return [];
+    const timeZone = shift.timeZone || timeZones.get(shift.unitId) || 'America/Sao_Paulo';
+    if (!scheduleVacancy({ ...shift, timeZone }, { availableVacancyIds: available, now }).available) return [];
     const vacancy = pendingShift(shift, timeZones.get(shift.unitId));
     return vacancy && vacancy.start > now && vacancy.start <= now + urgentVacancyWindow ? [vacancy] : [];
   });
