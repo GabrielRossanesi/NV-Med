@@ -34,7 +34,9 @@ test('makes each uncovered interval clickable and ordered across midnight', () =
     coveragePost: { id: 'overnight', segmentStartsAt: '2026-12-14T21:00:00Z', segmentEndsAt: '2026-12-15T06:00:00Z' } };
   const entries = scheduleAllocations({
     period: { kind: 'night', startTime: '19:00', endTime: '07:00' }, assigned: [doctor], vacancies: [secondGap, firstGap], uncreated: 0,
-  }, new Map([['ana', { name: 'Ana de Teste' }]]));
+  }, new Map([['ana', { name: 'Ana de Teste' }]]), {
+    now: Date.parse('2026-12-14T18:00:00Z'), availableVacancyIds: new Set([firstGap.id, secondGap.id]),
+  });
   assert.deepEqual(entries.map(item => [item.shiftId, item.name, item.duration]), [
     ['gap-1', 'Vaga aberta', '2h'], ['assignment', 'Ana de Teste', undefined], ['gap-2', 'Vaga aberta', '1h'],
   ]);

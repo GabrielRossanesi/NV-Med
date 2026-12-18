@@ -1,5 +1,5 @@
-import { shiftInterval, type CoveragePeriodSummary } from './scheduling.ts';
-import { isCriticalCoverage, type DoctorScheduleWarning, type ScheduleCoverageFilter } from './scheduleCalendar.ts';
+import type { CoveragePeriodSummary } from './scheduling.ts';
+import { isCriticalCoverage, scheduleVacancy, type DoctorScheduleWarning, type ScheduleCoverageFilter } from './scheduleCalendar.ts';
 import { coverageDate } from './fractionalCoverage.ts';
 import type { CoveragePeriodKind, EmploymentType, Sector, Shift } from '../types/index.ts';
 
@@ -13,8 +13,7 @@ export type ScheduleFilterContext = {
   warnings: Map<string, DoctorScheduleWarning>; now: number;
 };
 export function isAvailableScheduleVacancy(shift: Shift, context: ScheduleFilterContext) {
-  return !shift.doctorId && shift.status === 'open' && shift.paymentStatus !== 'paid'
-    && shiftInterval(shift).start > context.now && (Boolean(shift.coveragePost) || context.availableVacancyIds.has(shift.id));
+  return !shift.doctorId && scheduleVacancy(shift, context).available;
 }
 export function scheduleHasFilters(filters: ScheduleFilters) {
   return filters.statusFilter !== 'all' || filters.coverageFilter !== 'all' || Boolean(filters.employment || filters.doctorId || filters.periodKind || filters.specialty)

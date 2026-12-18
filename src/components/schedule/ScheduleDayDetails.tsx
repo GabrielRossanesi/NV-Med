@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { coverageGroups, summarizeRegisteredCoverage } from '@/lib/fractionalCoverage';
 import type { MasterShiftContext } from '@/lib/masterSchedule';
-import { isCriticalCoverage } from '@/lib/scheduleCalendar';
+import { isCriticalCoverage, scheduleVacancy } from '@/lib/scheduleCalendar';
 import type { ScheduleFilterContext } from '@/lib/scheduleFiltering';
 import { coveragePeriodLabel, localDate, type CoveragePeriodSummary } from '@/lib/scheduling';
 import type { CoveragePeriodKind, Doctor, Sector, Shift, Unit } from '@/types';
@@ -116,13 +116,17 @@ function Disclosure({ children, history = false }: { children: ReactNode; histor
   </div>;
 }
 
+function shiftIdentity(shift: Shift, controls: Controls) {
+  if (!shift.doctorId) return scheduleVacancy(shift, controls);
+  return { available: false, label: controls.doctorById.get(shift.doctorId)?.name || 'Médico não encontrado' };
+}
+
 function ShiftRow({ shift, sector, controls }: Pick<TurnProps, 'sector' | 'controls'> & { shift: Shift }) {
-  const { doctorById, warnings, conflicts, canSeeFinancial, canDeleteSchedule, canEditSchedule, availableVacancyIds, edit, onDeleteShift } = controls;
+  const { doctorById, warnings, conflicts, canSeeFinancial, canDeleteSchedule, canEditSchedule, edit, onDeleteShift } = controls;
   const doctor = doctorById.get(shift.doctorId || '');
   const warning = doctor && warnings.get(doctor.id);
   const vacant = !shift.doctorId;
-  const available = vacant && (shift.coveragePost || availableVacancyIds.has(shift.id));
-  const vacancy = available ? (shift.coverageMode === 'adhoc' && !shift.coveragePost ? 'Vaga avulsa' : 'Vaga aberta') : 'Posto sem médico';
+  const { available, label } = shiftIdentity(shift, controls);
   const specialty = shift.specialty || sector.primarySpecialty || sector.specialties[0];
   const adhoc = shift.coverageMode === 'adhoc';
   const payment = canSeeFinancial && shift.employmentType === 'pj' && Number(shift.paymentAmount) > 0;
@@ -139,7 +143,7 @@ function ShiftRow({ shift, sector, controls }: Pick<TurnProps, 'sector' | 'contr
         <span className="min-w-0 flex-1 space-y-1.5">
           <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
             <span className={`text-sm font-semibold ${available ? 'text-danger' : vacant ? 'text-text-secondary' : ''}`}>
-              {vacant ? vacancy : doctor?.name || 'Médico não encontrado'}
+              {label}
             </span>
             <span className="whitespace-nowrap text-xs font-medium tabular-nums">{shift.startTime}–{shift.endTime}</span>
           </span>
@@ -150,7 +154,7 @@ function ShiftRow({ shift, sector, controls }: Pick<TurnProps, 'sector' | 'contr
             {!vacant && payment && <span className="tabular-nums">{Number(shift.paymentAmount).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}
           </span>
           {vacant ? <span className="flex items-center gap-1 text-xs font-semibold text-primary">
-            {canEditSchedule ? 'Preencher' : 'Ver vaga'}<ChevronRight size={13} aria-hidden="true"/>
+            {available ? canEditSchedule ? 'Preencher' : 'Ver vaga' : canEditSchedule ? 'Editar posto' : 'Ver posto'}<ChevronRight size={13} aria-hidden="true"/>
           </span> : <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
             <AssignmentStatus status={shift.status}/>
             {shift.exchangeRequested && <span className="text-warning">Troca solicitada</span>}
@@ -181,13 +185,14 @@ function TurnActions({ day, sector, period, controls, filtered }: TurnProps) {
   const { kind } = period.period;
   const tomorrow = offsetDay(day, 1);
   const deletable = period.items.filter(item => !item.coveragePost).length;
+  const firstPost = period.vacancies[0];
   const secondary = 'nv-button-secondary min-h-10 px-2 py-2 text-xs max-sm:min-h-11';
   return <footer className="mt-auto grid gap-2 rounded-b-xl border-t border-border bg-surface-muted/20 p-3 @min-[43rem]:grid-cols-2">
     <div className="flex flex-wrap gap-2">
       <button type="button" disabled={!canCreateSchedule} onClick={() => create(sector, day, kind)}
         className={`${secondary} flex-auto`}><Plus size={15} aria-hidden="true"/>Novo posto</button>
-      {canEditSchedule && period.vacancies[0] && <button type="button" onClick={() => edit(period.vacancies[0])}
-        className="nv-button min-h-10 flex-auto px-2 py-2 text-xs max-sm:min-h-11"><UserRoundPlus size={15} aria-hidden="true"/>Preencher vaga</button>}
+      {canEditSchedule && firstPost && <button type="button" onClick={() => edit(firstPost)}
+        className="nv-button min-h-10 flex-auto px-2 py-2 text-xs max-sm:min-h-11"><UserRoundPlus size={15} aria-hidden="true"/>{scheduleVacancy(firstPost, controls).available ? 'Preencher vaga' : 'Editar posto'}</button>}
     </div>
     <div className="grid grid-cols-2 gap-2">
       <AsyncButton type="button" busy={copying === `${sector.id}/${kind}/${day}`} pendingLabel="Copiando…"
@@ -295,7 +300,7 @@ export default function ScheduleDayDetails({ day, groups, operational, unitById,
           className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left text-xs font-medium text-primary hover:bg-state-hover">
           <span>
             {groups.length > 1 && <span className="block text-text-secondary">{unitName(sector)} · {sector.name}</span>}
-            Ver histórico · {controls.doctorById.get(shift.doctorId || '')?.name || 'Vaga aberta'} · <span className="whitespace-nowrap">{shift.startTime}–{shift.endTime}</span>
+            Ver histórico · {shiftIdentity(shift, controls).label} · <span className="whitespace-nowrap">{shift.startTime}–{shift.endTime}</span>
           </span>
           <ChevronRight size={14} className="shrink-0" aria-hidden="true"/>
         </button>)}

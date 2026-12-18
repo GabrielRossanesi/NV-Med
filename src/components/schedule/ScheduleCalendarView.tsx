@@ -143,7 +143,7 @@ export default function ScheduleCalendarView(props: Props) {
     const operational = sectors.flatMap(sector => periodsFor(sector, day));
     return { day, filled: operational.reduce((sum, period) => sum + period.filled, 0), required: operational.reduce((sum, period) => sum + period.required, 0),
       fractional: operational.some(period => period.items.some(item => item.coveragePost)),
-      entries: sectors.flatMap(sector => displayedFor(sector, day).flatMap(period => scheduleAllocations(period, doctorById, availableVacancyIds)
+      entries: sectors.flatMap(sector => displayedFor(sector, day).flatMap(period => scheduleAllocations(period, doctorById, context)
         .map(entry => ({ ...entry, sectorId: sector.id, sectorName: sectors.length > 1 ? sector.name : undefined, id: `${sector.id}:${entry.id}` }))))
         .sort((a, b) => (a.date || day).localeCompare(b.date || day) || a.startTime.localeCompare(b.startTime) || a.endTime.localeCompare(b.endTime) || a.id.localeCompare(b.id)),
     };

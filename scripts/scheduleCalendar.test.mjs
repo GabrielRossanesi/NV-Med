@@ -100,6 +100,48 @@ test('availability is fail-closed and excludes expired, paid, cancelled, complet
   }
 });
 
+test('cards and history use the same cutoff and publication status, including on the current day', () => {
+  const shift = { ...base, id: 'vacancy', doctorId: undefined, status: 'open', approvalStartedAt: day + 'T10:00:00Z' };
+  const start = Date.parse(shift.approvalStartedAt);
+  for (const [now, published, label] of [
+    [start - 1, true, 'Vaga aberta'],
+    [start - 1, false, 'Indisponível para captação'],
+    [start, true, 'Posto sem médico'],
+    [start + 86400000, false, 'Posto sem médico'],
+  ]) {
+    const options = { shifts: [shift], now, availableVacancyIds: published ? new Set([shift.id]) : new Set(), onHistory: noop };
+    const html = inspector(options);
+    assert.ok(table(options).includes(label));
+    assert.ok(html.split('</article>')[0].includes(label));
+    assert.ok(html.includes(`Ver histórico · ${label} ·`));
+    if (label !== 'Vaga aberta') assert.doesNotMatch(html, /Vaga aberta|Ver vaga|Preencher vaga/);
+  }
+});
+
+test('history never turns an assigned shift with missing doctor metadata into a vacancy', () => {
+  const html = inspector({ shifts: [base], doctors: [], onHistory: noop });
+  assert.match(html, /Ver histórico · Médico não encontrado/);
+  assert.doesNotMatch(html, /Vaga aberta|Posto sem médico/);
+});
+
+test('overnight gaps use the segment start and require actual availability for recruitment', () => {
+  const post = { id: 'post', date: day, startTime: '19:00', endTime: '07:00', capacity: 1, published: true,
+    startsAt: day + 'T22:00:00Z', endsAt: '2026-11-17T10:00:00Z',
+    segmentStartsAt: '2026-11-17T05:00:00Z', segmentEndsAt: '2026-11-17T10:00:00Z' };
+  const gap = { ...base, id: 'vacancy', doctorId: undefined, status: 'open', date: '2026-11-17',
+    startTime: '02:00', endTime: '07:00', coveragePost: post };
+  const start = Date.parse(post.segmentStartsAt);
+  const options = { shifts: [gap], now: start - 1, onHistory: noop };
+  assert.match(inspector(options), /Ver histórico · Vaga aberta/);
+  assert.match(inspector({ ...options, now: start }), /Ver histórico · Posto sem médico/);
+  assert.match(inspector({ ...options, availableVacancyIds: new Set() }), /Ver histórico · Indisponível para captação/);
+  for (const override of [{ published: false }, { cancelled: true }]) {
+    const shifts = [{ ...gap, coveragePost: { ...post, ...override } }];
+    assert.match(inspector({ ...options, shifts }), /Ver histórico · Indisponível para captação/);
+    assert.doesNotMatch(inspector({ ...options, shifts, statusFilter: 'open' }), /Ver histórico ·/);
+  }
+});
+
 test('shared cards retain full name tooltips, two-line monthly names and chronological times', () => {
   const shifts = [{ ...base, startTime: '15:00', endTime: '18:00' }, { ...assigned[1], startTime: '08:00', endTime: '12:00' }];
   const month = table({ view: 'month', shifts });
@@ -245,7 +287,7 @@ test('record buttons distinguish shifts on the same day and keep the day action 
   const privatePost = { ...night, id: 'private', doctorId: undefined, status: 'open' };
   const shifts = [base, night, vacancy, privatePost];
   const entries = summarizeSectorCoverage(dualSector, shifts).periods.flatMap(period =>
-    scheduleAllocations(period, new Map(doctors.map(doctor => [doctor.id, doctor])), props.availableVacancyIds));
+    scheduleAllocations(period, new Map(doctors.map(doctor => [doctor.id, doctor])), props));
   assert.deepEqual(new Set(entries.map(entry => entry.shiftId)), new Set(shifts.map(shift => shift.id)));
   for (const view of ['day', 'week', 'month']) {
     const html = table({ view, shifts, sectors: [dualSector] });
@@ -364,7 +406,7 @@ test('scope requires a selected active unit and sector from the same company', (
 
 test('allocation entries separate filled positions from vacancies without administrative fields', () => {
   const period = summarizeSectorCoverage(sector, [{ ...base, status: 'pending' }, { ...base, id: 'vacancy', doctorId: undefined, status: 'open' }]).periods[0];
-  const entries = scheduleAllocations(period, new Map(doctors.map(doctor => [doctor.id, doctor])));
+  const entries = scheduleAllocations(period, new Map(doctors.map(doctor => [doctor.id, doctor])), props);
   assert.equal(entries.length, 3);
   assert.equal(entries.filter(entry => entry.vacant).length, 2);
   assert.equal(entries[0].name, doctors[0].name);
