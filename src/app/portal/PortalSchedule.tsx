@@ -15,6 +15,7 @@ import PresencePanel from '@/components/schedule/PresencePanel';
 import { useLocationHash } from '@/components/useLocationHash';
 import { coverageDuration } from '@/lib/fractionalCoverage';
 import { portalSlot, vacancyLabels } from '@/lib/vacancy';
+import { watchPortalUpdates } from '@/lib/portalRefresh';
 
 type Status = keyof typeof vacancyLabels | 'exchange' | 'confirmed' | 'cancelled' | 'completed' | 'pending';
 type ApplicationStatus = 'pending' | 'selected' | 'not_selected' | 'cancelled';
@@ -151,42 +152,26 @@ export default function PortalSchedule() {
   const last = shiftDate(year, monthNumber, days);
   const firstWeekday = (new Date(year, monthNumber - 1, 1).getDay() + 6) % 7;
   useEffect(() => {
-    let current = true;
     const client = createClient();
     if (!client) return;
-    let loading = false;
-    const load = async () => {
-      if (loading) return;
-      loading = true;
+    return watchPortalUpdates(async signal => {
       try {
         const result = tab === 'applications'
-          ? await client.rpc('nv_portal_applications')
-          : await client.rpc('nv_portal_schedule', { from_date: first, to_date: last, mine: tab === 'agenda' });
-        if (!current) return;
+          ? await client.rpc('nv_portal_applications').abortSignal(signal)
+          : await client.rpc('nv_portal_schedule', { from_date: first, to_date: last, mine: tab === 'agenda' }).abortSignal(signal);
+        if (signal.aborted) return;
         if (result.error) throw result.error;
         setError('');
         setNow(Date.now());
         if (tab === 'applications') setApplications(result.data);
         else setSchedule(result.data);
       } catch {
-        if (!current) return;
-        setError('Não foi possível carregar os plantões.');
-        if (tab === 'schedule') setSchedule(null);
-      } finally {
-        loading = false;
+        if (signal.aborted) return;
+        setError(tab === 'applications' ? 'Não foi possível carregar as candidaturas.' : 'Não foi possível carregar os plantões.');
+        if (tab === 'applications') setApplications(null);
+        else setSchedule(null);
       }
-    };
-    void load();
-    const refresh = () => {
-      if (document.visibilityState === 'visible' && tab === 'schedule') void load();
-    };
-    const timer = tab === 'schedule' ? window.setInterval(refresh, 60_000) : undefined;
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      current = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
-    };
+    });
   }, [first, last, tab, revision]);
   useEffect(() => {
     const next = schedule?.reduce((earliest, item) => {
