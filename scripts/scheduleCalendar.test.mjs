@@ -151,6 +151,74 @@ test('monthly multi-sector view shows each assignment once with its sector capti
   assert.ok(html.includes(sector.name));
 });
 
+function inspector(overrides = {}) {
+  return render({ focus: { day }, ...overrides }).split('<dialog')[1];
+}
+
+test('the day summary separates full coverage from pending confirmation and visible document warnings', () => {
+  const notes = 'Passagem de plantão '.repeat(15) + 'texto integral';
+  const shifts = [{ ...base, notes, paymentAmount: 1234, employmentType: 'pj', status: 'pending' }, ...assigned.slice(1)];
+  const doctorWarnings = new Map([[base.doctorId, { warning: true, blocked: true }]]);
+  const html = inspector({ shifts, doctorWarnings });
+  assert.match(html, /Cobertura total do dia: 3\/3 postos ocupados/);
+  assert.match(html, /Cobertura completa/);
+  assert.match(html, /1 confirmação pendente/);
+  assert.match(html, /Impedimento documental[\s\S]+aria-expanded="false"[\s\S]+Detalhes administrativos/);
+  assert.ok(html.includes(notes));
+  assert.doesNotMatch(html, /1\.234,00|Histórico administrativo dos plantões/);
+  const admin = inspector({ shifts, canSeeFinancial: true, onHistory: noop });
+  assert.match(admin, /1\.234,00/);
+  assert.match(admin, /<\/article>[\s\S]+aria-expanded="false"[\s\S]+Histórico administrativo dos plantões/);
+  assert.equal(count(admin, 'Ver histórico ·'), shifts.length);
+});
+
+test('a filtered fractional post keeps its coverage and counts only fully covered positions', () => {
+  const post = { id: 'post', date: day, startTime: '07:00', endTime: '19:00', capacity: 1,
+    startsAt: day + 'T10:00:00Z', endsAt: day + 'T22:00:00Z' };
+  const split = day + 'T16:00:00Z';
+  const shifts = [{ ...base, endTime: '13:00', coveragePost: { ...post, segmentStartsAt: post.startsAt, segmentEndsAt: split } },
+    { ...base, id: 'vacancy', doctorId: undefined, status: 'open', startTime: '13:00',
+      coveragePost: { ...post, segmentStartsAt: split, segmentEndsAt: post.endsAt } }];
+  const options = { sectors: [{ ...sector, requiredDoctors: 1 }], shifts, canDeleteSchedule: true };
+  const html = inspector(options);
+  assert.match(html, /0\/1 posições integralmente cobertas/);
+  assert.match(html, /07:00–13:00[\s\S]+Vaga aberta[\s\S]+13:00–19:00/);
+  assert.doesNotMatch(html, /Excluir/);
+  const filtered = inspector({ ...options, statusFilter: 'open' });
+  assert.doesNotMatch(filtered, /Ana Carolina/);
+  assert.equal(count(filtered, 'aria-valuenow="50"'), 2);
+  assert.match(filtered, /Cobertura parcial/);
+  const full = inspector({ ...options, shifts: [shifts[0], { ...shifts[1], doctorId: doctors[1].id, status: 'pending' }] });
+  assert.match(full, /1\/1 posições integralmente cobertas/);
+  assert.equal(count(full, 'aria-valuenow="100"'), 2);
+});
+
+test('surplus regular assignments do not hide an open ad hoc vacancy', () => {
+  const vacancy = { ...base, id: 'vacancy', doctorId: undefined, status: 'open', coverageMode: 'adhoc' };
+  const html = inspector({ sectors: [{ ...sector, requiredDoctors: 1 }], shifts: [base, assigned[1], vacancy] });
+  assert.match(html, /Vaga avulsa/);
+  assert.match(html, /Cobertura parcial/);
+  assert.equal(count(html, 'aria-valuenow="50"'), 2);
+});
+
+test('the inspector groups sectors by unit, including shared hours and additional turns', () => {
+  const coveragePeriods = [
+    { kind: 'day', startTime: '08:00', endTime: '18:00', requiredDoctors: 1 },
+    { kind: 'night', startTime: '18:00', endTime: '08:00', requiredDoctors: 1 },
+  ];
+  const sectors = [{ ...sector, coveragePeriods }, { ...sector, id: 'b', unitId: 'other', name: 'Pediatria', coveragePeriods },
+    { ...sector, id: 'c', name: 'UTI', requiredDoctors: 1 }];
+  const shifts = [base, { ...assigned[1], sectorId: 'b', unitId: 'other' }, { ...assigned[2], sectorId: 'c' }];
+  const html = inspector({ units: [...props.units, { id: 'other', name: 'Hospital B' }], sectors, shifts });
+  assert.equal(count(html, 'Hospital de teste'), 1);
+  assert.equal(count(html, '<article'), 5);
+  assert.match(html, /Cobertura total do dia: 3\/5/);
+  const [first, second] = html.split('Hospital B');
+  assert.match(first, /Cirurgia Geral - PS[\s\S]+Ana Carolina[\s\S]+Noturno[\s\S]+UTI[\s\S]+Carla Silva/);
+  assert.ok(!first.includes('Bruno Mendes'));
+  assert.match(second, /Pediatria[\s\S]+Bruno Mendes/);
+});
+
 test('the day inspector keeps editing actions permission-controlled', () => {
   const shifts = [base, { ...base, id: 'vacancy', doctorId: undefined, status: 'open' }];
   const focus = { day, sectorId: sector.id, kind: 'day', nonce: 1 };

@@ -56,13 +56,30 @@ export async function runInteractionChecks({ page, base, checks, workspace, org 
     assert.equal(await dialog.evaluate(el => el.contains(document.activeElement) && el.scrollWidth <= el.clientWidth + 1), true);
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden');
     assert.equal(await fits(), true);
+    const dimensions = await dialog.boundingBox();
+    assert.ok(dimensions.height <= 860 * 0.9 + 2);
+    if (width === 1440) assert.ok(dimensions.width >= 900 && dimensions.width <= 1100);
+    assert.equal(await dialog.getByRole('meter').count(), 2);
+    const history = dialog.getByRole('button', { name: 'Histórico administrativo dos plantões' });
+    assert.equal(await history.getAttribute('aria-expanded'), 'false');
     await screenshot('dia-' + width);
+    await history.click();
+    assert.equal(await history.getAttribute('aria-expanded'), 'true');
+    await dialog.getByRole('button', { name: /Ver histórico · Breno Victor/ }).waitFor();
+    await history.click();
+    assert.equal(await history.getAttribute('aria-expanded'), 'false');
+    await dialog.getByRole('button', { name: 'Fechar detalhes' }).focus();
     await page.keyboard.press('Shift+Tab');
     assert.equal(await dialog.evaluate(el => el.contains(document.activeElement)), true);
     if (width === 390) {
       await day.evaluate(el => el.closest('[role="region"]').scrollLeft = 0);
       await dialog.getByRole('button', { name: 'Fechar detalhes' }).click();
     } else await page.keyboard.press('Escape');
+    if (width === 1440) {
+      const closing = await dialog.evaluate(el => el.getAnimations().some(animation =>
+        animation.effect.getTiming().duration === 250 && animation.effect.getKeyframes().at(-1).transform?.includes('scale')));
+      assert.ok(closing);
+    }
     await dialog.waitFor({ state: 'detached' });
     assert.equal(await day.evaluate(el => el === document.activeElement), true);
     assert.notEqual(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY), 'hidden');
