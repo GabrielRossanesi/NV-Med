@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import BillingRates from './BillingRates';
 import BillingNav from './BillingNav';
@@ -99,31 +100,31 @@ function CompanyFinanceScope({ tab, initialMonth, organization }: { tab: Company
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="nv-label">Competência<input type="month" className="nv-input" value={month} required
           onChange={event => { setMonth(event.target.value); setSelected([]); }}/></label>
-        <label className="nv-label">Contratante<select className="nv-input" value={clientId} onChange={event => { setClientId(event.target.value); setContractId(''); }}>
+        <label className="nv-label">Contratante<SingleSelect className="nv-input" value={clientId} onChange={event => { setClientId(event.target.value); setContractId(''); }}>
           <option value="">Todas</option>{catalog?.clients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <label className="nv-label">Contrato<select className="nv-input" value={contractId} onChange={event => setContractId(event.target.value)}>
+        </SingleSelect></label>
+        <label className="nv-label">Contrato<SingleSelect className="nv-input" value={contractId} onChange={event => setContractId(event.target.value)}>
           <option value="">Todos</option>{catalog?.contracts.filter(item => !clientId || item.client_id === clientId)
-            .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="nv-label">Unidade<select className="nv-input" value={unitId} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}>
+            .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label>
+        <label className="nv-label">Unidade<SingleSelect className="nv-input" value={unitId} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}>
           <option value="">Todas</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <label className="nv-label">Setor<select className="nv-input" value={sectorId} onChange={event => setSectorId(event.target.value)}>
+        </SingleSelect></label>
+        <label className="nv-label">Setor<SingleSelect className="nv-input" value={sectorId} onChange={event => setSectorId(event.target.value)}>
           <option value="">Todos</option>{sectors.filter(item => !unitId || item.unitId === unitId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
+        </SingleSelect></label>
         {tab === 'billing' && <>
-          <label className="nv-label">Especialidade<select className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}>
+          <label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}>
             <option value="">Todas</option>{specialties.map(item => <option key={item}>{item}</option>)}
-          </select></label>
-          <label className="nv-label">Médico<select className="nv-input" value={doctor} onChange={event => setDoctor(event.target.value)}>
+          </SingleSelect></label>
+          <label className="nv-label">Médico<SingleSelect className="nv-input" value={doctor} onChange={event => setDoctor(event.target.value)}>
             <option value="">Todos</option>{Array.from(new Map((period?.shifts || []).map(item => [item.doctor_id, item.doctor])).entries())
               .sort((a,b) => a[1].localeCompare(b[1])).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select></label>
+          </SingleSelect></label>
         </>}
-        <label className="nv-label">Situação<select className="nv-input" value={status} onChange={event => setStatus(event.target.value)}>
+        <label className="nv-label">Situação<SingleSelect className="nv-input" value={status} onChange={event => setStatus(event.target.value)}>
           <option value="">Todas</option>{(tab === 'billing' ? ['planned','assessed','missing','consolidated'] : ['received','overdue','pending'])
             .map(item => <option key={item} value={item}>{labels[item]}</option>)}
-        </select></label>
+        </SingleSelect></label>
       </div>
     </section>}
     {permitted && Boolean(month) && !catalog && failure?.key !== key && <p role="status" className="text-sm text-text-muted">Consultando dados financeiros…</p>}

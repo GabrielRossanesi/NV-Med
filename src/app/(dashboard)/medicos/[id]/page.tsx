@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { DoctorPhoneContact } from '@/components/DoctorPhoneContact';
 
 import { use, useEffect, useRef, useState } from 'react';
@@ -226,9 +227,9 @@ export default function DoctorDetailPage({ params }: { params: Promise<{ id: str
           <div>
             <h2 className="nv-page-title">{doctor.name}</h2>
             {portalRole && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-              {canSetRole ? <label className="flex items-center gap-2">Cargo no portal<select className="nv-input" value={portalRole} disabled={roleSaving} onChange={event => void savePortalRole(event.target.value)}>
+              {canSetRole ? <label className="flex items-center gap-2">Cargo no portal<SingleSelect className="nv-input" value={portalRole} disabled={roleSaving} onChange={event => void savePortalRole(event.target.value)}>
                 <option>Médico</option><option>Coordenador Médico</option>
-              </select></label> : <span>{portalRole}</span>}
+              </SingleSelect></label> : <span>{portalRole}</span>}
               {roleError && <span role="alert" className="text-danger">{roleError}</span>}
             </div>}
             <p className="text-xs text-text-muted mt-1">Cadastro: {registrationStatusLabels[doctor.status]}</p>

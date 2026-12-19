@@ -1,5 +1,6 @@
 'use client';
 
+import { MultiSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { use, useState } from 'react';
 import Link from 'next/link';
@@ -40,10 +41,6 @@ export default function UnitDetailPage({ params }: { params: Promise<{ id: strin
     if (!unit) return;
     setUnitFormError('');
     setUnitSpecialties([...unit.specialties]);
-  }
-  function toggleUnitSpecialty(value: string) {
-    if (!unitSpecialties) return;
-    setUnitSpecialties(unitSpecialties.includes(value) ? unitSpecialties.filter(item => item !== value) : [...unitSpecialties, value]);
   }
   async function saveUnitSpecialties(event: React.FormEvent) {
     event.preventDefault();
@@ -96,7 +93,9 @@ export default function UnitDetailPage({ params }: { params: Promise<{ id: strin
       </aside>
     </div>
 
-    {unitSpecialties && <Dialog title="Editar especialidades da unidade" onClose={() => !store.saving && setUnitSpecialties(null)}><form onSubmit={saveUnitSpecialties} className="space-y-5"><div><p className="text-sm text-text-secondary">Selecione as especialidades atendidas em <strong className="text-text-primary">{unit.name}</strong>.</p><div className="mt-4 grid gap-2 sm:grid-cols-2">{unitCatalog.map(item => <label key={item} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-sm transition ${unitSpecialties.includes(item) ? 'border-primary/40 bg-primary/5 text-text-primary' : 'border-border text-text-secondary hover:bg-state-hover'}`}><input type="checkbox" checked={unitSpecialties.includes(item)} onChange={() => toggleUnitSpecialty(item)} className="h-4 w-4 rounded border-border text-primary focus:ring-primary"/><span>{item}</span></label>)}{!unitCatalog.length && <p className="sm:col-span-2 rounded-xl border border-dashed border-border p-4 text-sm text-text-muted">Cadastre primeiro as especialidades nas configurações da empresa.</p>}</div></div>{unitFormError && <p role="alert" className="text-sm text-danger">{unitFormError}</p>}<div className="flex justify-end gap-3"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setUnitSpecialties(null)}>Cancelar</button><AsyncButton busy={store.saving} className="nv-button">Salvar especialidades</AsyncButton></div></form></Dialog>}
+    {unitSpecialties && <Dialog title="Editar especialidades da unidade" onClose={() => !store.saving && setUnitSpecialties(null)}><form onSubmit={saveUnitSpecialties} className="space-y-5"><div><p className="text-sm text-text-secondary">Selecione as especialidades atendidas em <strong className="text-text-primary">{unit.name}</strong>.</p><div className="mt-4">{unitCatalog.length > 0 && <MultiSelect label="Especialidades" placeholder="Selecione as especialidades" allLabel="Todas as especialidades"
+            singular="especialidade selecionada" plural="especialidades selecionadas" options={unitCatalog}
+            value={unitSpecialties} onChange={setUnitSpecialties}/>}{!unitCatalog.length && <p className="sm:col-span-2 rounded-xl border border-dashed border-border p-4 text-sm text-text-muted">Cadastre primeiro as especialidades nas configurações da empresa.</p>}</div></div>{unitFormError && <p role="alert" className="text-sm text-danger">{unitFormError}</p>}<div className="flex justify-end gap-3"><button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setUnitSpecialties(null)}>Cancelar</button><AsyncButton busy={store.saving} className="nv-button">Salvar especialidades</AsyncButton></div></form></Dialog>}
 
     {sectorEditor && <SectorEditorDialog unit={unit} organizationName={responsibleCompany?.name || ''} specialties={specialtyOptions} sector={sectorEditor.sector}
       onClose={() => setSectorEditor(null)} onSaved={() => setSectorEditor(null)} />}

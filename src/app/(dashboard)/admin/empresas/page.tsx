@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import AsyncButton from '@/components/AsyncButton';
@@ -452,7 +453,7 @@ export default function AdminOrganizationsPage() {
 
                   <div>
                     <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Plano Comercial</label>
-                    <select
+                    <SingleSelect
                       value={plan}
                       onChange={(e) => setPlan(e.target.value as 'silver' | 'gold' | 'platinum')}
                       className="nv-input"
@@ -460,12 +461,12 @@ export default function AdminOrganizationsPage() {
                       <option value="silver">Silver (R$ 799/mês)</option>
                       <option value="gold">Gold (R$ 1.299/mês)</option>
                       <option value="platinum">Platinum (R$ 1.999/mês)</option>
-                    </select>
+                    </SingleSelect>
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Status Licença</label>
-                    <select
+                    <SingleSelect
                       value={status}
                       onChange={(e) => setStatus(e.target.value as 'active' | 'setup' | 'suspended' | 'cancelled')}
                       className="nv-input"
@@ -474,7 +475,7 @@ export default function AdminOrganizationsPage() {
                       <option value="setup">Implantação</option>
                       <option value="suspended">Suspensa</option>
                       <option value="cancelled">Cancelada</option>
-                    </select>
+                    </SingleSelect>
                   </div>
                 </div>
 

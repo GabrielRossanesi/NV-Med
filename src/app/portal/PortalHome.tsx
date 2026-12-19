@@ -1,5 +1,6 @@
 'use client';
 
+import { MultiSelect, SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -122,16 +123,16 @@ function EnrollmentForm({ email, organization, catalog, previous, onSaved }: { e
       <DoctorNameField initial={previous?.name}/>
       <label className="nv-label">E-mail verificado<input className="nv-input" type="email" value={email} readOnly/></label>
       <label className="nv-label">CRM<input className="nv-input" name="crm" inputMode="numeric" pattern="[0-9]{1,12}" defaultValue={previous?.crm} required/></label>
-      <label className="nv-label">UF do CRM<select className="nv-input" name="uf" defaultValue={previous?.uf || ''} required><option value="">Selecione</option>{crmStates.map(uf => <option key={uf}>{uf}</option>)}</select></label>
+      <label className="nv-label">UF do CRM<SingleSelect className="nv-input" name="uf" defaultValue={previous?.uf || ''} required><option value="">Selecione</option>{crmStates.map(uf => <option key={uf}>{uf}</option>)}</SingleSelect></label>
       <label className="nv-label">CPF<input className="nv-input" name="cpf" inputMode="numeric" defaultValue={previous?.cpf} required maxLength={14}/></label>
       <label className="nv-label">Nascimento<input className="nv-input" name="birth" type="date" autoComplete="bday" defaultValue={previous?.birth_date} required/></label>
       <label className="nv-label">Telefone<input className="nv-input" name="phone" type="tel" autoComplete="tel" defaultValue={previous?.phone} required maxLength={22}/></label>
     </div>
     <DoctorBankingFields disabled={busy}/>
     <fieldset className="space-y-2"><legend className="nv-label">Especialidades solicitadas</legend>
-      <div className="grid gap-2 sm:grid-cols-2">{catalog.specialties.map(specialty => <label key={specialty} className="flex min-h-11 items-center gap-3 rounded-lg border border-border px-3 text-sm">
-        <input name="specialties" type="checkbox" value={specialty} defaultChecked={previous?.specialties.includes(specialty)}/>{specialty}
-      </label>)}</div>
+      <MultiSelect label="Especialidades" placeholder="Selecione as especialidades" allLabel="Todas as especialidades"
+            singular="especialidade selecionada" plural="especialidades selecionadas" name="specialties"
+            options={catalog.specialties} defaultValue={previous?.specialties}/>
     </fieldset>
     {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
     <AsyncButton busy={busy} pendingLabel="Enviando…" className="nv-button" disabled={busy || !catalog.specialties.length}>Enviar para aprovação</AsyncButton>

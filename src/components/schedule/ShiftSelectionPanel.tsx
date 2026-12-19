@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
 import { useConfirmation } from '@/components/ConfirmationProvider';
@@ -119,18 +120,18 @@ function Decision({ item, organization, onSaved }: { item: Opportunity; organiza
     {item.settled && <p className="text-sm text-warning">Regularize o pagamento registrado antes de aprovar a troca.</p>}
     {item.candidates.length === 0 ? <p className="text-sm text-text-muted">Nenhuma candidatura pendente.</p> : <form onSubmit={save} className="space-y-3">
       <label className="nv-label">Candidatos ({item.candidates.length})
-        <select className="nv-input" value={candidate} onChange={event => selectCandidate(event.target.value)} required>
+        <SingleSelect className="nv-input" value={candidate} onChange={event => selectCandidate(event.target.value)} required>
           <option value="">Selecione um médico</option>
           {item.candidates.map(person => <option key={person.id} value={person.id}>{person.name} · CRM {person.crm}/{person.uf}</option>)}
-        </select>
+        </SingleSelect>
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="nv-label">Modalidade de contratação<select aria-label="Modalidade de contratação" className="nv-input" required value={employment} onChange={event => {
+        <label className="nv-label">Modalidade de contratação<SingleSelect aria-label="Modalidade de contratação" className="nv-input" required value={employment} onChange={event => {
           setEmployment(event.target.value as EmploymentType || '');
           setDraft(initialAgreementDraft());
         }}>
           <option value="">Selecione</option>{Object.entries(employmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        </SingleSelect></label>
         <label className="nv-label">Empregador<input className="nv-input" name="employer" maxLength={150} value={employer} onChange={event => setEmployer(event.target.value)} required={employment === 'pj'}/></label>
       </div>
       {employment === 'pj' && (canEditFinance ? (rates.ready

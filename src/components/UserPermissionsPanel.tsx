@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useState } from 'react';
 import { ADDITIONAL_PERMISSION_MODULES, canPerformAction, permissionActionLabels, permissionDecision } from '@/lib/permissions';
 import { createClient } from '@/lib/supabase/client';
@@ -71,7 +72,7 @@ export default function UserPermissionsPanel({ user, actor, role, permissions, o
             || !canPerformAction(actor, module.key, action) || module.key === 'usuarios');
           return <div key={key} className="grid gap-2 py-2 sm:grid-cols-[minmax(0,1fr)_160px] sm:items-center">
             <div><p className="text-sm font-medium">{permissionActionLabels[action]}</p><p className="text-xs text-text-muted">{decision.origin}{user?.permissionLocks?.includes(key) ? ' · Definido pelo SaaS' : ''}</p></div>
-            <select className="nv-input" aria-label={`${module.label}: ${permissionActionLabels[action]}`} disabled={locked} value={permissions[key] || ''} onChange={event => {
+            <SingleSelect className="nv-input" aria-label={`${module.label}: ${permissionActionLabels[action]}`} disabled={locked} value={permissions[key] || ''} onChange={event => {
               const next = { ...permissions };
               const value = event.target.value;
               if (value === 'allow' || value === 'deny') next[key] = value;
@@ -79,7 +80,7 @@ export default function UserPermissionsPanel({ user, actor, role, permissions, o
               onChange(next);
             }}>
               <option value="">Herdar</option><option value="allow" disabled={!canGrant}>Permitir</option><option value="deny" disabled={!canDeny}>Negar</option>
-            </select>
+            </SingleSelect>
             {isSaas && manager && module.key !== 'usuarios' && <label className="flex items-center gap-2 text-xs text-text-muted sm:col-span-2">
               <input type="checkbox" checked={delegations.includes(key)} onChange={event => onDelegationsChange(event.target.checked ? [...delegations, key] : delegations.filter(item => item !== key))} /> Pode delegar esta ação
             </label>}

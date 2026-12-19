@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useId, useState } from 'react';
 import Dialog from '@/components/Dialog';
@@ -87,10 +88,10 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
       <p className="text-xs text-text-muted">{organizationName} · {unit.name}</p>
       <label className="nv-label">Nome do setor<input autoFocus className="nv-input" maxLength={100} required value={name} onChange={event => setName(event.target.value)} /></label>
       <label className="nv-label">Descrição <span className="font-normal text-text-muted">(opcional)</span><textarea className="nv-input" rows={2} maxLength={1000} value={description} onChange={event => setDescription(event.target.value)} /></label>
-      <label className="nv-label">Especialidade principal<select required className="nv-input" value={primarySpecialty} onChange={event => setPrimarySpecialty(event.target.value)}>
+      <label className="nv-label">Especialidade principal<SingleSelect required className="nv-input" value={primarySpecialty} onChange={event => setPrimarySpecialty(event.target.value)}>
         <option value="">Selecione</option>{primarySpecialty && !available.includes(primarySpecialty) && <option value={primarySpecialty} disabled>{primarySpecialty} (indisponível)</option>}
         {available.map(item => <option key={item} value={item}>{item}</option>)}
-      </select><span className="mt-2 block text-xs font-normal text-text-muted">Define a especialidade de novos plantões. Vínculos legados e históricos são preservados.</span></label>
+      </SingleSelect><span className="mt-2 block text-xs font-normal text-text-muted">Define a especialidade de novos plantões. Vínculos legados e históricos são preservados.</span></label>
       {!available.length && <p className="text-xs text-text-muted">Cadastre especialidades nas configurações da empresa e confira as autorizações da unidade.</p>}
       {Boolean(affected.length) && <div role="alert" className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-text-secondary">
         Alteração bloqueada: {affected.length} plantão(ões) futuro(s) ou em andamento usam outra especialidade. Regularize as escalas, candidaturas e trocas antes de continuar.
@@ -117,14 +118,14 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
           <>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="nv-label">Valor padrão por hora (R$)<input className="nv-input" inputMode="decimal" placeholder="Sem valor padrão" readOnly={!canEditFinance} value={finance.amount} onChange={event => changeFinance({ amount: event.target.value })}/></label>
-              <label className="nv-label">Modalidade padrão<select aria-label="Modalidade padrão" className="nv-input" disabled={!canEditFinance} value={finance.frequency} onChange={event => changeFinance({ frequency: event.target.value as FinanceDraft['frequency'] })}><option value="">Sem modalidade padrão</option>{Object.entries(paymentFrequencyLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+              <label className="nv-label">Modalidade padrão<SingleSelect aria-label="Modalidade padrão" className="nv-input" disabled={!canEditFinance} value={finance.frequency} onChange={event => changeFinance({ frequency: event.target.value as FinanceDraft['frequency'] })}><option value="">Sem modalidade padrão</option>{Object.entries(paymentFrequencyLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</SingleSelect></label>
               {(['day', 'night'] as const).filter(kind => periods.some(period => period.kind === kind)).map(kind => <label key={kind} className="nv-label">Valor por hora {coveragePeriodLabel(kind).toLowerCase()} (R$)
                 <input className="nv-input" inputMode="decimal" placeholder="Usar valor padrão" readOnly={!canEditFinance} value={finance[kind]} onChange={event => changeFinance({ [kind]: event.target.value })}/></label>)}
             </div>
             <label className="nv-label">Observações financeiras<textarea className="nv-input" maxLength={1000} rows={2} placeholder="Opcional" readOnly={!canEditFinance} value={finance.notes} onChange={event => changeFinance({ notes: event.target.value })}/></label>
           </>}
       </fieldset>}
-      <label className="nv-label">Situação<select className="nv-input" value={status} onChange={event => setStatus(event.target.value as Sector['status'])}><option value="active">Ativo</option><option value="inactive">Inativo</option></select></label>
+      <label className="nv-label">Situação<SingleSelect className="nv-input" value={status} onChange={event => setStatus(event.target.value as Sector['status'])}><option value="active">Ativo</option><option value="inactive">Inativo</option></SingleSelect></label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </fieldset></form>
   </Dialog>;

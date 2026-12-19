@@ -1,5 +1,6 @@
 'use client';
 
+import { MultiSelect, SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState, Suspense } from 'react';
 import { useStore } from '@/store/useStore';
@@ -89,11 +90,6 @@ function UnitsPageContent() {
     return matchesSearch && matchesStatus;
   });
 
-  const handleSpecToggle = (specName: string) => {
-    setSelectedSpecs((prev) =>
-      prev.includes(specName) ? prev.filter((s) => s !== specName) : [...prev, specName]
-    );
-  };
 
   const openCreateModal = () => {
     setIsModalOpen(true);
@@ -194,7 +190,8 @@ function UnitsPageContent() {
         </div>
 
         <div className="relative w-full md:w-40">
-          <select
+          <SingleSelect
+            aria-label="Status da unidade"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="nv-input"
@@ -202,7 +199,7 @@ function UnitsPageContent() {
             <option value="all">Todos Status</option>
             <option value="active">Ativa</option>
             <option value="inactive">Inativa</option>
-          </select>
+          </SingleSelect>
         </div>
       </div>
 
@@ -377,7 +374,7 @@ function UnitsPageContent() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Tipo</label>
-                  <select
+                  <SingleSelect
                     value={type}
                     onChange={(e) => setType(e.target.value as UnitType)}
                     className="nv-input"
@@ -387,7 +384,7 @@ function UnitsPageContent() {
                     <option value="er">Pronto Atendimento (P.A.)</option>
                     <option value="upa">UPA</option>
                     <option value="lab">Laboratório</option>
-                  </select>
+                  </SingleSelect>
                 </div>
 
                 <div className="space-y-1.5">
@@ -417,7 +414,7 @@ function UnitsPageContent() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Estado</label>
-                  <select
+                  <SingleSelect
                     value={state}
                     onChange={(e) => setState(e.target.value)}
                     className="nv-input"
@@ -425,7 +422,7 @@ function UnitsPageContent() {
                     {['SP', 'RJ', 'MG', 'PR', 'SC', 'RS', 'BA', 'DF', 'PE'].map((uf) => (
                       <option key={uf} value={uf}>{uf}</option>
                     ))}
-                  </select>
+                  </SingleSelect>
                 </div>
               </div>
 
@@ -441,22 +438,11 @@ function UnitsPageContent() {
                 />
               </div>
 
-              {/* Specialties checklist */}
               <div className="space-y-2.5">
                 <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider block">Especialidades Atendidas nesta Unidade</label>
-                <div className="grid grid-cols-2 gap-2 border border-card-border rounded-lg p-3 max-h-36 overflow-y-auto bg-background">
-                  {activeOrg?.settings.specialties.map((spec) => (
-                    <label key={spec} className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={selectedSpecs.includes(spec)}
-                        onChange={() => handleSpecToggle(spec)}
-                        className="rounded text-primary focus:ring-teal-500 border-slate-350"
-                      />
-                      <span className="text-text-secondary">{spec}</span>
-                    </label>
-                  ))}
-                </div>
+                <MultiSelect label="Especialidades" placeholder="Selecione as especialidades" allLabel="Todas as especialidades"
+            singular="especialidade selecionada" plural="especialidades selecionadas" options={activeOrg?.settings.specialties ?? []}
+                  value={selectedSpecs} onChange={setSelectedSpecs}/>
               </div>
 
               {/* Modal footer actions */}

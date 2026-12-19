@@ -1,5 +1,6 @@
 'use client';
 
+import { MultiSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useId, useState } from 'react';
 import type { Doctor } from '@/types';
@@ -97,7 +98,9 @@ export default function DoctorProfileEditor({ doctorId, specialties = [], own = 
           birthDate={!own && snapshot.can_read_personal !== false && snapshot.has_enrollment ? snapshot.birth_date || '' : undefined}
           professionalDetails={canEditSpecialties && <fieldset className="min-w-0 sm:col-span-2">
             <legend className="nv-label">{snapshot.enrollment_status === 'approved' ? 'Especialidades autorizadas' : 'Especialidades para análise do credenciamento'}</legend>
-            <div className="grid sm:grid-cols-2">{Array.from(new Set([...profileSpecialties, ...specialties])).map(s => <label key={s} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" name="approvedSpecialties" value={s} defaultChecked={profileSpecialties.includes(s)}/>{s}</label>)}</div>
+            <MultiSelect label="Especialidades" placeholder="Selecione as especialidades" allLabel="Todas as especialidades"
+            singular="especialidade selecionada" plural="especialidades selecionadas" name="approvedSpecialties"
+            options={Array.from(new Set([...profileSpecialties, ...specialties]))} defaultValue={profileSpecialties}/>
             <input type="hidden" name="specialtiesPresent" value="1"/>
           </fieldset>}/>
         <p className="text-xs text-text-muted">{own ? 'CRM, CPF e especialidades devem ser regularizados com a coordenação.' : 'Edite documentos e dados bancários nas seções correspondentes, conforme suas permissões.'}</p>

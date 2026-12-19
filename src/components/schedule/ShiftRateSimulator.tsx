@@ -1,3 +1,4 @@
+import { SingleSelect } from '@/components/selection/Select';
 import { useState } from 'react';
 import { coverageKindForShift, coveragePeriodLabel, sectorCoveragePeriods } from '@/lib/scheduling';
 import { formatShiftDuration, formatShiftMoney, rateScopeLabel, shiftTypeLabels, simulateShiftRate } from '@/lib/shiftPricing';
@@ -102,23 +103,23 @@ export default function ShiftRateSimulator({ organization, rates, units, sectors
       <p className="mt-1 text-sm text-text-secondary">Compare o valor previsto por trecho com as regras cadastradas para a empresa ativa.</p>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <label className="nv-label">Unidade<select className="nv-input min-w-0" value={unit?.id ?? ''} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}>
+      <label className="nv-label">Unidade<SingleSelect className="nv-input min-w-0" value={unit?.id ?? ''} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}>
         <option value="">Sem unidade específica</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
-      <label className="nv-label">Posto<select className="nv-input min-w-0" value={sector?.id ?? ''} disabled={!unit} onChange={event => {
+      </SingleSelect></label>
+      <label className="nv-label">Posto<SingleSelect className="nv-input min-w-0" value={sector?.id ?? ''} disabled={!unit} onChange={event => {
         setSectorId(event.target.value);
         const selected = unitSectors.find(item => item.id === event.target.value);
         const primary = selected?.primarySpecialty || (selected?.specialties.length === 1 ? selected.specialties[0] : '');
         if (primary) setSpecialty(primary);
       }}>
         <option value="">Sem posto específico</option>{unitSectors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
-      <label className="nv-label">Especialidade<select className="nv-input min-w-0" value={specialty} onChange={event => setSpecialty(event.target.value)}>
+      </SingleSelect></label>
+      <label className="nv-label">Especialidade<SingleSelect className="nv-input min-w-0" value={specialty} onChange={event => setSpecialty(event.target.value)}>
         <option value="">Sem especialidade</option>{specialties.map(item => <option key={item}>{item}</option>)}
-      </select></label>
-      <label className="nv-label">Modalidade assistencial<select className="nv-input min-w-0" value={type} onChange={event => setType(event.target.value as ShiftType)}>
+      </SingleSelect></label>
+      <label className="nv-label">Modalidade assistencial<SingleSelect className="nv-input min-w-0" value={type} onChange={event => setType(event.target.value as ShiftType)}>
         {Object.entries(shiftTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
+      </SingleSelect></label>
       <label className="nv-label">Início dos cenários<input className="nv-input min-w-0" type="time" value={start} onChange={event => setStart(event.target.value)} /></label>
     </div>
     {error ? <p className="text-sm text-danger">O simulador depende das referências financeiras. Tente carregá-las novamente abaixo.</p>

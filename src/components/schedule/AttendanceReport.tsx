@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -89,18 +90,18 @@ function ReportPanel({ org, params }: { org: string; params: URLSearchParams }) 
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <label className="nv-label">Início<input className="nv-input" type="date" value={filters.from_day} onChange={e => update('from_day',e.target.value)}/></label>
       <label className="nv-label">Fim<input className="nv-input" type="date" value={filters.through_day} onChange={e => update('through_day',e.target.value)}/></label>
-      <label className="nv-label">Unidade<select aria-label="Unidade" className="nv-input" value={filters.unit} onChange={e => update('unit',e.target.value)}>
+      <label className="nv-label">Unidade<SingleSelect aria-label="Unidade" className="nv-input" value={filters.unit} onChange={e => update('unit',e.target.value)}>
         <option value="">Todas</option>{units.filter(u => u.organizationId === org).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-      </select></label>
-      <label className="nv-label">Setor<select className="nv-input" value={filters.sector} onChange={e => update('sector',e.target.value)}>
+      </SingleSelect></label>
+      <label className="nv-label">Setor<SingleSelect className="nv-input" value={filters.sector} onChange={e => update('sector',e.target.value)}>
         <option value="">Todos</option>{sectors.filter(s => s.organizationId === org && (!filters.unit || s.unitId === filters.unit)).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select></label>
-      <label className="nv-label">Médico<select className="nv-input" value={filters.doctor} onChange={e => update('doctor',e.target.value)}>
+      </SingleSelect></label>
+      <label className="nv-label">Médico<SingleSelect className="nv-input" value={filters.doctor} onChange={e => update('doctor',e.target.value)}>
         <option value="">Todos</option>{doctors.filter(d => d.organizationId === org).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-      </select></label>
-      <label className="nv-label">Status<select className="nv-input" value={filters.presence} onChange={e => update('presence',e.target.value)}>
+      </SingleSelect></label>
+      <label className="nv-label">Status<SingleSelect className="nv-input" value={filters.presence} onChange={e => update('presence',e.target.value)}>
         <option value="">Todos</option>{Object.entries(attendanceStatus).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
-      </select></label>
+      </SingleSelect></label>
     </div>
     {(filters.specialty || filters.employment) && <p className="text-sm text-text-secondary">
       Filtros da escala ativos <button type="button" className="ml-2 text-primary underline" onClick={() => { setOffset(0); setFilters({ ...filters,specialty:'',employment:'' }); }}>Limpar</button>

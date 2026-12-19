@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import { Clock3 } from 'lucide-react';
 import { useConfirmation } from '@/components/ConfirmationProvider';
@@ -74,9 +75,9 @@ export function ShiftAgreementFields({ canChangeFrequency = true, draft, onChang
         description: 'A regra vigente será aplicada quando você salvar esta alocação. Informe o motivo da alteração.',
         confirmLabel: 'Aplicar regra vigente', onConfirm: () => { onChange({ ...draft, mode: 'default', useCurrentRate: true }); },
       })}>Aplicar regra vigente</button>}
-    <label className="nv-label">Modalidade de pagamento<select className="nv-input" disabled={adjustment || !canChangeFrequency} value={draft.frequency} onChange={event => onChange({ ...draft, frequencyEdited: true, frequency: event.target.value as PaymentFrequency })}>
+    <label className="nv-label">Modalidade de pagamento<SingleSelect className="nv-input" disabled={adjustment || !canChangeFrequency} value={draft.frequency} onChange={event => onChange({ ...draft, frequencyEdited: true, frequency: event.target.value as PaymentFrequency })}>
       {Object.entries(paymentFrequencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select></label>
+    </SingleSelect></label>
     {dueFor && startTime !== endTime && <p className="text-xs text-text-secondary">Vencimento previsto {due?.key !== dueKey ? 'em consulta'
       : due.error ? 'indisponível' : due.value ? displayDate(due.value) : 'sem data definida'}</p>}
     <label className="flex min-h-10 items-center gap-2 text-sm font-medium">

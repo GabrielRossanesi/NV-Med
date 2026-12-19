@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -117,9 +118,9 @@ function Report({ initial, activeOrganization, financial }: { initial: Record<st
   }
 
   function select(key: string, title: string, values: Record<string, string>) {
-    return <label className="nv-label">{title}<select className="nv-input" value={draft[key] || ''} onChange={event => change(key, event.target.value)}>
+    return <label className="nv-label">{title}<SingleSelect className="nv-input" value={draft[key] || ''} onChange={event => change(key, event.target.value)}>
       <Options values={values}/>
-    </select></label>;
+    </SingleSelect></label>;
   }
   function input(key: string, title: string, type: 'date' | 'time', required = false) {
     return <label className="nv-label">{title}<input type={type} className="nv-input" required={required} value={draft[key] || ''} onChange={event => change(key, event.target.value)}/></label>;
@@ -136,9 +137,9 @@ function Report({ initial, activeOrganization, financial }: { initial: Record<st
     </header>
     <form className="space-y-4 rounded-xl border border-border bg-card-bg p-4 sm:p-5" onSubmit={apply}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="nv-label">Empresa<select className="nv-input" required value={company} onChange={event => change('empresa', event.target.value)}>
+        <label className="nv-label">Empresa<SingleSelect className="nv-input" required value={company} onChange={event => change('empresa', event.target.value)}>
           <option value="">Selecione a empresa</option>{organizations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
+        </SingleSelect></label>
         {input('inicio', 'Data inicial do plantão', 'date', true)}
         {input('fim', 'Data final do plantão', 'date', true)}
         {select('turno', 'Turno', reportPeriodLabels)}

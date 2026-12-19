@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   applyCepAddress, doctorAddressFieldLimits, doctorAddressLimit, emptyDoctorAddress, formatDoctorAddress,
@@ -134,9 +135,9 @@ export default function DoctorAddressFields({ initialAddress = '', required, str
         <label className="nv-label">Complemento<input className="nv-input" value={fields.complement} onChange={event => changeField('complement', event.target.value)} maxLength={doctorAddressFieldLimits.complement} autoComplete="address-line2"/></label>
         <label className="nv-label">Bairro<input className="nv-input" value={fields.district} onChange={event => changeField('district', event.target.value)} maxLength={doctorAddressFieldLimits.district} autoComplete="address-level3"/></label>
         <label className="nv-label">Cidade<input className="nv-input" value={fields.city} onChange={event => changeField('city', event.target.value)} maxLength={doctorAddressFieldLimits.city} autoComplete="address-level2"/></label>
-        <label className="nv-label">UF<select className="nv-input" value={fields.state} onChange={event => changeField('state', event.target.value)} autoComplete="address-level1">
+        <label className="nv-label">UF<SingleSelect className="nv-input" value={fields.state} onChange={event => changeField('state', event.target.value)} autoComplete="address-level1">
           <option value="">Selecione</option>{crmStates.map(state => <option key={state}>{state}</option>)}
-        </select></label>
+        </SingleSelect></label>
       </div>
     </> : <label className="nv-label">Endereço residencial
       <textarea name="address" className="nv-input" value={draft.freeform} onChange={event => setDraft(current => ({ ...current, freeform: event.target.value }))}

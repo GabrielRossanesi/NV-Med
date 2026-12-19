@@ -1,4 +1,5 @@
 'use client';
+import { SingleSelect } from '@/components/selection/Select';
 import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
 import { useEffect, useState } from 'react';
@@ -46,12 +47,12 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
     <h3 id="coverage-split-heading" className="text-sm font-semibold">Dividir plantão</h3>
     <label className="nv-label">Horário da divisão<input className="nv-input" type="time" value={division}
       onChange={event => { setDivision(event.target.value); setError(''); }}/></label>
-    <label className="nv-label">Médico do segundo intervalo<select className="nv-input" value={doctorId} disabled={!checked || Boolean(checked.error)}
+    <label className="nv-label">Médico do segundo intervalo<SingleSelect className="nv-input" value={doctorId} disabled={!checked || Boolean(checked.error)}
       onChange={event => { setDoctorId(event.target.value); setError(''); }}>
       <option value="">Deixar sem médico</option>
       {doctorId && !checked?.ids.includes(doctorId) && <option value={doctorId} disabled>{doctors.find(item => item.id === doctorId)?.name || 'Médico selecionado'}</option>}
       {doctors.filter(item => checked?.ids.includes(item.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></label>
+    </SingleSelect></label>
     {!key ? <p role="status" className="text-xs text-danger">Informe um horário entre o início e o término da alocação.</p>
       : !checked ? <p role="status" className="text-xs text-text-secondary">Consultando médicos elegíveis…</p>
         : checked.error ? <p role="status" className="text-xs text-danger">{checked.error}</p>

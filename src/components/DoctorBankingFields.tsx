@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useId, useState } from 'react';
 import { emptyBanking, pixKeyTypes, type DoctorBanking } from '@/lib/doctorBanking';
 
@@ -27,9 +28,9 @@ export default function DoctorBankingFields({ initial = emptyBanking, disabled =
       <legend className="mb-2 text-sm font-semibold">Dados PIX</legend>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="nv-label"><span>Tipo de chave PIX <span className="text-text-muted">(obrigatório)</span></span>
-          <select className="nv-input" name="pix_key_type" required value={type} onChange={event => setType(event.target.value as DoctorBanking['pix_key_type'])}>
+          <SingleSelect className="nv-input" name="pix_key_type" required value={type} onChange={event => setType(event.target.value as DoctorBanking['pix_key_type'])}>
             <option value="">Selecione o tipo</option>{Object.entries(pixKeyTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </SingleSelect>
         </label>
         <label className="nv-label"><span>Chave PIX <span className="text-text-muted">(obrigatório)</span></span>
           <input className="nv-input" name="pix_key" required autoComplete="off" spellCheck={false} defaultValue={initial.pix_key} maxLength={140}

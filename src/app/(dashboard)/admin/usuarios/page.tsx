@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { notify } from '@/lib/notifications';
 
@@ -225,7 +226,7 @@ export default function AdminUsersPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-text-muted mb-1">Tipo</label>
-              <select
+              <SingleSelect
                 value={filterType}
                 onChange={(e) => setFilterType(e.target.value)}
                 className="nv-input"
@@ -233,12 +234,12 @@ export default function AdminUsersPage() {
                 <option value="all">Todos os tipos</option>
                 <option value="saas_admin">Admin SaaS</option>
                 <option value="tenant_user">Usuário da Empresa</option>
-              </select>
+              </SingleSelect>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-text-muted mb-1">Empresa</label>
-              <select
+              <SingleSelect
                 value={filterOrg}
                 onChange={(e) => setFilterOrg(e.target.value)}
                 className="nv-input"
@@ -247,12 +248,12 @@ export default function AdminUsersPage() {
                 {organizations.map(o => (
                   <option key={o.id} value={o.id}>{o.name}</option>
                 ))}
-              </select>
+              </SingleSelect>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-text-muted mb-1">Cargo</label>
-              <select
+              <SingleSelect
                 value={filterRole}
                 onChange={(e) => setFilterRole(e.target.value)}
                 className="nv-input"
@@ -261,12 +262,12 @@ export default function AdminUsersPage() {
                 {Array.from(new Set(users.map(u => u.role))).map(role => (
                   <option key={role} value={role}>{role}</option>
                 ))}
-              </select>
+              </SingleSelect>
             </div>
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-text-muted mb-1">Status</label>
-              <select
+              <SingleSelect
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="nv-input"
@@ -275,7 +276,7 @@ export default function AdminUsersPage() {
                 <option value="active">Ativo</option>
                 <option value="pending">Convite Pendente</option>
                 <option value="inactive">Inativo</option>
-              </select>
+              </SingleSelect>
             </div>
           </div>
         </div>
@@ -468,7 +469,7 @@ export default function AdminUsersPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Tipo de Conta</label>
-                      <select
+                      <SingleSelect
                         value={type}
                         disabled={!isSaas || currentUser.role !== 'CEO' || Boolean(editingUser)}
                         onChange={(e) => handleTypeChange(e.target.value as 'saas_admin' | 'tenant_user')}
@@ -476,12 +477,12 @@ export default function AdminUsersPage() {
                       >
                         <option value="tenant_user">Usuário da Empresa</option>
                         <option value="saas_admin">Admin SaaS</option>
-                      </select>
+                      </SingleSelect>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Status</label>
-                      <select
+                      <SingleSelect
                         value={status}
                         disabled={!isSaas && !canPerformAction(currentUser, 'usuarios', 'deactivate') && Boolean(editingUser)}
                         onChange={(e) => setStatus(e.target.value as 'active' | 'pending' | 'inactive')}
@@ -490,14 +491,14 @@ export default function AdminUsersPage() {
                         <option value="active">Ativo</option>
                         <option value="pending">Convite Pendente</option>
                         <option value="inactive">Inativo</option>
-                      </select>
+                      </SingleSelect>
                     </div>
                   </div>
 
                   {type === 'tenant_user' && (
                     <div>
                       <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Empresa Vinculada</label>
-                      <select
+                      <SingleSelect
                         value={organizationId || ''}
                         required
                         disabled={!isSaas || Boolean(editingUser)}
@@ -508,13 +509,13 @@ export default function AdminUsersPage() {
                         {organizations.map(o => (
                           <option key={o.id} value={o.id}>{o.name}</option>
                         ))}
-                      </select>
+                      </SingleSelect>
                     </div>
                   )}
 
                   <div>
                     <label className="block text-xs font-semibold text-text-muted uppercase mb-1">Cargo / Role</label>
-                    <select
+                    <SingleSelect
                       value={role}
                       onChange={(e) => {
                         const nextRole = e.target.value;
@@ -527,7 +528,7 @@ export default function AdminUsersPage() {
                       ) : (
                         tenantRoles.filter(item => isSaas || item !== 'Gerente' || editingUser?.role === 'Gerente').map(r => <option key={r} value={r}>{r}</option>)
                       )}
-                    </select>
+                    </SingleSelect>
                   </div>
 
                   {type === 'tenant_user' && (

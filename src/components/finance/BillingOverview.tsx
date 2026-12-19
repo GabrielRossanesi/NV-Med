@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import BillingNav from './BillingNav';
@@ -160,9 +161,9 @@ function OverviewScope({ organization, reports }: { organization: string; report
       {catalogFailed && <p role="alert" className="nv-feedback text-danger">Não foi possível carregar os contratos. <button className="underline" onClick={() => setRevision(value => value+1)}>Tentar novamente</button></p>}
       <section className="nv-panel min-w-0 space-y-4 p-4" aria-label="Período e filtros">
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="nv-label">Regime<select className="nv-input" value={regime} onChange={event => selectRegime(event.target.value as CompanyFinanceRegime)}>
+          <label className="nv-label">Regime<SingleSelect className="nv-input" value={regime} onChange={event => selectRegime(event.target.value as CompanyFinanceRegime)}>
             <option value="competence">Competência</option><option value="cash">Caixa</option>
-          </select></label>
+          </SingleSelect></label>
           <label className="nv-label">De<input className="nv-input" type={cash ? 'date' : 'month'}
             value={cash ? firstDate : firstMonth} onChange={event => cash ? setFirstDate(event.target.value) : setFirstMonth(event.target.value)}/></label>
           <label className="nv-label">Até<input className="nv-input" type={cash ? 'date' : 'month'}
@@ -172,27 +173,27 @@ function OverviewScope({ organization, reports }: { organization: string; report
         <details><summary className="min-h-9 cursor-pointer content-center text-sm font-medium">Filtros
           {Object.values(params.filters).filter(Boolean).length > 0 && ' · filtros ativos'}</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="nv-label">Contratante<select className="nv-input" value={client} onChange={event => { setClient(event.target.value); setContract(''); }}>
+            <label className="nv-label">Contratante<SingleSelect className="nv-input" value={client} onChange={event => { setClient(event.target.value); setContract(''); }}>
               <option value="">Todas</option>{catalog?.clients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Contrato<select className="nv-input" value={contract} onChange={event => setContract(event.target.value)}>
+            </SingleSelect></label>
+            <label className="nv-label">Contrato<SingleSelect className="nv-input" value={contract} onChange={event => setContract(event.target.value)}>
               <option value="">Todos</option>{catalog?.contracts.filter(item => !client || item.client_id === client).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Unidade<select className="nv-input" value={unit} onChange={event => { setUnit(event.target.value); setSector(''); }}>
+            </SingleSelect></label>
+            <label className="nv-label">Unidade<SingleSelect className="nv-input" value={unit} onChange={event => { setUnit(event.target.value); setSector(''); }}>
               <option value="">Todas</option>{store.units.filter(item => item.organizationId === organization).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Setor<select className="nv-input" value={sector} onChange={event => setSector(event.target.value)}>
+            </SingleSelect></label>
+            <label className="nv-label">Setor<SingleSelect className="nv-input" value={sector} onChange={event => setSector(event.target.value)}>
               <option value="">Todos</option>{store.sectors.filter(item => item.organizationId === organization && (!unit || item.unitId === unit)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Especialidade<select className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}>
+            </SingleSelect></label>
+            <label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}>
               <option value="">Todas</option>{org?.settings.specialties.map(item => <option key={item}>{item}</option>)}
-            </select></label>
-            <label className="nv-label">Médico<select className="nv-input" value={doctor} onChange={event => setDoctor(event.target.value)}>
+            </SingleSelect></label>
+            <label className="nv-label">Médico<SingleSelect className="nv-input" value={doctor} onChange={event => setDoctor(event.target.value)}>
               <option value="">Todos</option>{store.doctors.filter(item => item.organizationId === organization).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Situação financeira<select className="nv-input" value={state} onChange={event => setState(event.target.value)}>
+            </SingleSelect></label>
+            <label className="nv-label">Situação financeira<SingleSelect className="nv-input" value={state} onChange={event => setState(event.target.value)}>
               <option value="">Todas</option>{Object.entries(cash ? cashStates : competenceStates).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-            </select></label>
+            </SingleSelect></label>
           </div>
         </details>
       </section>
@@ -200,9 +201,9 @@ function OverviewScope({ organization, reports }: { organization: string; report
       {(doctor || specialty) && <p className="text-sm text-text-muted">Repasses consolidados podem reunir médicos e especialidades do mesmo faturamento. Para consultá-los, retire esses filtros.</p>}
       {reports ? <section className="nv-panel space-y-4 p-4">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="nv-label min-w-0 max-w-md flex-1">Relatório<select className="nv-input" value={report} onChange={event => setReport(event.target.value as CompanyFinanceReport)}>
+          <label className="nv-label min-w-0 max-w-md flex-1">Relatório<SingleSelect className="nv-input" value={report} onChange={event => setReport(event.target.value as CompanyFinanceReport)}>
             {availableReports.map(([value,label]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
+          </SingleSelect></label>
           {canExport && <div className="flex flex-wrap gap-2">
             <button className="nv-button-secondary" disabled={exporting || !validPeriod} onClick={() => void download('csv')}>Baixar CSV</button>
             <button className="nv-button" disabled={exporting || !validPeriod} onClick={() => void download('xlsx')}>Baixar XLSX</button>

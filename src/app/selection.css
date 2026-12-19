@@ -1,0 +1,168 @@
+.nv-picker {
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.nv-picker > :is(select, button) {
+  appearance: none;
+  padding-inline-end: 2.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.nv-picker > button.nv-input { background: var(--input-bg); font-weight: 400; }
+.nv-picker > button[data-empty] { color: var(--text-muted); }
+.nv-picker > :is(select, button):enabled:hover { border-color: var(--primary); }
+.nv-picker > :is(select, button)[aria-expanded=true] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--state-selected);
+}
+.nv-picker > :disabled { opacity: .6; cursor: not-allowed; }
+.nv-picker > svg {
+  position: absolute;
+  inset-inline-end: .75rem;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--text-muted);
+  pointer-events: none;
+  transition: rotate var(--nv-control) var(--nv-ease), color var(--nv-press);
+}
+.nv-picker > [aria-expanded=true] + svg { rotate: 180deg; color: var(--primary); }
+.nv-topbar-context .nv-picker > svg { inset-inline-end: 0; width: 14px; }
+.nv-topbar-context .nv-picker select { padding-inline-end: 1.125rem; }
+.nv-options {
+  transition: none;
+  position: fixed;
+  inset: auto;
+  z-index: 80;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .375rem;
+  border: 1px solid var(--border);
+  border-radius: .875rem;
+  background: var(--card-bg);
+  box-shadow: var(--shadow-medium);
+  color: var(--text-primary);
+  font-size: .875rem;
+  line-height: 1.4;
+  font-weight: 400;
+  text-align: left;
+}
+.nv-options-search {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: none;
+  color: var(--text-muted);
+  background: var(--surface-muted);
+  border-radius: .55rem;
+  border: 1px solid transparent;
+  padding-inline: .7rem;
+  margin-bottom: .25rem;
+}
+.nv-options-search:focus-within { background: var(--input-bg); border-color: var(--primary); }
+.nv-options-search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.625rem;
+  color: var(--text-primary);
+  outline: none;
+  font-size: inherit;
+}
+.nv-options-tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: .25rem;
+}
+.nv-options-tools button {
+  color: var(--primary);
+  font-weight: 600;
+  font-size: .8125rem;
+  padding: .375rem .5rem;
+  min-height: 2.75rem;
+  border-radius: .5rem;
+}
+.nv-options-tools button:last-child { color: var(--text-secondary); }
+.nv-options-tools button:enabled:hover { background: var(--state-hover); }
+.nv-options .nv-options-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  outline: none;
+  animation: none;
+}
+.nv-options-list:not(:empty) { min-height: 2.75rem; }
+.nv-options-list [role=option] {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  justify-content: space-between;
+  border-radius: .5625rem;
+  padding: .625rem .75rem;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color var(--nv-press), color var(--nv-press);
+}
+.nv-options-list [role=option] + [role=option] { margin-top: 2px; }
+.nv-options-list [aria-selected=true] { color: var(--primary); background: var(--state-selected); font-weight: 600; }
+.nv-options-list [aria-disabled=true] { cursor: not-allowed; opacity: .55; }
+@media (hover: hover) {
+  .nv-options-list [role=option]:not([aria-disabled]):hover { background: var(--state-hover); }
+  .nv-options-list [aria-selected=true]:hover { background: color-mix(in srgb, var(--primary) 16%, transparent); }
+}
+.nv-options-list [data-active] { outline: 1px solid var(--primary); outline-offset: -2px; }
+.nv-options-list svg { flex: none; opacity: 0; transform: scale(.8); transition: opacity var(--nv-press), transform var(--nv-control) var(--nv-ease); }
+.nv-options-list [aria-selected=true] svg { opacity: 1; transform: scale(1); }
+.nv-options p { flex: none; padding: .625rem .75rem; color: var(--text-secondary); font-size: .8125rem; }
+.nv-options p:last-child:not(:only-child) { border-top: 1px solid var(--border); margin-top: .25rem; }
+@media (max-width: 767px) {
+  .nv-options-search input { font-size: 1rem; }
+}
+@media (forced-colors: none) {
+  input:is([type=checkbox], [type=radio]) {
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    background: var(--input-bg);
+    border: 1.5px solid var(--input-border);
+    border-radius: .3125rem;
+    vertical-align: middle;
+  }
+  input[type=radio] { border-radius: 50%; }
+  input:is([type=checkbox], [type=radio]):enabled:hover { border-color: var(--primary); }
+  input:is([type=checkbox], [type=radio]):is(:checked, :indeterminate) {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+  input:is([type=checkbox], [type=radio])::before {
+    content: "";
+    background: var(--text-inverse);
+    width: .75rem;
+    height: .75rem;
+    clip-path: polygon(0 51%, 13% 38%, 39% 63%, 87% 12%, 100% 25%, 39% 89%);
+    transform: scale(0);
+    transition: transform var(--nv-press) var(--nv-ease);
+  }
+  input[type=radio]::before { clip-path: circle(32%); }
+  input[type=checkbox]:indeterminate::before { clip-path: inset(40% 8%); }
+  input:is([type=checkbox], [type=radio]):is(:checked, :indeterminate)::before { transform: scale(1); }
+  input:is([type=checkbox], [type=radio]):disabled { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nv-picker > svg, .nv-options-list [role=option], .nv-options-list svg,
+  input:is([type=checkbox], [type=radio])::before { transition: none; }
+}

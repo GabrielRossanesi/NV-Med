@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./interactions.css";
+@import "./selection.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

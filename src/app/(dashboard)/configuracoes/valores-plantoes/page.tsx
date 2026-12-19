@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
 import { useId, useState } from 'react';
@@ -116,22 +117,22 @@ function RateSettings({ organization, canEdit }: { organization: string; canEdit
       <form id={formId} className="space-y-4" onSubmit={save} aria-busy={busy}>
         <fieldset className="space-y-4" disabled={busy}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="nv-label">Unidade<select className="nv-input" value={draft.unit} onChange={event => setDraft({ ...draft, unit: event.target.value, sector: '' })}>
+            <label className="nv-label">Unidade<SingleSelect className="nv-input" value={draft.unit} onChange={event => setDraft({ ...draft, unit: event.target.value, sector: '' })}>
               <option value="">Todas as unidades</option>{companyUnits.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Posto<select className="nv-input" value={draft.sector} disabled={!draft.unit} onChange={event => setDraft({ ...draft, sector: event.target.value })}>
+            </SingleSelect></label>
+            <label className="nv-label">Posto<SingleSelect className="nv-input" value={draft.sector} disabled={!draft.unit} onChange={event => setDraft({ ...draft, sector: event.target.value })}>
               <option value="">Todos os postos</option>{companySectors.filter(item => item.unitId === draft.unit).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Especialidade<select className="nv-input" value={draft.specialty} onChange={event => setDraft({ ...draft, specialty: event.target.value })}>
+            </SingleSelect></label>
+            <label className="nv-label">Especialidade<SingleSelect className="nv-input" value={draft.specialty} onChange={event => setDraft({ ...draft, specialty: event.target.value })}>
               <option value="">Todas as especialidades</option>{specialties.map(item => <option key={item}>{item}</option>)}
-            </select></label>
-            <label className="nv-label">Turno<select className="nv-input" value={draft.turn} onChange={event => setDraft({ ...draft, turn: event.target.value as typeof draft.turn })}><option value="">Qualquer turno</option><option value="day">Diurno</option><option value="night">Noturno</option></select></label>
-            <label className="nv-label">Duração do plantão (horas)<select className="nv-input" value={draft.exactDuration ? 'exact' : 'any'} onChange={event => setDraft({ ...draft, exactDuration: event.target.value === 'exact' })}>
+            </SingleSelect></label>
+            <label className="nv-label">Turno<SingleSelect className="nv-input" value={draft.turn} onChange={event => setDraft({ ...draft, turn: event.target.value as typeof draft.turn })}><option value="">Qualquer turno</option><option value="day">Diurno</option><option value="night">Noturno</option></SingleSelect></label>
+            <label className="nv-label">Duração do plantão (horas)<SingleSelect className="nv-input" value={draft.exactDuration ? 'exact' : 'any'} onChange={event => setDraft({ ...draft, exactDuration: event.target.value === 'exact' })}>
               <option value="any">Qualquer duração</option><option value="exact">Duração específica</option>
-            </select></label>
-            <label className="nv-label">Modalidade assistencial<select className="nv-input" value={draft.type} onChange={event => setDraft({ ...draft, type: event.target.value as typeof draft.type })}>
+            </SingleSelect></label>
+            <label className="nv-label">Modalidade assistencial<SingleSelect className="nv-input" value={draft.type} onChange={event => setDraft({ ...draft, type: event.target.value as typeof draft.type })}>
               <option value="">Todas as modalidades</option>{Object.entries(shiftTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select></label>
+            </SingleSelect></label>
           </div>
           {draft.exactDuration && <fieldset className="grid grid-cols-2 gap-3" aria-label="Duração específica">
             <label className="nv-label">Horas<input className="nv-input" type="number" inputMode="numeric" min={0} max={24} step={1} required value={draft.hours} onChange={event => setDraft({ ...draft, hours: event.target.value })} /></label>

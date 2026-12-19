@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { BrandLogo } from '@/components/BrandLogo';
 
 import { useEffect, useRef, useState } from 'react';
@@ -84,12 +85,11 @@ export default function Header() {
             <p className="truncate text-[11px] font-medium text-text-muted">{currentUser.type === 'saas_admin' && !isSimulating ? 'Administração SaaS' : 'Operação médica'}</p>
             {canSwitch ? (
               <div className="relative flex min-w-0 items-center gap-0.5">
-                <select aria-label="Empresa ativa" value={activeOrganizationId} title={activeOrg?.name}
+                <SingleSelect aria-label="Empresa ativa" value={activeOrganizationId} title={activeOrg?.name}
                   onChange={event => { setActiveOrganizationId(event.target.value); router.refresh(); }}
                   className="min-h-6 min-w-0 max-w-full cursor-pointer appearance-none truncate rounded-sm pr-4 text-xs font-semibold text-text-primary sm:text-sm max-md:w-full">
                   {organizations.map(organization => <option key={organization.id} value={organization.id}>{organization.name}</option>)}
-                </select>
-                <ChevronDown size={13} aria-hidden="true" className="pointer-events-none absolute right-0 text-text-muted" />
+                </SingleSelect>
               </div>
             ) : <p title={activeOrg?.name} className="truncate text-xs font-semibold text-text-primary sm:text-sm">{activeOrg?.name || <BrandLogo variant="wordmark" size={60} />}</p>}
           </div>

@@ -20,12 +20,13 @@ const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
 const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
 const settlementOnly = process.env.NVMED_SETTLEMENT_BROWSER === '1';
+const selectionOnly = process.env.NVMED_SELECT_BROWSER === '1';
 const pricingOnly = process.env.NVMED_HOURLY_PRICING_BROWSER === '1';
 const today = coverageLocalDate(Date.now(), zone);
 const day = coverageLocalDate(Date.now() + 90 * 86_400_000, zone);
 const nextDay = coverageLocalDate(Date.parse(`${day}T12:00:00Z`) + 86_400_000, zone);
 const actorId = '55000000-0000-4000-8000-000000000001';
-const org = { id: 'fixture-org', name: 'Empresa de homologação', status: 'active', settings: { specialties: ['Cirurgia'] } };
+const org = { id: 'fixture-org', name: 'Empresa de homologação', status: 'active', settings: { specialties: ['Cirurgia'], requiredDocuments: [] } };
 const user = { id: actorId, email: 'coverage@example.invalid', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
 const staff = { id: 'staff', auth_user_id: actorId, name: 'Coordenação de plantões', email: user.email, type: 'tenant_user', organization_id: org.id, role: 'Diretor', status: 'active', additional_permissions: {} };
 const unit = { id: 'fixture-unit', organization_id: org.id, name: 'Hospital de homologação', status: 'active', type: 'hospital', time_zone: zone, specialties: ['Cirurgia'] };
@@ -92,6 +93,10 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (selectionOnly && name === 'nv_report_filtered_shifts') return send({rows:[],finance:false,attendance:false});
+    if (selectionOnly && name === 'nv_report_catalog') return send({
+      units:[unit], sectors:[{...sector,unitId:unit.id}], doctors, specialties:['Cirurgia'],
+    });
     if (settlementOnly && name === 'nv_settle_shifts') {
       const [payment] = args.entries;
       writes.push(payment);
@@ -163,7 +168,9 @@ const server = http.createServer(async (request, response) => {
     }
     return send([]);
   }
-  const data = ({ organizations:[org], user_accounts:[staff], doctors, units:[unit], sectors:[sector], nv_staff_shifts:rows })[name] || [];
+  const sectors = selectionOnly ? [sector, ...['Clínica médica','Pediatria','Cardiologia','UTI','Ortopedia','Neurologia','Pneumologia','Obstetrícia','Odontologia']
+    .map((name, i) => ({ ...sector, id: 'sector-' + i, name }))] : [sector];
+  const data = ({ organizations:[org], user_accounts:[staff], doctors, units:[unit], sectors, nv_staff_shifts:rows })[name] || [];
   return send(request.headers.accept?.includes('vnd.pgrst.object') ? data[0] ?? null : data);
 });
 
@@ -183,7 +190,7 @@ try {
     await new Promise(resolve => setTimeout(resolve,500));
   }
   browser = await chromium.launch({executablePath:process.env.NVMED_BROWSER_EXECUTABLE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true});
-  const context = await browser.newContext({viewport:{width:1440,height:1000}});
+  const context = await browser.newContext({viewport:{width:1440,height:1000}, hasTouch: selectionOnly});
   const encoded = value => Buffer.from(JSON.stringify(value)).toString('base64url');
   const expires = Math.floor(Date.now()/1000)+3600;
   const token = `${encoded({alg:'HS256',typ:'JWT'})}.${encoded({sub:actorId,exp:expires,role:'authenticated',aud:'authenticated'})}.localtest`;
@@ -193,7 +200,7 @@ try {
   page.on('pageerror', error => process.stderr.write(`${error.message}\n`));
   const native = [];
   page.on('dialog', dialog => { native.push(dialog.type()); void dialog.dismiss(); });
-  if (settlementOnly) await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
+  if (settlementOnly || selectionOnly) await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
   const panel = page.getByRole('region',{name:'Cobertura do posto'});
   const bar = panel.getByLabel('Barra de cobertura');
   const intervals = panel.getByRole('list',{name:'Intervalos do posto'});
@@ -235,7 +242,117 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
-  if (settlementOnly) {
+  if (selectionOnly) {
+    seed([part('primary','07:00','19:00','ana')]);
+    await load();
+    const sectors = page.getByRole('button',{name:/^Setores ·/});
+    const list = () => page.getByRole('listbox');
+    const menu = () => page.locator('.nv-options:not([inert])');
+    const checkBounds = async () => {
+      await list().waitFor();
+      await page.waitForTimeout(220);
+      const box = await menu().boundingBox();
+      const {width,height} = page.viewportSize();
+      assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,JSON.stringify(box));
+    };
+    for (const mobile of [false,true]) {
+      await page.setViewportSize(mobile ? {width:375,height:740} : {width:1440,height:1000});
+      await page.emulateMedia({reducedMotion:mobile?'reduce':'no-preference'});
+      await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),mobile);
+      if (mobile) await sectors.tap(); else await sectors.press('Enter');
+      await checkBounds();
+      const search = menu().getByRole('combobox');
+      await search.fill('sem resultado');
+      await menu().getByText('Nenhum resultado encontrado.').waitFor();
+      await search.fill('clinica');
+      await search.press('Enter');
+      await sectors.getByText('2 setores selecionados').waitFor();
+      await search.fill('');
+      await checkBounds();
+      assert.equal(await list().getByRole('option',{selected:true}).count(),2);
+      await capture(mobile?'mobile-dark':'desktop-light');
+      await menu().getByText('Selecionar todos').click();
+      await sectors.getByText('Todos os setores').waitFor();
+      await menu().getByText(/Inclui novos setores/).waitFor();
+      await menu().getByText('Limpar seleção').click();
+      await sectors.getByText('Selecione os setores').waitFor();
+      await list().getByText('Cirurgia geral').click();
+      await checkBounds();
+      await page.keyboard.press('Escape');
+      await list().waitFor({state:'hidden'});
+      assert.ok(await sectors.evaluate(el => el === document.activeElement));
+      await sectors.click();
+      await page.mouse.click(3,150);
+      await list().waitFor({state:'hidden'});
+      const field = page.getByRole('combobox',{name:'Unidade',exact:true}).first();
+      if (mobile) await field.tap(); else await field.click();
+      await checkBounds();
+      await list().getByText(unit.name).click();
+      await list().waitFor({state:'hidden'});
+      assert.equal(await field.inputValue(),unit.id);
+      checks.push(mobile?'Seleção no celular escuro e movimento reduzido':'Seleção no desktop claro');
+    }
+    await page.setViewportSize({width:1280,height:860});
+    await openRow();
+    await panel.getByRole('button',{name:'Substituir médico'}).click();
+    await doctorField.click();
+    await checkBounds();
+    await capture('modal-dark');
+    await page.keyboard.press('Escape');
+    await list().waitFor({state:'hidden'});
+    assert.ok(await doctorField.evaluate(el => el === document.activeElement && el.closest('dialog').open));
+    await doctorField.press('b');
+    await menu().getByRole('combobox').fill('bruno');
+    await page.keyboard.press('Enter');
+    await list().waitFor({state:'hidden'});
+    assert.equal(await doctorField.inputValue(),'bruno');
+    checks.push('Seleção dentro da ficha e retorno de foco');
+    // Leave the unsaved replacement draft in its tab, with the navigation guard intact.
+    page = await context.newPage();
+    page.setDefaultTimeout(15_000);
+    await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
+    await page.goto(pageUrl+'/financeiro');
+    const period = page.locator('#finance-filter-fields select').first();
+    await period.click();
+    await checkBounds();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    assert.equal(await period.inputValue(),'all');
+    assert.ok(await page.locator('#finance-filter-fields input').first().isDisabled());
+    checks.push('Período financeiro e referência desabilitada');
+    await page.goto(pageUrl+'/relatorios/plantoes');
+    const company = page.getByRole('combobox',{name:'Empresa',exact:true});
+    await company.click();
+    await checkBounds();
+    await list().getByText(org.name).click();
+    assert.equal(await company.inputValue(),org.id);
+    checks.push('Empresa no relatório de plantões');
+    await page.goto(pageUrl+'/unidades');
+    await page.getByRole('button',{name:'Nova Unidade',exact:true}).click();
+    await page.getByRole('button',{name:/^Especialidades ·/}).click();
+    await checkBounds();
+    await list().getByText('Cirurgia',{exact:true}).click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button',{name:/Especialidades · Todas as especialidades/}).waitFor();
+    checks.push('Especialidades no cadastro de unidade');
+    await page.goto(pageUrl+'/configuracoes/documentos');
+    await page.getByRole('button',{name:'Nova exigência',exact:true}).click();
+    const radio = page.getByRole('radio',{name:/Unidades específicas/});
+    await radio.check();
+    const required = page.getByRole('checkbox',{name:'Documento obrigatório'});
+    const previous = await required.isChecked();
+    await required.click();
+    assert.equal(await required.isChecked(),!previous);
+    for (const input of [radio, required]) assert.equal(await input.evaluate(el=>getComputedStyle(el).appearance),'none');
+    await capture('documentos');
+    await page.getByRole('button',{name:/^Unidades ·/}).click();
+    await checkBounds();
+    await list().getByText(unit.name).click();
+    await page.keyboard.press('Escape');
+    assert.ok(await radio.isChecked());
+    checks.push('Radio, checkbox independente e unidades na configuração de documentos');
+    assert.equal(writes.length,0);
+  } else if (settlementOnly) {
     seed([part('vacancy','07:00','10:00',null),part('primary','10:00','19:00','ana',{
       employment_type:'pj',employer_name:'Clínica de teste',payment_amount:1200,
       settlement:{version:'v1',state:'scheduled',balance:1200,paid:0,advance:true,released:true},
@@ -584,7 +701,7 @@ try {
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);
 } catch (error) {
-  if ((settlementOnly || pricingOnly) && page) {
+  if ((selectionOnly || settlementOnly || pricingOnly) && page) {
     await writeFile(path.join(output,'browser-error.txt'),await page.locator('body').ariaSnapshot());
   }
   throw error;

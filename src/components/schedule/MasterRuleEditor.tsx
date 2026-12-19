@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
 import Dialog from '@/components/Dialog';
@@ -80,15 +81,15 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
   return <Dialog title={rule ? 'Editar recorrência' : 'Cadastrar médico fixo'} size="lg" onClose={() => !busy && guard.transition(onClose)}>
     <form data-schedule-edit onSubmit={save} aria-busy={busy}><fieldset disabled={!guard.unlocked || busy} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="nv-label sm:col-span-2">Médico responsável<select className="nv-input" required disabled={Boolean(rule)} value={spec.doctor_id} onChange={e => setSpec({ ...spec, doctor_id: e.target.value })}>
+        <label className="nv-label sm:col-span-2">Médico responsável<SingleSelect className="nv-input" required disabled={Boolean(rule)} value={spec.doctor_id} onChange={e => setSpec({ ...spec, doctor_id: e.target.value })}>
           <option value="">Selecione o médico</option>{doctors.filter(d => d.organizationId === organization && (d.status === 'active' || d.id === spec.doctor_id)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-        </select></label>
-        <label className="nv-label">Unidade<select className="nv-input" required value={spec.unit_id} onChange={e => setSpec({ ...spec, unit_id: e.target.value, sector_id: '', specialty: '' })}>
+        </SingleSelect></label>
+        <label className="nv-label">Unidade<SingleSelect className="nv-input" required value={spec.unit_id} onChange={e => setSpec({ ...spec, unit_id: e.target.value, sector_id: '', specialty: '' })}>
           {units.filter(u => u.status === 'active').map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select></label>
-        <label className="nv-label">Setor<select className="nv-input" required value={spec.sector_id} onChange={e => { const s = sectors.find(s => s.id === e.target.value); setSpec({ ...spec, sector_id: e.target.value, specialty: s?.primarySpecialty || '' }); }}>
+        </SingleSelect></label>
+        <label className="nv-label">Setor<SingleSelect className="nv-input" required value={spec.sector_id} onChange={e => { const s = sectors.find(s => s.id === e.target.value); setSpec({ ...spec, sector_id: e.target.value, specialty: s?.primarySpecialty || '' }); }}>
           <option value="">Selecione o setor</option>{sectors.filter(s => s.unitId === spec.unit_id && s.status === 'active').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select></label>
+        </SingleSelect></label>
         <p className="text-xs text-text-muted sm:col-span-2">Especialidade do setor: <strong>{spec.specialty || 'Configure a especialidade principal antes de salvar.'}</strong></p>
         <label className="nv-label">Início<input className="nv-input" type="time" required value={spec.start_time} onChange={e => setSpec({ ...spec, start_time: e.target.value })}/></label>
         <label className="nv-label">Término<input className="nv-input" type="time" required value={spec.end_time} onChange={e => setSpec({ ...spec, end_time: e.target.value })}/></label>
@@ -110,9 +111,9 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
             <p className="text-xs text-text-secondary sm:col-span-3">O início e o término acima definem a alocação do médico fixo. Os trechos descobertos geram vagas com publicação pendente.</p>
           </div>}
         </fieldset>
-        <label className="nv-label">Frequência<select className="nv-input" value={spec.frequency === 'monthly' ? 'monthly' : String(spec.interval_weeks)} onChange={e => setSpec({ ...spec, frequency: e.target.value === 'monthly' ? 'monthly' : 'weeks', interval_weeks: e.target.value === 'monthly' ? 1 : Number(e.target.value) })}>
+        <label className="nv-label">Frequência<SingleSelect className="nv-input" value={spec.frequency === 'monthly' ? 'monthly' : String(spec.interval_weeks)} onChange={e => setSpec({ ...spec, frequency: e.target.value === 'monthly' ? 'monthly' : 'weeks', interval_weeks: e.target.value === 'monthly' ? 1 : Number(e.target.value) })}>
           <option value="1">Semanal</option><option value="2">Quinzenal</option><option value="monthly">Mensal</option>{spec.interval_weeks > 2 && <option value={spec.interval_weeks}>A cada {spec.interval_weeks} semanas</option>}
-        </select></label>
+        </SingleSelect></label>
         {spec.frequency === 'weeks' && <label className="nv-label">Intervalo em semanas<input className="nv-input" type="number" min={1} max={52} required value={spec.interval_weeks} onChange={e => setSpec({ ...spec, interval_weeks: Number(e.target.value) })}/></label>}
         <label className="nv-label">Primeiro dia da recorrência<input className="nv-input" type="date" required value={spec.start_date} onChange={e => setSpec({ ...spec, start_date: e.target.value })}/></label>
         <label className="nv-label">Data de referência<input className="nv-input" type="date" required max={spec.start_date} value={spec.anchor_date} onChange={e => setSpec({ ...spec, anchor_date: e.target.value })}/></label>
@@ -121,8 +122,8 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
       </div>
       <fieldset><legend className="nv-label">Dias da semana</legend><div className="mt-2 flex flex-wrap gap-3">{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((label, day) => <label key={day} className="flex min-h-10 items-center gap-1.5 text-sm"><input type="checkbox" checked={spec.weekdays.includes(day)} onChange={e => setSpec({ ...spec, weekdays: e.target.checked ? [...spec.weekdays, day] : spec.weekdays.filter(d => d !== day) })}/>{label}</label>)}</div></fieldset>
       <p className="text-xs leading-5 text-text-muted">{spec.frequency === 'monthly' ? 'O mês usa a mesma posição da semana da data de referência. Meses sem essa ocorrência são pulados.' : 'A alternância usa a semana da data de referência, inclusive na virada do mês e do ano.'}</p>
-      <div className="grid gap-4 sm:grid-cols-2"><label className="nv-label">Contratação<select className="nv-input" value={spec.employment_type} onChange={e => setSpec({ ...spec, employment_type: e.target.value as MasterDefinition['employment_type'] })}>{Object.entries(employmentLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-        <label className="nv-label">Modalidade do plantão<select className="nv-input" value={spec.type} onChange={e => setSpec({ ...spec, type: e.target.value as MasterDefinition['type'] })}><option value="onsite">Presencial</option><option value="oncall">Sobreaviso</option><option value="telemedicine">Telemedicina</option></select></label></div>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="nv-label">Contratação<SingleSelect className="nv-input" value={spec.employment_type} onChange={e => setSpec({ ...spec, employment_type: e.target.value as MasterDefinition['employment_type'] })}>{Object.entries(employmentLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</SingleSelect></label>
+        <label className="nv-label">Modalidade do plantão<SingleSelect className="nv-input" value={spec.type} onChange={e => setSpec({ ...spec, type: e.target.value as MasterDefinition['type'] })}><option value="onsite">Presencial</option><option value="oncall">Sobreaviso</option><option value="telemedicine">Telemedicina</option></SingleSelect></label></div>
       {spec.employment_type === 'pj' && <>
         <label className="nv-label">Empresa PJ<input className="nv-input" required maxLength={150} value={spec.employer_name || ''} onChange={e => setSpec({ ...spec, employer_name: e.target.value })}/></label>
         {canFinance ? <ShiftAgreementFields draft={effectiveAgreement} onChange={setAgreement} rate={rate} minutes={minutes} /> : <p role="alert" className="text-sm text-warning">A criação ou revisão de recorrências PJ exige edição financeira.</p>}

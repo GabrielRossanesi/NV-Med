@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { activeDirectoryFilters, directoryFilterLabels, type DirectoryFilter, type DirectoryFilters, type DirectoryResult } from '@/lib/doctorDirectory';
@@ -21,9 +22,9 @@ export default function DoctorDirectoryFilters({ filters, data, onChange, onSear
   const active = activeDirectoryFilters(filters);
   const advancedCount = active.filter(key => advancedKeys.includes(key)).length;
   const select = (key: DirectoryFilter, title: string, options: [string, string][]) => <div className="min-w-0"><label htmlFor={`directory-filter-${key}`} className="nv-label">{title}</label>
-    <select id={`directory-filter-${key}`} className="nv-input w-full min-w-0 pr-8" value={filters[key]} disabled={disabled} onChange={event => onChange(key, event.target.value)}>
+    <SingleSelect id={`directory-filter-${key}`} className="nv-input w-full min-w-0 pr-8" value={filters[key]} disabled={disabled} onChange={event => onChange(key, event.target.value)}>
       {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select>
+    </SingleSelect>
   </div>;
   return <section aria-label="Filtros de médicos" className="space-y-3 rounded-xl border border-card-border bg-card-bg p-4">
     <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(17rem,2fr)_minmax(13rem,1fr)_minmax(10rem,1fr)]">

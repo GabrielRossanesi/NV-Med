@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import { accountHomeOptions, canReceiveAccountApplications, type AccountPreferences } from '@/lib/account';
@@ -50,19 +51,19 @@ export default function AccountPreferencesPanel({ user }: { user: UserAccount })
     <AccountSection id="aparencia" title="Aparência">
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="nv-label">Tema
-          <select className="nv-input" value={current.theme} disabled={saving} onChange={event => update('theme', event.target.value as AccountPreferences['theme'])}>
+          <SingleSelect className="nv-input" value={current.theme} disabled={saving} onChange={event => update('theme', event.target.value as AccountPreferences['theme'])}>
             <option value="light">Claro</option><option value="dark">Escuro</option><option value="system">Do sistema</option>
-          </select>
+          </SingleSelect>
         </label>
         <label className="nv-label">Menu lateral
-          <select className="nv-input" value={String(current.sidebarCollapsed)} disabled={saving} onChange={event => update('sidebarCollapsed', event.target.value === 'true')}>
+          <SingleSelect className="nv-input" value={String(current.sidebarCollapsed)} disabled={saving} onChange={event => update('sidebarCollapsed', event.target.value === 'true')}>
             <option value="false">Expandido</option><option value="true">Recolhido</option>
-          </select>
+          </SingleSelect>
         </label>
         <label className="nv-label">Densidade visual
-          <select className="nv-input" value={current.density} disabled={saving} onChange={event => update('density', event.target.value as AccountPreferences['density'])}>
+          <SingleSelect className="nv-input" value={current.density} disabled={saving} onChange={event => update('density', event.target.value as AccountPreferences['density'])}>
             <option value="comfortable">Confortável</option><option value="compact">Compacta</option>
-          </select>
+          </SingleSelect>
         </label>
       </div>
     </AccountSection>
@@ -70,15 +71,15 @@ export default function AccountPreferencesPanel({ user }: { user: UserAccount })
     {(options.length > 0 || canSeeSchedule) && <AccountSection id="experiencia" title="Experiência de uso">
       <div className="grid gap-4 sm:grid-cols-2">
         {canSeeSchedule && <label className="nv-label">Visualização inicial da escala
-          <select className="nv-input" value={current.scheduleView} disabled={saving} onChange={event => update('scheduleView', event.target.value as AccountPreferences['scheduleView'])}>
+          <SingleSelect className="nv-input" value={current.scheduleView} disabled={saving} onChange={event => update('scheduleView', event.target.value as AccountPreferences['scheduleView'])}>
             <option value="calendar">Calendário</option><option value="list">Lista</option>
-          </select>
+          </SingleSelect>
         </label>}
         {options.length > 0 && <label className="nv-label">Página inicial após o login
-          <select className="nv-input" value={current.homePage} disabled={saving} onChange={event => update('homePage', event.target.value as AccountPreferences['homePage'])}>
+          <SingleSelect className="nv-input" value={current.homePage} disabled={saving} onChange={event => update('homePage', event.target.value as AccountPreferences['homePage'])}>
             <option value="">Padrão do NV Med</option>
             {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
+          </SingleSelect>
         </label>}
       </div>
     </AccountSection>}

@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import Image from 'next/image';
@@ -199,9 +200,9 @@ export default function ProfileMfa({ status, error, refresh }: ReturnType<typeof
             unoptimized className="max-w-full rounded bg-white p-2" />
         </>}
         {!enrollment && totp.length > 1 && <label className="nv-label">Autenticador
-          <select className="nv-input" value={factorId} disabled={busy} onChange={event => { setSelection(event.target.value); setCode(''); }}>
+          <SingleSelect className="nv-input" value={factorId} disabled={busy} onChange={event => { setSelection(event.target.value); setCode(''); }}>
             {totp.map((factor, index) => <option key={factor.id} value={factor.id}>{factorName(factor, index)}</option>)}
-          </select>
+          </SingleSelect>
         </label>}
         <label className="nv-label">Código de seis dígitos
           <input className="nv-input" value={code} disabled={busy} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}

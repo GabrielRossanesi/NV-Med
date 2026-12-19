@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
 import Link from 'next/link';
@@ -74,8 +75,8 @@ export default function DoctorAbsenceManager({ organization, doctors, data, doct
     {editor && <Dialog title={editor.cancelling ? 'Revisar cancelamento de ausência' : editor.previous ? 'Editar ausência' : 'Registrar ausência'} size="lg" onClose={() => !busy && guard.transition(() => setEditor(null))}>
       <form data-schedule-edit onSubmit={review} aria-busy={busy}><fieldset disabled={!guard.unlocked || busy} className="space-y-5">
         <fieldset disabled={busy || editor.cancelling} className="grid gap-4 sm:grid-cols-2">
-          <label className="nv-label sm:col-span-2">Médico<select className="nv-input" required disabled={Boolean(doctorId || editor.previous)} value={draft.doctor_id || ''} onChange={e => change({ doctor_id: e.target.value })}><option value="">Selecione o médico fixo</option>{doctors.filter(d => fixedDoctors.has(d.id)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-          <label className="nv-label">Tipo<select className="nv-input" value={draft.kind} onChange={e => change({ kind: e.target.value as DoctorAbsence['kind'] })}>{Object.entries(absenceKindLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="nv-label sm:col-span-2">Médico<SingleSelect className="nv-input" required disabled={Boolean(doctorId || editor.previous)} value={draft.doctor_id || ''} onChange={e => change({ doctor_id: e.target.value })}><option value="">Selecione o médico fixo</option>{doctors.filter(d => fixedDoctors.has(d.id)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</SingleSelect></label>
+          <label className="nv-label">Tipo<SingleSelect className="nv-input" value={draft.kind} onChange={e => change({ kind: e.target.value as DoctorAbsence['kind'] })}>{Object.entries(absenceKindLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</SingleSelect></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!draft.start_time} onChange={e => change({ start_time: e.target.checked ? null : '07:00', end_time: e.target.checked ? null : '19:00' })}/>Período integral</label>
           <label className="nv-label">Data inicial<input className="nv-input" type="date" required value={draft.start_date || ''} onChange={e => change({ start_date: e.target.value })}/></label>
           <label className="nv-label">Data final<input className="nv-input" type="date" required min={draft.start_date} value={draft.end_date || ''} onChange={e => change({ end_date: e.target.value })}/></label>

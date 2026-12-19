@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import type { ReactNode } from 'react';
 import type { Doctor } from '@/types';
 import { doctorContractModelLabels } from '@/lib/doctorProfile';
@@ -41,9 +42,9 @@ export default function DoctorProfileFields({ initial = {}, specialties, editing
     </ProfileGroup>
     <ProfileGroup title="Identificação profissional">
       <label className="nv-label">CRM<input name="crm" className="nv-input" defaultValue={initial.crm} readOnly={own} required={!editing} maxLength={12} inputMode="numeric"/></label>
-      <label className="nv-label">UF do CRM<select name="crmUf" className="nv-input" defaultValue={initial.crmUf || 'SP'} disabled={own}>{crmStates.map(uf => <option key={uf}>{uf}</option>)}</select></label>
+      <label className="nv-label">UF do CRM<SingleSelect name="crmUf" className="nv-input" defaultValue={initial.crmUf || 'SP'} disabled={own}>{crmStates.map(uf => <option key={uf}>{uf}</option>)}</SingleSelect></label>
       <label className="nv-label">RQE<input name="rqe" className="nv-input" defaultValue={initial.rqe} readOnly={own} maxLength={20} inputMode="numeric"/></label>
-      <label className="nv-label">Especialidade principal<select name="specialty" className="nv-input" defaultValue={initial.specialty || options[0]} disabled={own} required={!editing}>{options.map(s => <option key={s}>{s}</option>)}</select></label>
+      <label className="nv-label">Especialidade principal<SingleSelect name="specialty" className="nv-input" defaultValue={initial.specialty || options[0]} disabled={own} required={!editing}>{options.map(s => <option key={s}>{s}</option>)}</SingleSelect></label>
       {professionalDetails}
     </ProfileGroup>
     {personal && <ProfileGroup title="Contatos">
@@ -61,8 +62,8 @@ export default function DoctorProfileFields({ initial = {}, specialties, editing
       <DoctorAddressFields initialAddress={initial.address} required={!editing}/>
     </ProfileGroup>}
     {!own && <ProfileGroup title="Contratação">
-      <label className="nv-label">Modelo de contratação<select name="contractModel" className="nv-input" defaultValue={initial.contractModel || 'pf'}>{Object.entries(doctorContractModelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-      <label className="nv-label">Status do cadastro<select name="status" className="nv-input" defaultValue={initial.status || 'active'}><option value="active">Ativo</option><option value="pending">Pendente</option><option value="inactive">Inativo</option></select></label>
+      <label className="nv-label">Modelo de contratação<SingleSelect name="contractModel" className="nv-input" defaultValue={initial.contractModel || 'pf'}>{Object.entries(doctorContractModelLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SingleSelect></label>
+      <label className="nv-label">Status do cadastro<SingleSelect name="status" className="nv-input" defaultValue={initial.status || 'active'}><option value="active">Ativo</option><option value="pending">Pendente</option><option value="inactive">Inativo</option></SingleSelect></label>
       <label className="flex min-h-11 items-center gap-3 text-sm sm:col-span-2"><input name="contractSigned" type="checkbox" defaultChecked={initial.contractSigned}/>Contrato já assinado</label>
     </ProfileGroup>}
   </div>;

@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
@@ -138,10 +139,10 @@ export default function BillingActionDialog({ action, catalog, organization, mon
                 <input className="nv-input" type="number" min={0} max={2880} name={input.id} required defaultValue={input.value ?? undefined}/>
               </label>)}
           </div>
-          {!shift.contract_id && <label className="nv-label">Regra vigente<select name="rate" className="nv-input" required defaultValue="">
+          {!shift.contract_id && <label className="nv-label">Regra vigente<SingleSelect name="rate" className="nv-input" required defaultValue="">
             <option value="">Confirme a regra</option>{catalog.rates?.filter(rate => rate.id === shift.suggested_rate).map(rate =>
               <option key={rate.id} value={rate.id}>{catalog.contracts.find(contract => contract.id === rate.contract_id)?.name} · desde {financialDate(rate.valid_from)}</option>)}
-          </select></label>}
+          </SingleSelect></label>}
           {can('rates_edit') && <details className="rounded-lg border border-border p-3">
             <summary className="cursor-pointer text-sm">Valores excepcionais por hora</summary>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">

@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useResultsMotion } from '@/components/useResultsMotion';
 import AsyncButton from '@/components/AsyncButton';
 import Link from 'next/link';
@@ -270,23 +271,23 @@ function FinancePageContent({ params }: { params: URLSearchParams }) {
           </button>
           <div id="finance-filter-fields" className={filtersOpen ? 'min-w-0 max-md:mt-2' : 'hidden min-w-0 md:block'}>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-6">
-              <label className="nv-label">Período<select className="nv-input" value={periodMode} onChange={event => setPeriodMode(event.target.value as PeriodMode)}><option value="week">Semanal</option><option value="month">Mensal</option><option value="all">Todos os períodos</option></select></label>
+              <label className="nv-label">Período<SingleSelect className="nv-input" value={periodMode} onChange={event => setPeriodMode(event.target.value as PeriodMode)}><option value="week">Semanal</option><option value="month">Mensal</option><option value="all">Todos os períodos</option></SingleSelect></label>
               <label className="nv-label">Referência<input className="nv-input" disabled={periodMode === 'all'} type={periodMode === 'week' ? 'date' : 'month'} value={periodMode === 'week' ? reference : reference.slice(0, 7)} onChange={event => setReference(periodMode === 'week' ? event.target.value : `${event.target.value}-01`)}/></label>
-              <label className="nv-label">Unidade<select className="nv-input" value={unitId} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}><option value="">Todas</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></label>
-              <label className="nv-label">Setor<select className="nv-input" value={sectorId} onChange={event => setSectorId(event.target.value)}><option value="">Todos</option>{visibleSectors.map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}</select></label>
-              <label className="nv-label">Especialidade<select className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}><option value="">Todas</option>{specialties.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
+              <label className="nv-label">Unidade<SingleSelect className="nv-input" value={unitId} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}><option value="">Todas</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SingleSelect></label>
+              <label className="nv-label">Setor<SingleSelect className="nv-input" value={sectorId} onChange={event => setSectorId(event.target.value)}><option value="">Todos</option>{visibleSectors.map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}</SingleSelect></label>
+              <label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}><option value="">Todas</option>{specialties.map(item => <option key={item} value={item}>{item}</option>)}</SingleSelect></label>
               <button type="button" className="nv-button-secondary self-end" onClick={resetFilters}><RotateCcw size={15}/>Limpar filtros</button>
             </div>
             <div className="mt-3 grid gap-3 border-t border-border pt-3 sm:grid-cols-3">
-              <label className="nv-label">Médico<select className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}>
+              <label className="nv-label">Médico<SingleSelect className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}>
                 <option value="">Todos</option>{doctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select></label>
-              <label className="nv-label">Regime de pagamento<select className="nv-input" value={frequency} onChange={event => setFrequency(event.target.value as PaymentFrequency | '')}><option value="">À vista e mensal</option>{Object.entries(paymentFrequencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <label className="nv-label">Situação<select className="nv-input" value={paymentStatus} onChange={event => setPaymentStatus(event.target.value as PaymentFilter)}>
+              </SingleSelect></label>
+              <label className="nv-label">Regime de pagamento<SingleSelect className="nv-input" value={frequency} onChange={event => setFrequency(event.target.value as PaymentFrequency | '')}><option value="">À vista e mensal</option>{Object.entries(paymentFrequencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SingleSelect></label>
+              <label className="nv-label">Situação<SingleSelect className="nv-input" value={paymentStatus} onChange={event => setPaymentStatus(event.target.value as PaymentFilter)}>
                 <option value="">Todos os pagamentos ativos</option>
                 <option value="unpaid">Com saldo pendente</option>
                 {Object.entries(financeStateLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select></label>
+              </SingleSelect></label>
             </div>
           </div>
         </section>

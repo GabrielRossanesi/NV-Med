@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -42,9 +43,9 @@ function Regularize({ segment, onSaved }: { segment: Segment; onSaved(): void })
     <summary className="min-h-10 cursor-pointer text-sm font-semibold text-primary">Regularizar presença</summary>
     <form className="space-y-3" onSubmit={event => void save(event)}>
       <p className="text-xs text-text-secondary">{segment.doctor} · {segment.details.time_zone}</p>
-      <label className="nv-label">Registro<select className="nv-input" value={kind} onChange={event => setKind(event.target.value as AttendanceKind)}>
+      <label className="nv-label">Registro<SingleSelect className="nv-input" value={kind} onChange={event => setKind(event.target.value as AttendanceKind)}>
         <option value="check_in">Check-in</option><option value="check_out">Check-out</option>
-      </select></label>
+      </SingleSelect></label>
       <label className="nv-label">Data e horário efetivos<input className="nv-input" name="time" type="datetime-local" required/></label>
       <label className="nv-label">Justificativa<textarea className="nv-input" name="note" rows={3} required minLength={10} maxLength={1000}/></label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

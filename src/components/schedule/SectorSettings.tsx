@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useState } from 'react';
 import { canPerformAction, canViewPermission } from '@/lib/permissions';
 import { useStore } from '@/store/useStore';
@@ -20,7 +21,7 @@ export default function SectorSettings() {
       <p className="mt-1 text-sm text-text-muted">Configure a especialidade principal de cada setor por unidade.</p></div>
       {canPerformAction(store.currentUser, 'unidades', 'create') && <button className="nv-button" disabled={!units.some(item => item.status === 'active')}
         onClick={() => setEditing({ unitId: units.find(item => item.id === unitId && item.status === 'active')?.id || units.find(item => item.status === 'active')?.id || '' })}>Novo setor</button>}</div>
-    <label className="nv-label mt-4">Unidade<select className="nv-input" value={unitId} onChange={event => setUnitId(event.target.value)}><option value="">Todas as unidades</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+    <label className="nv-label mt-4">Unidade<SingleSelect className="nv-input" value={unitId} onChange={event => setUnitId(event.target.value)}><option value="">Todas as unidades</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label>
     {!sectors.length ? <p className="mt-4 text-sm text-text-muted">Nenhum setor cadastrado para esta seleção.</p> : <ul className="mt-4 divide-y divide-border">
       {sectors.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
         <div className="min-w-0"><p className="break-words text-sm font-semibold">{item.name} <span className="font-normal text-text-muted">· {item.status === 'active' ? 'Ativo' : 'Inativo'}</span></p>

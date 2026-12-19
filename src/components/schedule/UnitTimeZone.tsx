@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
 import { createClient } from '@/lib/supabase/client';
@@ -59,10 +60,10 @@ export default function UnitTimeZone({ unit, editable }: { unit: Unit; editable:
     {draft && <Dialog title="Fuso horário da unidade" closeDisabled={busy} onClose={() => { if (!busy) setDraft(undefined); }}>
       <form className="space-y-4" onSubmit={save}>
         <p className="text-sm text-text-secondary">O novo fuso será usado nos plantões cadastrados após a alteração.</p>
-        <label className="nv-label">Fuso horário<select className="nv-input" value={draft} onChange={event => setDraft(event.target.value)}>
+        <label className="nv-label">Fuso horário<SingleSelect className="nv-input" value={draft} onChange={event => setDraft(event.target.value)}>
           {!zones[value] && <option value={value}>{value}</option>}
           {Object.entries(zones).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
+        </SingleSelect></label>
         {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
         <button className="nv-button" disabled={busy || draft === value}>Salvar fuso</button>
       </form>

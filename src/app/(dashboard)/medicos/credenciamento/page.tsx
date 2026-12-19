@@ -1,5 +1,6 @@
 'use client';
 
+import { MultiSelect, SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
@@ -52,15 +53,18 @@ function Decision({ request, organization, onClose, onSaved }: { request: Reques
     <a className="my-4 inline-block text-sm font-semibold text-primary underline" href={'/documentos/' + request.id}>Consultar documentos</a>
     {canViewPermission(actor, 'dados_bancarios') && <DoctorBankingPanel key={request.id} doctor={request.id}/>}
     <form onSubmit={review} className="mt-4 space-y-4">
-      <label className="nv-label">Decisão<select className="nv-input" value={decision} onChange={event => setDecision(event.target.value)}>
+      <label className="nv-label">Decisão<SingleSelect className="nv-input" value={decision} onChange={event => setDecision(event.target.value)}>
         <option value="approved">Aprovar cadastro</option><option value="correction_requested">Solicitar correções</option><option value="rejected">Rejeitar cadastro</option>
-      </select></label>
+      </SingleSelect></label>
       {decision === 'approved' && <>
         <fieldset className="space-y-2"><legend className="nv-label">Especialidades autorizadas</legend>
-          {request.specialties.map(item => <label key={item} className="flex items-center gap-2 text-sm"><input type="checkbox" name="specialties" value={item}/>{item}</label>)}
+          <MultiSelect label="Especialidades" placeholder="Selecione as especialidades" allLabel="Todas as especialidades"
+            singular="especialidade selecionada" plural="especialidades selecionadas" name="specialties" options={request.specialties}/>
         </fieldset>
         <fieldset className="space-y-2"><legend className="nv-label">Unidades autorizadas</legend>
-          {units.map(item => <label key={item.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="units" value={item.id} defaultChecked={request.units?.includes(item.id)}/>{item.name}</label>)}
+          <MultiSelect label="Unidades" placeholder="Selecione as unidades" allLabel="Todas as unidades"
+            singular="unidade selecionada" plural="unidades selecionadas" name="units"
+            options={units.map(item => ({ value: item.id, label: item.name }))} defaultValue={request.units}/>
         </fieldset>
       </>}
       <label className="nv-label">Justificativa<textarea className="nv-input" name="note" maxLength={1000} rows={3} required={decision !== 'approved'}/></label>

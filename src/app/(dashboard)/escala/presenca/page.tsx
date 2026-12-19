@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
 import { useConfirmation } from '@/components/ConfirmationProvider';
@@ -70,7 +71,7 @@ function Queue({ organization }: { organization: string }) {
       <p className="text-sm text-text-muted">{item.source === 'gps' ? item.geofence_required === false ? 'Saída sem validação geográfica' : 'Localização declarada' : 'Solicitação manual'} · {attendanceTime(item.at,item.zone)}</p>
       <p className="whitespace-pre-wrap text-sm">{item.reason}</p>
       <form onSubmit={event => void review(event, item)} className="space-y-3">
-        <label className="nv-label">Decisão<select className="nv-input" name="decision"><option value="approve">Aprovar</option><option value="reject">Rejeitar</option></select></label>
+        <label className="nv-label">Decisão<SingleSelect className="nv-input" name="decision"><option value="approve">Aprovar</option><option value="reject">Rejeitar</option></SingleSelect></label>
         {item.source !== 'gps' && <label className="nv-label">Data e horário efetivos<input name="effective" className="nv-input" type="datetime-local"/>
           <span className="text-xs font-normal text-text-muted">Obrigatório para aprovar. Use o horário da unidade.</span></label>}
         <label className="nv-label">Justificativa<textarea className="nv-input" name="note" required minLength={10} maxLength={1000} rows={2}/>

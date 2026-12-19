@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -1070,7 +1071,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     onSelectSectors={value => editGuard.transition(() => { setSectorSelection(value); setDoctorId(''); setSpecialty(''); setFocusedTurn(null); })}/>;
   if (!scopeReady) return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3"><h1 className="nv-page-title">Escala médica</h1><ScheduleEditControl/></header>
-    {scopePicker}
+    <div>{scopePicker}</div>
   </div>;
 
   if(canViewPermission(store.currentUser,'escala')&&!overview.documents.data)return <div className="nv-panel space-y-3 p-5"><p role={overview.documents.error?'alert':'status'}>{overview.documents.error||'Consultando pendências documentais…'}</p>{overview.documents.error&&<button className="nv-button-secondary" onClick={overview.reload}>Tentar novamente</button>}</div>;
@@ -1130,15 +1131,15 @@ function Schedule({ params }: { params: URLSearchParams }) {
         </div>}
       </div>
     {showFinance && <div className="grid gap-3 rounded-xl border border-border bg-card-bg p-3 sm:grid-cols-3">
-      <label className="nv-label">Médico<select className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}>
+      <label className="nv-label">Médico<SingleSelect className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}>
         <option value="">Todos</option>{visibleDoctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-      </select></label>
-      <label className="nv-label">Modalidade<select className="nv-input" value={financialMode} onChange={event => setFinancialMode(event.target.value)}>
+      </SingleSelect></label>
+      <label className="nv-label">Modalidade<SingleSelect className="nv-input" value={financialMode} onChange={event => setFinancialMode(event.target.value)}>
         <option value="">Todas</option>{Object.entries(paymentFrequencyLabels).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-      </select></label>
-      <label className="nv-label">Situação financeira<select className="nv-input" value={financialState} onChange={event => setFinancialState(event.target.value)}>
+      </SingleSelect></label>
+      <label className="nv-label">Situação financeira<SingleSelect className="nv-input" value={financialState} onChange={event => setFinancialState(event.target.value)}>
         <option value="">Todas</option>{Object.entries(financeStateLabels).filter(([id]) => !['unassigned','cancelled'].includes(id)).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
-      </select></label>
+      </SingleSelect></label>
     </div>}
     {view === 'list' ? <div id="plantao" tabIndex={-1} className="space-y-3">
       {requestedShiftId && <Link className="nv-button-secondary" href={'/escala?' + new URLSearchParams({ date, unitId, sectorId })}>Voltar para a escala do dia</Link>}
@@ -1182,8 +1183,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
       onHistory={canPerformAction(store.currentUser, 'escala', 'history') ? id => setHistoryTarget({ shiftId: id }) : undefined}
     />}
     </div>
-    <details className="rounded-lg border border-border bg-card-bg px-4 py-3 text-sm"><summary className="cursor-pointer font-medium text-text-secondary">Filtros avançados{filtersActive ? ' · ativos' : ''}</summary><div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3"><label className="nv-label">Modalidade de contratação<select className="nv-input" value={employment} onChange={event => setEmployment(event.target.value as EmploymentType | '')}><option value="">Todos</option>{Object.entries(employmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="nv-label">Especialidade<select className="nv-input" value={specialty} onChange={event => { setSpecialty(event.target.value); setDoctorId(''); }}><option value="">Todas</option>{[...new Set([...sectors.flatMap(item => item.specialties), ...doctors.map(item => item.specialty)])].filter(Boolean).sort().map(item => <option key={item} value={item}>{item}</option>)}</select></label><label className="nv-label">Médico<select className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}><option value="">Todos</option>{visibleDoctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="nv-label">Turno<select className="nv-input" value={periodKind} onChange={event => setPeriodKind(event.target.value as CoveragePeriodKind | '')}><option value="">Todos</option><option value="day">Diurno</option><option value="night">Noturno</option></select></label><label className="nv-label">Documentação<select className="nv-input" value={documentFilter} onChange={event => setDocumentFilter(event.target.value as 'all' | 'regular' | 'pending')}><option value="all">Todas</option><option value="regular">Regular</option><option value="pending">Pendente</option></select></label>
-      <label className="nv-label">Situação do plantão<select className="nv-input" value={statusFilter} onChange={event => {
+    <details className="rounded-lg border border-border bg-card-bg px-4 py-3 text-sm"><summary className="cursor-pointer font-medium text-text-secondary">Filtros avançados{filtersActive ? ' · ativos' : ''}</summary><div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3"><label className="nv-label">Modalidade de contratação<SingleSelect className="nv-input" value={employment} onChange={event => setEmployment(event.target.value as EmploymentType | '')}><option value="">Todos</option>{Object.entries(employmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SingleSelect></label><label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => { setSpecialty(event.target.value); setDoctorId(''); }}><option value="">Todas</option>{[...new Set([...sectors.flatMap(item => item.specialties), ...doctors.map(item => item.specialty)])].filter(Boolean).sort().map(item => <option key={item} value={item}>{item}</option>)}</SingleSelect></label><label className="nv-label">Médico<SingleSelect className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}><option value="">Todos</option>{visibleDoctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label><label className="nv-label">Turno<SingleSelect className="nv-input" value={periodKind} onChange={event => setPeriodKind(event.target.value as CoveragePeriodKind | '')}><option value="">Todos</option><option value="day">Diurno</option><option value="night">Noturno</option></SingleSelect></label><label className="nv-label">Documentação<SingleSelect className="nv-input" value={documentFilter} onChange={event => setDocumentFilter(event.target.value as 'all' | 'regular' | 'pending')}><option value="all">Todas</option><option value="regular">Regular</option><option value="pending">Pendente</option></SingleSelect></label>
+      <label className="nv-label">Situação do plantão<SingleSelect className="nv-input" value={statusFilter} onChange={event => {
       const value = event.target.value as typeof statusFilter;
       setStatusFilter(value);
       setCoverageFilter('all');
@@ -1191,7 +1192,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     }}>
       <option value="all">Todos os plantões ativos</option><option value="exchange">Troca solicitada</option>
       {Object.entries({ ...statusLabels, ...vacancyLabels }).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-    </select></label>
+    </SingleSelect></label>
       {myDoctor && <label className="flex min-h-10 items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={doctorId === myDoctor.id} onChange={event => setDoctorId(event.target.checked ? myDoctor.id : '')}/>Minhas escalas</label>}</div>
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-2" role="group" aria-label="Tipo de plantão">
         <span className="mr-1 text-xs text-text-muted" aria-hidden="true">Tipo de plantão</span>
@@ -1415,36 +1416,36 @@ function Schedule({ params }: { params: URLSearchParams }) {
           <div hidden={Boolean(coverageEditor)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="nv-label min-w-0">Unidade
-              <select className="nv-input" required value={form.unitId} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormUnit(event.target.value)}>
+              <SingleSelect className="nv-input" required value={form.unitId} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormUnit(event.target.value)}>
                 <option value="">Selecione</option>{form.unitId && !formUnit && <option value={form.unitId}>{store.units.find(item => item.id === form.unitId)?.name || form.unitId}</option>}
                 {units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
-              </select>
+              </SingleSelect>
             </label>
             <div className="min-w-0">
               <label className="nv-label">Setor
-                <select className="nv-input" required={form.coverageMode !== 'adhoc'} value={form.sectorId || ''} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormSector(event.target.value)}>
+                <SingleSelect className="nv-input" required={form.coverageMode !== 'adhoc'} value={form.sectorId || ''} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormSector(event.target.value)}>
                   <option value="">{form.coverageMode === 'adhoc' ? 'Sem setor' : 'Selecione'}</option>
                   {form.sectorId && !formSector && <option value={form.sectorId}>{form.sector || 'Setor registrado'}</option>}
                   {formSectors.map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}
-                </select>
+                </SingleSelect>
               </label>
             </div>
             {formSector ? <p className="text-xs text-text-secondary sm:col-span-2">{form.specialty || 'Setor sem especialidade principal.'}
               {!formSector.primarySpecialty && canEditPermission(store.currentUser, 'unidades') && <Link className="ms-2 text-primary underline"
                 href={canViewPermission(store.currentUser, 'configuracoes') ? '/configuracoes#setores-especialidades' : `/unidades/${form.unitId}`}>Configurar especialidade</Link>}
             </p> : <label className="nv-label sm:col-span-2">Especialidade
-              <select className="nv-input" required value={form.specialty || ''} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormSpecialty(event.target.value)}>
+              <SingleSelect className="nv-input" required value={form.specialty || ''} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormSpecialty(event.target.value)}>
                 <option value="">Selecione</option>
                 {form.specialty && !formSpecialties.includes(form.specialty) && <option value={form.specialty}>{form.specialty}</option>}
                 {formSpecialties.map(item => <option key={item} value={item}>{item}</option>)}
-              </select>
+              </SingleSelect>
             </label>}
           </div>
           <div className="grid grid-cols-2 gap-3">
             {!form.id && formPeriods.length > 1 ? <label className="nv-label min-w-0">Período
-              <select className="nv-input" value={coverageKind} onChange={event => chooseCoverage(event.target.value as CoveragePeriodKind)}>
+              <SingleSelect className="nv-input" value={coverageKind} onChange={event => chooseCoverage(event.target.value as CoveragePeriodKind)}>
                 {formPeriods.map(period => <option key={period.kind} value={period.kind}>{coveragePeriodLabel(period.kind)}</option>)}
-              </select>
+              </SingleSelect>
             </label> : <div className="min-w-0">
               <span className="nv-label">Período</span>
               <p className="mt-2 flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium">
@@ -1463,11 +1464,11 @@ function Schedule({ params }: { params: URLSearchParams }) {
           </div>
           {simpleEditor && splitEditorOpen && <p className="text-sm">O posto está coberto. Divida o horário para incluir outro médico.</p>}
           {coverageEditor && !simpleEditor && <h3 ref={coverageEditorHeading} tabIndex={-1} className="text-sm font-semibold outline-none">{form.doctorId ? 'Editar alocação' : 'Editar intervalo'}</h3>}
-          <label className="nv-label">Médico<select className="nv-input" disabled={!eligibilityReady || splitEditorOpen || editorTitle === 'Editar horário'} value={form.doctorId || ''} onChange={event => updateDoctor(event.target.value)}>
+          <label className="nv-label">Médico<SingleSelect className="nv-input" disabled={!eligibilityReady || splitEditorOpen || editorTitle === 'Editar horário'} value={form.doctorId || ''} onChange={event => updateDoctor(event.target.value)}>
             <option value="" disabled={Boolean(coverageEditor?.initial.doctorId && (!canDeleteSchedule || simpleEditor))}>Deixar sem médico</option>
             {form.doctorId && !eligibleDoctors.some(item => item.id === form.doctorId) && <option value={form.doctorId} disabled>{doctors.find(item => item.id === form.doctorId)?.name || 'Médico selecionado'}</option>}
             {eligibleDoctors.map(doctor => { const compliance = doctorDocumentState.get(doctor.id); const recorded = unchangedAssignment && form.doctorId === doctor.id && !eligibility?.ids.includes(doctor.id); return <option key={doctor.id} value={doctor.id} disabled={recorded}>{doctor.name}{recorded ? ' · responsável registrado' : compliance?.warning ? ' · atenção documental' : ''}</option>; })}
-          </select>{!eligibilityReady && <span role="status" className="mt-2 block text-xs text-text-muted">{eligibility?.key === eligibilityKey && eligibility.error ? <>{eligibility.error}<button type="button" className="ml-2 text-primary underline" onClick={() => setEligibilityRevision(value => value + 1)}>Tentar novamente</button></> : 'Consultando médicos elegíveis…'}</span>}{eligibilityReady && !eligibleDoctors.length && !assignmentProblem && <span className="mt-2 block text-xs font-normal text-text-muted">Nenhum médico elegível para este intervalo.</span>}{formDoctorChanged && !assignmentProblem && <span className="mt-1.5 block text-xs font-normal text-warning">O novo médico ficará aguardando confirmação após salvar.</span>}</label>
+          </SingleSelect>{!eligibilityReady && <span role="status" className="mt-2 block text-xs text-text-muted">{eligibility?.key === eligibilityKey && eligibility.error ? <>{eligibility.error}<button type="button" className="ml-2 text-primary underline" onClick={() => setEligibilityRevision(value => value + 1)}>Tentar novamente</button></> : 'Consultando médicos elegíveis…'}</span>}{eligibilityReady && !eligibleDoctors.length && !assignmentProblem && <span className="mt-2 block text-xs font-normal text-text-muted">Nenhum médico elegível para este intervalo.</span>}{formDoctorChanged && !assignmentProblem && <span className="mt-1.5 block text-xs font-normal text-warning">O novo médico ficará aguardando confirmação após salvar.</span>}</label>
           </fieldset>
           {!simpleEditor && form.doctorId && canPerformAction(store.currentUser,'medicos','approve') && <ShiftDoctorPhone organization={form.organizationId} doctor={form.doctorId}/>}
           <fieldset disabled={!canSaveShift || store.saving || checkingCoverage} className="min-w-0 space-y-4">
@@ -1513,18 +1514,18 @@ function Schedule({ params }: { params: URLSearchParams }) {
             <fieldset disabled={!canSaveShift || store.saving} className="min-w-0 space-y-3">
               <div className="grid gap-4 sm:grid-cols-2">
         <label className="nv-label">{form.doctorId ? 'Modalidade de contratação' : 'Modalidade de contratação prevista'}
-          <select aria-label={form.doctorId ? 'Modalidade de contratação' : 'Modalidade de contratação prevista'} className="nv-input" value={form.employmentType || ''} disabled={openedShift?.paymentStatus === 'paid'}
+          <SingleSelect aria-label={form.doctorId ? 'Modalidade de contratação' : 'Modalidade de contratação prevista'} className="nv-input" value={form.employmentType || ''} disabled={openedShift?.paymentStatus === 'paid'}
             required={!openedShift || Boolean(openedShift.employmentType || (form.doctorId && form.doctorId !== openedShift.doctorId))}
             onChange={event => changeEmployment(event.target.value as EmploymentType || undefined)}>
             <option value="">{openedShift ? 'Não definida' : 'Selecione'}</option>
             {Object.entries(employmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          </SingleSelect>
         </label>
         {form.doctorId && <label className="nv-label">Situação
-          <select className="nv-input" value={form.status} onChange={event => setForm({ ...form, status: event.target.value as Shift['status'] })}>
+          <SingleSelect className="nv-input" value={form.status} onChange={event => setForm({ ...form, status: event.target.value as Shift['status'] })}>
             <option value={form.status === "confirmed" ? "confirmed" : "pending"}>Escalado</option>
             <option value="completed">Concluído</option><option value="cancelled">Cancelado</option>
-          </select>
+          </SingleSelect>
         </label>}
       </div>
       {form.employmentType && <label className="nv-label">{form.employmentType === 'pj' ? 'Empresa PJ' : form.employmentType === 'concursado' ? 'Prefeitura / órgão público' : 'Empregador'}
@@ -1534,7 +1535,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       </label>}
       {newPjAgreement && !canEditFinancial && <p className="text-sm text-warning">A confirmação do valor PJ exige permissão financeira.</p>}
       <div hidden={simpleEditor}>
-      <div className="grid gap-4 sm:grid-cols-2"><label className="nv-label">Modalidade assistencial<select className="nv-input" value={form.type} disabled={Boolean(existingPost)} onChange={event => setForm({ ...form, type: event.target.value as Shift['type'] })}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><label className="nv-label">Observações<textarea className="nv-input" rows={2} maxLength={1000} value={form.notes || ''} onChange={event => setForm({ ...form, notes: event.target.value })}/></label>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="nv-label">Modalidade assistencial<SingleSelect className="nv-input" value={form.type} disabled={Boolean(existingPost)} onChange={event => setForm({ ...form, type: event.target.value as Shift['type'] })}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SingleSelect></label></div><label className="nv-label">Observações<textarea className="nv-input" rows={2} maxLength={1000} value={form.notes || ''} onChange={event => setForm({ ...form, notes: event.target.value })}/></label>
               <p className="text-xs text-text-secondary">Cobertura {form.coverageMode === 'adhoc' ? 'avulsa' : 'regular'}</p>
               {form.coverageMode === 'adhoc' && <label className="nv-label">Motivo da cobertura
                 <input className="nv-input" required minLength={3} maxLength={200} value={form.coverageReason || ''} readOnly={Boolean(existingPost)}
@@ -1553,7 +1554,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
                   onChange={event => setCoveragePlan({ ...(plan || { date: form.date, startTime: form.startTime, endTime: form.endTime, capacity: 1 }), capacity: event.target.valueAsNumber })}/></label>
               </div>}
               {!form.id && <div className="space-y-2">
-                <div className="grid gap-3 sm:grid-cols-2"><label className="nv-label">Frequência<select aria-label="Frequência" className="nv-input" value={recurrence} onChange={event => setRecurrence(event.target.value as ShiftRecurrence)}><option value="once">Somente esta data</option><option value="daily">Todos os dias</option><option value="weekdays">Segunda a sexta</option><option value="every_other_day">12x36</option><option value="custom">Personalizado</option><option value="weekly">Semanal</option><option value="fortnightly">Quinzenal</option><option value="monthly">Mensal</option></select></label>{recurrence !== 'once' && <label className="nv-label">Repetir até<input className="nv-input" type="date" min={form.date} required value={repeatUntil} onChange={event => setRepeatUntil(event.target.value)}/></label>}</div>{recurrence === "custom" && <fieldset className="mt-3"><legend className="text-xs font-medium text-text-secondary">Dias da semana</legend><div className="mt-2 flex flex-wrap gap-1">{[["Dom", 0], ["Seg", 1], ["Ter", 2], ["Qua", 3], ["Qui", 4], ["Sex", 5], ["Sáb", 6]].map(([label, value]) => <button key={value} type="button" aria-pressed={customWeekdays.includes(Number(value))} onClick={() => setCustomWeekdays(days => days.includes(Number(value)) ? days.filter(day => day !== Number(value)) : [...days, Number(value)])} className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium ${customWeekdays.includes(Number(value)) ? "border-primary bg-primary/10 text-primary" : "border-border text-text-secondary"}`}>{label}</button>)}</div></fieldset>}{recurrence !== "once" && recurrenceDates.length > 0 && <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-5 text-text-secondary"><strong className="text-text-primary">{recurrenceDates.length * (form.doctorId ? 1 : vacancyCount)} postos em {recurrenceDates.length} datas:</strong> {recurrenceDescription(form.date, recurrence)}, das {form.startTime} às {form.endTime}, até {new Date(repeatUntil + 'T12:00:00').toLocaleDateString('pt-BR')}.</p>}
+                <div className="grid gap-3 sm:grid-cols-2"><label className="nv-label">Frequência<SingleSelect aria-label="Frequência" className="nv-input" value={recurrence} onChange={event => setRecurrence(event.target.value as ShiftRecurrence)}><option value="once">Somente esta data</option><option value="daily">Todos os dias</option><option value="weekdays">Segunda a sexta</option><option value="every_other_day">12x36</option><option value="custom">Personalizado</option><option value="weekly">Semanal</option><option value="fortnightly">Quinzenal</option><option value="monthly">Mensal</option></SingleSelect></label>{recurrence !== 'once' && <label className="nv-label">Repetir até<input className="nv-input" type="date" min={form.date} required value={repeatUntil} onChange={event => setRepeatUntil(event.target.value)}/></label>}</div>{recurrence === "custom" && <fieldset className="mt-3"><legend className="text-xs font-medium text-text-secondary">Dias da semana</legend><div className="mt-2 flex flex-wrap gap-1">{[["Dom", 0], ["Seg", 1], ["Ter", 2], ["Qua", 3], ["Qui", 4], ["Sex", 5], ["Sáb", 6]].map(([label, value]) => <button key={value} type="button" aria-pressed={customWeekdays.includes(Number(value))} onClick={() => setCustomWeekdays(days => days.includes(Number(value)) ? days.filter(day => day !== Number(value)) : [...days, Number(value)])} className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium ${customWeekdays.includes(Number(value)) ? "border-primary bg-primary/10 text-primary" : "border-border text-text-secondary"}`}>{label}</button>)}</div></fieldset>}{recurrence !== "once" && recurrenceDates.length > 0 && <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-5 text-text-secondary"><strong className="text-text-primary">{recurrenceDates.length * (form.doctorId ? 1 : vacancyCount)} postos em {recurrenceDates.length} datas:</strong> {recurrenceDescription(form.date, recurrence)}, das {form.startTime} às {form.endTime}, até {new Date(repeatUntil + 'T12:00:00').toLocaleDateString('pt-BR')}.</p>}
                 {!form.doctorId && <label className="nv-label">Quantidade de vagas<input className="nv-input" type="number" min={1} max={20} value={vacancyCount}
                   onChange={event => setVacancyCount(Math.max(1, Number(event.target.value)))}/></label>}
               </div>}

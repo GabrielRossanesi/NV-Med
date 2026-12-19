@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
@@ -82,9 +83,9 @@ export default function StorageUsagePanel() {
       </dl>
       <div className="space-y-2">
         <label className="nv-label w-fit">Agrupar consumo por
-          <select className="nv-input" value={dimension} onChange={event => setDimension(event.target.value as keyof typeof dimensions)}>
+          <SingleSelect className="nv-input" value={dimension} onChange={event => setDimension(event.target.value as keyof typeof dimensions)}>
             {Object.entries(dimensions).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-          </select>
+          </SingleSelect>
         </label>
         {breakdown.length > 0 ? <div className="max-h-72 overflow-auto" tabIndex={0} role="region" aria-label={`Consumo por ${dimensions[dimension].toLowerCase()}`}>
           <table className="w-full text-left text-sm">

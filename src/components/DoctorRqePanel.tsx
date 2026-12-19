@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -45,9 +46,9 @@ export default function DoctorRqePanel({ doctorId, specialties, onChanged }: { d
       <div className="space-y-4"><p className="text-sm text-text-muted">Informe a especialidade somente quando o vínculo for conhecido. O RQE legado é preservado no cadastro.</p>
         {draft.map((entry, index) => <div key={index} className="grid gap-3 border-b border-border pb-4 sm:grid-cols-2">
           <label className="nv-label">RQE {index + 1}<input className="nv-input" inputMode="numeric" maxLength={20} value={entry.number} disabled={busy} onChange={event => setDraft(draft.map((item, i) => i === index ? { ...item, number: event.target.value } : item))}/></label>
-          <label className="nv-label">Especialidade do RQE {index + 1}<select aria-label={`Especialidade do RQE ${index + 1}`} className="nv-input" disabled={busy} value={entry.specialty || ''} onChange={event => setDraft(draft.map((item, i) => i === index ? { ...item, specialty: event.target.value || null } : item))}>
+          <label className="nv-label">Especialidade do RQE {index + 1}<SingleSelect aria-label={`Especialidade do RQE ${index + 1}`} className="nv-input" disabled={busy} value={entry.specialty || ''} onChange={event => setDraft(draft.map((item, i) => i === index ? { ...item, specialty: event.target.value || null } : item))}>
             <option value="">Sem vínculo identificado</option>{Array.from(new Set([...specialties, entry.specialty].filter(Boolean))).map(specialty => <option key={specialty} value={specialty!}>{specialty}</option>)}
-          </select></label><button className="min-h-9 justify-self-start text-xs font-medium text-danger hover:underline" disabled={busy} onClick={() => setDraft(draft.filter((_, i) => i !== index))}>Remover RQE {index + 1}</button>
+          </SingleSelect></label><button className="min-h-9 justify-self-start text-xs font-medium text-danger hover:underline" disabled={busy} onClick={() => setDraft(draft.filter((_, i) => i !== index))}>Remover RQE {index + 1}</button>
         </div>)}
         <button className="nv-button-secondary" disabled={busy || draft.length >= 20} onClick={() => setDraft([...draft, { number: '', specialty: null }])}>Adicionar RQE</button>
       </div>

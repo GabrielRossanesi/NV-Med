@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
@@ -60,9 +61,9 @@ function TermsForm({ organization }: { organization: string }) {
     {terms !== undefined && <form onSubmit={save} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="nv-label">Dia do pagamento<input className="nv-input" type="number" name="day" defaultValue={terms?.payment_day ?? 20} min={1} max={31} required/></label>
-        <label className="nv-label">Mês de referência<select className="nv-input" name="offset" defaultValue={terms?.month_offset ?? 1}><option value={0}>Mês do plantão</option><option value={1}>Mês seguinte</option></select></label>
-        <label className="nv-label">Quando o dia não existe<select className="nv-input" name="shortMonth" defaultValue={terms?.short_month ?? 'last_day'}><option value="last_day">Último dia do mês</option><option value="next_month">Primeiro dia do mês seguinte</option></select></label>
-        <label className="nv-label">Fins de semana e feriados<select className="nv-input" name="adjustment" defaultValue={terms?.business_adjustment ?? 'none'}><option value="none">Manter data</option><option value="next">Próximo dia útil</option><option value="previous">Dia útil anterior</option></select></label>
+        <label className="nv-label">Mês de referência<SingleSelect className="nv-input" name="offset" defaultValue={terms?.month_offset ?? 1}><option value={0}>Mês do plantão</option><option value={1}>Mês seguinte</option></SingleSelect></label>
+        <label className="nv-label">Quando o dia não existe<SingleSelect className="nv-input" name="shortMonth" defaultValue={terms?.short_month ?? 'last_day'}><option value="last_day">Último dia do mês</option><option value="next_month">Primeiro dia do mês seguinte</option></SingleSelect></label>
+        <label className="nv-label">Fins de semana e feriados<SingleSelect className="nv-input" name="adjustment" defaultValue={terms?.business_adjustment ?? 'none'}><option value="none">Manter data</option><option value="next">Próximo dia útil</option><option value="previous">Dia útil anterior</option></SingleSelect></label>
       </div>
       <label className="nv-label">Feriados da empresa<textarea className="nv-input" name="holidays" rows={4} defaultValue={terms?.holidays.join('\n')} placeholder="AAAA-MM-DD, uma data por linha" maxLength={5000}/></label>
       <AsyncButton completed={feedback.completed} busy={busy} className="nv-button">Salvar regras de vencimento</AsyncButton>

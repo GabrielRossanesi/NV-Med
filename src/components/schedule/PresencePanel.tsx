@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useState } from 'react';
 import { MapPin } from 'lucide-react';
@@ -94,9 +95,9 @@ export default function PresencePanel({ shiftId, doctor = false }: { shiftId: st
       {canManual && <button className="nv-button-secondary" type="button" onClick={() => setManual(value => !value)}>Solicitar registro manual</button>}
     </div>}
     {canManual && manual && <form onSubmit={requestManual} className="space-y-3">
-      <label className="nv-label">Tipo de registro<select className="nv-input" value={hasIn ? "check_out" : kind} onChange={event => setKind(event.target.value as AttendanceKind)}>
+      <label className="nv-label">Tipo de registro<SingleSelect className="nv-input" value={hasIn ? "check_out" : kind} onChange={event => setKind(event.target.value as AttendanceKind)}>
         {!hasIn && <option value="check_in">Check-in</option>}<option value="check_out">Check-out</option>
-      </select></label>
+      </SingleSelect></label>
       <label className="nv-label">Justificativa<textarea className="nv-input" name="reason" required minLength={10} maxLength={1000} rows={3}/></label>
       <AsyncButton className="nv-button-secondary" disabled={busy} busy={action === 'manual'} pendingLabel="Enviando…">Enviar à coordenação</AsyncButton>
     </form>}

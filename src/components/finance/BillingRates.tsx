@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
 import Dialog from '@/components/Dialog';
@@ -86,33 +87,33 @@ export default function BillingRates({ organization, catalog, units, sectors, sp
       onClose={() => { if (!busy) setEditor(undefined); }} closeDisabled={busy}>
       <form className="space-y-4" onSubmit={save} aria-busy={busy}>
         {editor !== 'rate' ? <>
-          {editor === 'contract' && <label className="nv-label">Contratante<select className="nv-input" name="client" required>
+          {editor === 'contract' && <label className="nv-label">Contratante<SingleSelect className="nv-input" name="client" required>
             <option value="">Selecione</option>{catalog.clients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select></label>}
+          </SingleSelect></label>}
           <label className="nv-label">Nome<input className="nv-input" name="name" maxLength={150} required/></label>
         </> : <>
-          <label className="nv-label">Contrato<select className="nv-input" name="contract_id" required defaultValue={rate?.contract_id || ''}>
+          <label className="nv-label">Contrato<SingleSelect className="nv-input" name="contract_id" required defaultValue={rate?.contract_id || ''}>
             <option value="">Selecione</option>{catalog.contracts.map(item => <option key={item.id} value={item.id}>{item.name} · {catalog.clients.find(client => client.id === item.client_id)?.name}</option>)}
-          </select></label>
+          </SingleSelect></label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="nv-label">Unidade<select className="nv-input" name="unit_id" value={unitId} onChange={event => setUnitId(event.target.value)}>
+            <label className="nv-label">Unidade<SingleSelect className="nv-input" name="unit_id" value={unitId} onChange={event => setUnitId(event.target.value)}>
               <option value="">Todas</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Setor<select key={unitId} className="nv-input" name="sector_id" disabled={!unitId} defaultValue={unitId === rate?.unit_id ? rate?.sector_id || '' : ''}>
+            </SingleSelect></label>
+            <label className="nv-label">Setor<SingleSelect key={unitId} className="nv-input" name="sector_id" disabled={!unitId} defaultValue={unitId === rate?.unit_id ? rate?.sector_id || '' : ''}>
               <option value="">Todos</option>{sectors.filter(item => item.unitId === unitId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select></label>
-            <label className="nv-label">Especialidade<select className="nv-input" name="specialty" defaultValue={rate?.specialty || ''}>
+            </SingleSelect></label>
+            <label className="nv-label">Especialidade<SingleSelect className="nv-input" name="specialty" defaultValue={rate?.specialty || ''}>
               <option value="">Todas</option>{specialties.map(item => <option key={item}>{item}</option>)}
-            </select></label>
-            <label className="nv-label">Tipo de plantão<select className="nv-input" name="shift_type" defaultValue={rate?.shift_type || ''}>
+            </SingleSelect></label>
+            <label className="nv-label">Tipo de plantão<SingleSelect className="nv-input" name="shift_type" defaultValue={rate?.shift_type || ''}>
               <option value="">Todos</option><option value="onsite">Presencial</option><option value="oncall">Sobreaviso</option><option value="telemedicine">Telemedicina</option>
-            </select></label>
-            <label className="nv-label">Turno<select className="nv-input" name="shift_period" defaultValue={rate?.shift_period || ''}>
+            </SingleSelect></label>
+            <label className="nv-label">Turno<SingleSelect className="nv-input" name="shift_period" defaultValue={rate?.shift_period || ''}>
               <option value="">Todos</option><option value="day">Diurno</option><option value="night">Noturno</option>
-            </select></label>
-            <label className="nv-label">Dia<select className="nv-input" name="day_kind" defaultValue={rate?.day_kind || ''}>
+            </SingleSelect></label>
+            <label className="nv-label">Dia<SingleSelect className="nv-input" name="day_kind" defaultValue={rate?.day_kind || ''}>
               <option value="">Todos</option><option value="weekday">Dia útil</option><option value="weekend">Fim de semana</option><option value="holiday">Feriado</option>
-            </select></label>
+            </SingleSelect></label>
             <label className="nv-label">Início da vigência<input className="nv-input" name="valid_from" type="date" required defaultValue={rate?.valid_from}/></label>
             <label className="nv-label">Fim da vigência<input className="nv-input" name="valid_until" type="date" defaultValue={rate?.valid_until || ''}/></label>
             <label className="nv-label">Receita por hora (R$)<input className="nv-input" name="revenue_rate" type="number" min="0" step="0.0001" required defaultValue={rate?.revenue_rate}/></label>

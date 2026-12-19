@@ -1,5 +1,6 @@
 'use client';
 
+import { useSelectPanel } from '@/components/selection/Select';
 import { BrandLogo } from '@/components/BrandLogo';
 
 import Link from 'next/link';
@@ -11,7 +12,6 @@ import {
   Building,
   Building2,
   CalendarDays,
-  Check,
   ChevronDown,
   FileText,
   LayoutDashboard,
@@ -54,14 +54,13 @@ const adminItems = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [orgMenuOpen, setOrgMenuOpen] = useState(false);
+  const organizationPicker = useSelectPanel();
+  const orgMenuOpen = Boolean(organizationPicker.anchor);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
   const [logoutError, setLogoutError] = useState('');
   const [tooltip, setTooltip] = useState<{ label: string; top: number; left: number } | null>(null);
-  const organizationMenu = useRef<HTMLDivElement>(null);
   const profileMenu = useRef<HTMLDivElement>(null);
-  const organizationTrigger = useRef<HTMLButtonElement>(null);
   const profileTrigger = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const activeLink = useRef<HTMLAnchorElement>(null);
@@ -95,24 +94,19 @@ export default function Sidebar() {
     setTooltip({ label, top: bounds.top + bounds.height / 2, left: bounds.right + 12 });
   };
   const closeMenus = () => {
-    setOrgMenuOpen(false);
     setProfileMenuOpen(false);
     setTooltip(null);
   };
 
   const switchOrganization = (organizationId: string) => {
     setActiveOrganizationId(organizationId);
-    setOrgMenuOpen(false);
-    organizationTrigger.current?.focus();
+    organizationPicker.close();
     router.refresh();
   };
 
   const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Tab') {
-      const trigger = event.currentTarget.id === 'sidebar-organization-list'
-        ? organizationTrigger : profileTrigger;
-      trigger.current?.focus();
-      setOrgMenuOpen(false);
+      profileTrigger.current?.focus();
       setProfileMenuOpen(false);
       return;
     }
@@ -129,7 +123,7 @@ export default function Sidebar() {
   };
 
   useEffect(() => {
-    const menuId = orgMenuOpen ? 'sidebar-organization-list' : profileMenuOpen ? 'sidebar-profile-menu' : null;
+    const menuId = profileMenuOpen ? 'sidebar-profile-menu' : null;
     if (!menuId) return;
     const menu = document.getElementById(menuId);
     const frame = requestAnimationFrame(() => {
@@ -138,7 +132,7 @@ export default function Sidebar() {
       (selected || first)?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [orgMenuOpen, profileMenuOpen]);
+  }, [profileMenuOpen]);
 
   useEffect(() => {
     const nav = navigation.current;
@@ -153,14 +147,11 @@ export default function Sidebar() {
   useEffect(() => {
     const close = (event: PointerEvent) => {
       if (!profileMenu.current?.contains(event.target as Node)) setProfileMenuOpen(false);
-      if (!organizationMenu.current?.contains(event.target as Node)) setOrgMenuOpen(false);
     };
     const closeWithKeyboard = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (profileMenuOpen) profileTrigger.current?.focus();
-      else if (orgMenuOpen) organizationTrigger.current?.focus();
       setProfileMenuOpen(false);
-      setOrgMenuOpen(false);
       setTooltip(null);
     };
     window.addEventListener('pointerdown', close);
@@ -169,7 +160,7 @@ export default function Sidebar() {
       window.removeEventListener('pointerdown', close);
       window.removeEventListener('keydown', closeWithKeyboard);
     };
-  }, [profileMenuOpen, orgMenuOpen]);
+  }, [profileMenuOpen]);
 
   const logout = async () => {
     setLogoutPending(true);
@@ -205,21 +196,18 @@ export default function Sidebar() {
           </button>
         </div>
 
-        <div ref={organizationMenu} className={styles.organization}>
+        <div className={styles.organization}>
           {currentUser.type === 'saas_admin' ? (
             <button
-              ref={organizationTrigger}
+              {...organizationPicker.trigger}
               type="button"
-              onClick={() => { setOrgMenuOpen((open) => !open); setProfileMenuOpen(false); setTooltip(null); }}
+              onClick={event => { organizationPicker.trigger.onClick(event); setProfileMenuOpen(false); setTooltip(null); }}
               onMouseEnter={(event) => showTooltip(activeOrg?.name || 'Selecionar empresa', event.currentTarget)}
               onMouseLeave={() => setTooltip(null)}
               onFocus={(event) => showTooltip(activeOrg?.name || 'Selecionar empresa', event.currentTarget)}
               onBlur={() => setTooltip(null)}
               className={styles.organizationControl}
               aria-label={`Selecionar empresa. Empresa ativa: ${activeOrg?.name || 'nenhuma'}`}
-              aria-haspopup="menu"
-              aria-expanded={orgMenuOpen}
-              aria-controls="sidebar-organization-list"
             >
               <Building2 className="h-[18px] w-[18px] shrink-0 text-primary" />
               {!sidebarCollapsed && <>
@@ -240,24 +228,12 @@ export default function Sidebar() {
             </div>
           )}
 
-          {orgMenuOpen && currentUser.type === 'saas_admin' && (
-            <div id="sidebar-organization-list" role="menu" aria-label="Selecionar empresa" onKeyDown={handleMenuKeyDown} className={styles.organizationMenu}>
-              <p className="px-3 pb-1.5 pt-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted">Selecionar empresa</p>
-              {organizations.map((org) => (
-                <button
-                  type="button"
-                  key={org.id}
-                  onClick={() => switchOrganization(org.id)}
-                  role="menuitemradio"
-                  aria-checked={org.id === activeOrg?.id}
-                  className={`flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition hover:bg-state-hover ${org.id === activeOrg?.id ? 'bg-state-selected text-primary' : 'text-text-secondary'}`}
-                >
-                  <span className="min-w-0 flex-1 truncate">{org.name}</span>
-                  {org.id === activeOrg?.id && <Check className="h-3.5 w-3.5 shrink-0" />}
-                </button>
-              ))}
-            </div>
-          )}
+          {currentUser.type === 'saas_admin' && organizationPicker.render({
+            label: 'Selecionar empresa',
+            options: organizations.map(org => ({ value: org.id, label: org.name })),
+            selected: new Set(activeOrg ? [activeOrg.id] : []),
+            choose: switchOrganization,
+          })}
         </div>
 
         <LayoutGroup id="nv-med-sidebar">
@@ -306,7 +282,7 @@ export default function Sidebar() {
             <button
               ref={profileTrigger}
               type="button"
-              onClick={() => { setProfileMenuOpen((open) => !open); setOrgMenuOpen(false); setLogoutError(''); setTooltip(null); }}
+              onClick={() => { setProfileMenuOpen((open) => !open); setLogoutError(''); setTooltip(null); }}
               onMouseEnter={(event) => showTooltip('Abrir perfil', event.currentTarget)}
               onMouseLeave={() => setTooltip(null)}
               onFocus={(event) => showTooltip('Abrir perfil', event.currentTarget)}

@@ -1,4 +1,5 @@
 'use client';
+import { SingleSelect } from '@/components/selection/Select';
 import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
 import { useState } from 'react';
@@ -61,19 +62,19 @@ export default function ScheduleDeleteDialog({ vacancyContext, initial, organiza
   return <Dialog variant="confirmation" confirmationTone="danger" title={scopeLabels[selection.scope]} onClose={() => !saving && guard.transition(onClose)}>
     <fieldset data-schedule-edit disabled={!guard.unlocked || saving} className="space-y-5">
       {initial.scope !== 'shift' && <label className="nv-label">Ação
-        <select className="nv-input" value={selection.scope} onChange={event => { const scope = event.target.value as ScheduleDeletionScope; setSelection({ ...selection, scope, to: scope === 'turn' ? selection.from : selection.to }); setConfirmation(''); setError(''); }}>
+        <SingleSelect className="nv-input" value={selection.scope} onChange={event => { const scope = event.target.value as ScheduleDeletionScope; setSelection({ ...selection, scope, to: scope === 'turn' ? selection.from : selection.to }); setConfirmation(''); setError(''); }}>
           <option value="period">Excluir período</option><option value="turn">Excluir turno</option><option value="doctor">Retirar médico da escala</option>
-        </select>
+        </SingleSelect>
       </label>}
       {selection.scope === 'shift' ? <div className="text-sm text-text-secondary"><p className="font-semibold text-text-primary">{targets[0] ? `${new Date(`${targets[0].date}T12:00:00`).toLocaleDateString('pt-BR')} · ${targets[0].startTime}–${targets[0].endTime}` : 'Plantão não encontrado'}</p><p className="mt-1">{sectors.find(sector => sector.id === targets[0]?.sectorId)?.name || targets[0]?.sector || 'Setor'} · {doctors.find(doctor => doctor.id === targets[0]?.doctorId)?.name || (targets[0] && !targets[0].doctorId ? scheduleVacancy(targets[0], vacancyContext).label : 'Médico escalado')}</p><p className="mt-2">Este posto será removido da escala. O cadastro do médico será preservado.</p></div> : <>
         <p className="text-sm text-text-secondary">{isDoctor ? 'Os plantões selecionados ficarão sem médico atribuído. O cadastro do médico será preservado.' : 'Os postos salvos no recorte selecionado serão excluídos. A previsão de cobertura do setor continuará configurada.'}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="nv-label">{selection.scope === 'turn' ? 'Dia' : 'De'}<input className="nv-input" type="date" value={selection.from} onChange={event => setSelection({ ...selection, from: event.target.value, to: selection.scope === 'turn' ? event.target.value : selection.to })}/></label>
           {selection.scope !== 'turn' && <label className="nv-label">Até<input className="nv-input" type="date" min={selection.from} value={selection.to} onChange={event => setSelection({ ...selection, to: event.target.value })}/></label>}
-          <label className="nv-label">Unidade<select className="nv-input" value={selection.unitId} onChange={event => setSelection({ ...selection, unitId: event.target.value, sectorId: '' })}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></label>
-          <label className="nv-label">Setor<select className="nv-input" value={selection.sectorId} onChange={event => setSelection({ ...selection, sectorId: event.target.value })}><option value="">{selection.scope === 'turn' ? 'Selecione o setor' : 'Todos os setores'}</option>{sectors.filter(sector => !selection.unitId || sector.unitId === selection.unitId).map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}</select></label>
-          {selection.scope === 'turn' && <label className="nv-label">Turno<select className="nv-input" value={selection.kind} onChange={event => setSelection({ ...selection, kind: event.target.value as ScheduleDeletionSelection['kind'] })}><option value="">Selecione o turno</option><option value="day">Diurno</option><option value="night">Noturno</option></select></label>}
-          {isDoctor && <label className="nv-label">Médico<select className="nv-input" value={selection.doctorId} onChange={event => setSelection({ ...selection, doctorId: event.target.value })}><option value="">Selecione o médico</option>{doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</select></label>}
+          <label className="nv-label">Unidade<SingleSelect className="nv-input" value={selection.unitId} onChange={event => setSelection({ ...selection, unitId: event.target.value, sectorId: '' })}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SingleSelect></label>
+          <label className="nv-label">Setor<SingleSelect className="nv-input" value={selection.sectorId} onChange={event => setSelection({ ...selection, sectorId: event.target.value })}><option value="">{selection.scope === 'turn' ? 'Selecione o setor' : 'Todos os setores'}</option>{sectors.filter(sector => !selection.unitId || sector.unitId === selection.unitId).map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}</SingleSelect></label>
+          {selection.scope === 'turn' && <label className="nv-label">Turno<SingleSelect className="nv-input" value={selection.kind} onChange={event => setSelection({ ...selection, kind: event.target.value as ScheduleDeletionSelection['kind'] })}><option value="">Selecione o turno</option><option value="day">Diurno</option><option value="night">Noturno</option></SingleSelect></label>}
+          {isDoctor && <label className="nv-label">Médico<SingleSelect className="nv-input" value={selection.doctorId} onChange={event => setSelection({ ...selection, doctorId: event.target.value })}><option value="">Selecione o médico</option>{doctors.map(doctor => <option key={doctor.id} value={doctor.id}>{doctor.name}</option>)}</SingleSelect></label>}
         </div>
       </>}
       <div className="border-l-2 border-danger bg-danger/[0.045] px-4 py-3 text-sm">

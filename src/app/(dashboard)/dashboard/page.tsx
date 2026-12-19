@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -92,15 +93,15 @@ function ScheduleFilterBar({ units, specialties, filters, onFilter }: {
     </button>
     <fieldset id={fieldsId} className={`${expanded ? 'grid' : 'hidden'} min-w-0 gap-3 pb-2 pt-1 sm:grid sm:grid-cols-3 sm:p-0`}>
       <legend className="sr-only">Filtros de cobertura e agenda</legend>
-      <label className="nv-label text-xs">Unidade<select className="nv-input" value={filters.unit} onChange={event => onFilter({ ...filters, unit: event.target.value })}>
+      <label className="nv-label text-xs">Unidade<SingleSelect className="nv-input" value={filters.unit} onChange={event => onFilter({ ...filters, unit: event.target.value })}>
         <option value="">Todas</option>{units.map(unit => <option value={unit.id} key={unit.id}>{unit.name}</option>)}
-      </select></label>
-      <label className="nv-label text-xs">Especialidade<select className="nv-input" value={filters.specialty} onChange={event => onFilter({ ...filters, specialty: event.target.value })}>
+      </SingleSelect></label>
+      <label className="nv-label text-xs">Especialidade<SingleSelect className="nv-input" value={filters.specialty} onChange={event => onFilter({ ...filters, specialty: event.target.value })}>
         <option value="">Todas</option>{specialties.map(item => <option key={item}>{item}</option>)}
-      </select></label>
-      <label className="nv-label text-xs">Modalidade de contratação<select className="nv-input" value={filters.employment} onChange={event => onFilter({ ...filters, employment: event.target.value as EmploymentType | '' })}>
+      </SingleSelect></label>
+      <label className="nv-label text-xs">Modalidade de contratação<SingleSelect className="nv-input" value={filters.employment} onChange={event => onFilter({ ...filters, employment: event.target.value as EmploymentType | '' })}>
         <option value="">Todas</option>{Object.entries(employmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></label>
+      </SingleSelect></label>
     </fieldset>
   </div>;
 }
@@ -288,8 +289,8 @@ function PendingPanel({ units, issues, canSeeDocuments, documentStatus, presence
       {issues.length > 0 && <details className="mt-3 rounded-lg border border-border px-3">
         <summary className="min-h-10 cursor-pointer py-2 text-sm font-medium text-text-secondary">Filtrar documentação{(unit || specialty) && <span className="ml-2 text-xs text-primary">({Number(Boolean(unit)) + Number(Boolean(specialty))})</span>}</summary>
         <div className="grid gap-2 pb-3 min-[390px]:grid-cols-2">
-          <label className="nv-label text-xs">Unidade<select className="nv-input" value={unit} onChange={event => setUnit(event.target.value)}><option value="">Todas</option>{units.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-          <label className="nv-label text-xs">Especialidade<select className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}><option value="">Todas</option>{specialties.map(item => <option key={item}>{item}</option>)}</select></label>
+          <label className="nv-label text-xs">Unidade<SingleSelect className="nv-input" value={unit} onChange={event => setUnit(event.target.value)}><option value="">Todas</option>{units.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</SingleSelect></label>
+          <label className="nv-label text-xs">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}><option value="">Todas</option>{specialties.map(item => <option key={item}>{item}</option>)}</SingleSelect></label>
         </div>
       </details>}
       <div className="mt-4 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">

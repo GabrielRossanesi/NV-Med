@@ -1,5 +1,6 @@
 'use client';
 
+import { SingleSelect } from '@/components/selection/Select';
 import Link from 'next/link';
 
 import { useState } from 'react';
@@ -143,9 +144,9 @@ export default function ReportsPage() {
         <header><p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Monitoramento operacional</p><h1 className="nv-page-title mt-2 flex items-center gap-2"><FileSpreadsheet className="h-6 w-6 text-primary"/>Relatórios e exportações</h1><p className="mt-1 text-sm text-text-muted">Extraia dados da unidade em CSV compatível com Excel e acompanhe pagamentos por período.</p></header>
 
         <section aria-label="Filtros dos relatórios" className="nv-panel grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="nv-label">Período<select className="nv-input mt-2" value={mode} onChange={event => setMode(event.target.value as PeriodMode)}><option value="week">Semanal</option><option value="month">Mensal</option></select></label>
+          <label className="nv-label">Período<SingleSelect className="nv-input mt-2" value={mode} onChange={event => setMode(event.target.value as PeriodMode)}><option value="week">Semanal</option><option value="month">Mensal</option></SingleSelect></label>
           <label className="nv-label">{mode === 'week' ? 'Semana de referência' : 'Mês de referência'}<input className="nv-input mt-2" type={mode === 'week' ? 'date' : 'month'} value={mode === 'week' ? reference : reference.slice(0, 7)} onChange={event => setReference(mode === 'week' ? event.target.value : `${event.target.value}-01`)}/></label>
-          <label className="nv-label">Unidade<select className="nv-input mt-2" value={unitId} onChange={event => setUnitId(event.target.value)}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</select></label>
+          <label className="nv-label">Unidade<SingleSelect className="nv-input mt-2" value={unitId} onChange={event => setUnitId(event.target.value)}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SingleSelect></label>
         </section>
         {orgId && canPerformAction(store.currentUser,'escala','approve') && <Link className="nv-button-secondary"
           href={'/escala/presenca?' + new URLSearchParams({ org:orgId, from_day:bounds.start, through_day:bounds.end, unit:unitId })}>Relatório de presença</Link>}

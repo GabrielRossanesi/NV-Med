@@ -1,3 +1,4 @@
+import { SingleSelect } from '@/components/selection/Select';
 import { saoPauloDate } from '@/lib/financeState';
 import { paymentMethods } from '@/lib/shiftCashPayment';
 
@@ -11,10 +12,10 @@ export default function ShiftCashPaymentFields({ amount, batch }: { amount?: num
       <input className="nv-input" name="cashDate" type="date" required defaultValue={today} max={today}/>
     </label>
     <label className="nv-label">Forma de pagamento
-      <select className="nv-input" name="cashMethod" required>
+      <SingleSelect className="nv-input" name="cashMethod" required>
         <option value="">Selecione</option>
         {Object.entries(paymentMethods).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-      </select>
+      </SingleSelect>
     </label>
     {!batch && <label className="nv-label">Comprovante (opcional)
       <input className="nv-input min-w-0" name="cashReceipt" type="file" accept="application/pdf,image/jpeg,image/png"/>
