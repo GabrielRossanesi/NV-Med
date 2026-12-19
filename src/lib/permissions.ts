@@ -2,7 +2,7 @@ import type { AdditionalPermissions, UserAccount } from '@/types';
 
 export type PermissionLevel = 'none' | 'view' | 'edit';
 export type PermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'deactivate' | 'history' | 'approve_shift' | 'edit_past' | 'rates_view' | 'rates_edit' | 'billing_view'
-  | 'billing_manage' | 'receipt' | 'adjustment' | 'period_close' | 'period_reopen' | 'export';
+  | 'billing_manage' | 'receipt' | 'adjustment' | 'period_close' | 'period_reopen' | 'export' | 'shift_terms' | 'shift_confirm' | 'shift_advance' | 'shift_batch' | 'shift_reverse' | 'shift_adjust';
 type PermissionUser = Pick<UserAccount, 'type' | 'role' | 'additionalPermissions'>;
 
 export const ROLE_PERMISSIONS: Record<string, string[]> = {
@@ -29,7 +29,7 @@ export const ADDITIONAL_PERMISSION_MODULES = [
   { key: 'documentos', label: 'Documentos', actions: ['view', 'edit', 'approve'] },
   { key: 'escala', label: 'Escalas', actions: ['view', 'create', 'edit', 'delete', 'approve', 'history', 'approve_shift', 'edit_past'] },
   { key: 'financeiro', label: 'Financeiro', actions: ['view', 'edit', 'rates_view', 'rates_edit', 'billing_view',
-    'billing_manage', 'receipt', 'adjustment', 'period_close', 'period_reopen', 'export'] },
+    'billing_manage', 'receipt', 'adjustment', 'period_close', 'period_reopen', 'export', 'shift_terms', 'shift_confirm', 'shift_advance', 'shift_batch', 'shift_reverse', 'shift_adjust'] },
   { key: 'dados_bancarios', label: 'Dados bancários médicos', actions: ['view', 'edit', 'history'] },
   { key: 'portal_medico', label: 'Acesso ao Portal Médico', actions: ['view', 'edit'] },
   { key: 'relatorios', label: 'Relatórios', actions: ['view'] },
@@ -42,6 +42,9 @@ export const permissionActionLabels: Record<PermissionAction, string> = {
   rates_view: 'Consultar valores contratuais', rates_edit: 'Gerenciar valores contratuais',
   billing_view: 'Consultar faturamento', billing_manage: 'Gerenciar faturamento', receipt: 'Registrar repasses',
   adjustment: 'Ajustar e estornar repasses', period_close: 'Fechar competência', period_reopen: 'Reabrir competência',
+  shift_terms: 'Editar modalidade do plantão', shift_confirm: 'Confirmar pagamento médico',
+  shift_advance: 'Autorizar antecipação (direção e coordenação)', shift_batch: 'Pagar plantões em lote',
+  shift_reverse: 'Estornar pagamento médico', shift_adjust: 'Ajustar plantão pago',
   export: 'Exportar relatórios financeiros',
 };
 
@@ -57,6 +60,11 @@ export function roleHasPermission(type: UserAccount['type'], role: string, modul
 }
 
 export function roleHasAction(type: UserAccount['type'], role: string, module: string, action: PermissionAction): boolean {
+  if (module === 'financeiro' && action.startsWith('shift_')) {
+    if (action === 'shift_advance' || action === 'shift_batch') return false;
+    return roleHasAction(type, role, module, 'edit') && (!['shift_reverse', 'shift_adjust'].includes(action)
+      || roleHasAction(type, role, 'configuracoes', 'edit'));
+  }
   if (module === 'financeiro' && ['rates_view', 'rates_edit', 'billing_view', 'billing_manage',
     'receipt', 'adjustment', 'period_close', 'period_reopen', 'export'].includes(action)) {
     const management = type === 'saas_admin' ? ['CEO', 'Gerente'] : ['Diretor', 'Gerente'];

@@ -266,6 +266,11 @@ export interface Shift {
   employmentType?: EmploymentType;
   employerName?: string;
   paymentAmount?: number;
+  settlement?: {
+    version: string; state: 'pending' | 'scheduled' | 'partial' | 'paid' | 'overdue' | 'cancelled';
+    balance: number; paid: number; released: boolean; advance: boolean; canAdvance: boolean;
+    reason?: string; review: boolean; receipt: boolean; late: boolean;
+  };
   paymentStatus?: PaymentStatus;
   paymentFrequency?: PaymentFrequency;
   paidAt?: string;

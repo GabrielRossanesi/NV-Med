@@ -12,7 +12,8 @@ export type ReportRow = {
   id: string; organization: string; unit: string; sector: string; doctor: string | null; specialty: string | null;
   date: string; start_time: string; end_time: string; status: keyof typeof shiftReportStates;
   presence: keyof typeof presenceReportStates | null; check_in: string | null; check_out: string | null;
-  payment: 'pending' | 'scheduled' | 'overdue' | 'paid' | 'cancelled' | 'unassigned' | null;
+  released?: boolean; advance?: boolean; review?: boolean;
+  payment: 'partial' | 'pending' | 'scheduled' | 'overdue' | 'paid' | 'cancelled' | 'unassigned' | null;
   agreed: number | null; due: string | null; paid_on: string | null; paid_amount: number | null;
   unit_id?: string; doctor_id?: string | null; period?: 'day' | 'night';
   frequency?: 'on_delivery' | 'monthly' | null; balance?: number | null;

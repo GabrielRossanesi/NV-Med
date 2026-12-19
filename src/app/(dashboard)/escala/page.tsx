@@ -31,8 +31,9 @@ import ShiftSelectionPanel from '@/components/schedule/ShiftSelectionPanel';
 import PresencePanel from '@/components/schedule/PresencePanel';
 import { ShiftDoctorPhone } from '@/components/DoctorPhoneContact';
 import { ShiftAgreementFields, ShiftFinancialDetails, ShiftPaymentHistory, useShiftRates } from '@/components/schedule/ShiftFinancialDetails';
-import ShiftCashPaymentFields from '@/components/schedule/ShiftCashPaymentFields';
-import { readCashPayment } from '@/lib/shiftCashPayment';
+import ShiftSettlement, { PaymentLabel } from '@/components/schedule/ShiftSettlement';
+import { financeStateLabels } from '@/lib/financeState';
+
 import ShiftApprovalDialog from '@/components/schedule/ShiftApprovalDialog';
 import { automaticShiftApprovalMessage, shiftApprovalLabels, shiftEditRestriction } from '@/lib/shiftApproval';
 import { notify } from '@/lib/notifications';
@@ -100,7 +101,7 @@ function toNewShift(shift: ShiftWrite): Omit<ShiftWrite, 'id' | 'organizationId'
   return { coverageHourlyRateCents: shift.coverageHourlyRateCents, coveragePlan: shift.coveragePlan, coverageMode: shift.coverageMode || 'regular', coverageReason: shift.coverageReason, sectorId: shift.sectorId, sector: shift.sector, specialty: shift.specialty, employmentType: shift.employmentType, employerName: shift.employerName, paymentAmount: shift.paymentAmount, paymentStatus: shift.paymentStatus, paymentFrequency: shift.paymentFrequency, paidAt: shift.paidAt, agreement: shift.agreement, cashPayment: shift.cashPayment, doctorId: shift.doctorId, unitId: shift.unitId, date: shift.date, startTime: shift.startTime, endTime: shift.endTime, type: shift.type, status: shift.status, notes: shift.notes };
 }
 
-function ScheduleList({ days, shifts, units, sectors, doctors, doctorWarnings, onEdit, onDelete, compact = false, vacancyContext }: { vacancyContext: VacancyContext; days: string[]; shifts: Shift[]; units: Unit[]; sectors: Sector[]; doctors: Doctor[]; doctorWarnings: Map<string, { warning: boolean; blocked: boolean }>; onEdit: (shift: Shift) => void; onDelete?: (shift: Shift) => void; compact?: boolean }) {
+function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctorWarnings, onEdit, onDelete, compact = false, vacancyContext }: { financial?: boolean; vacancyContext: VacancyContext; days: string[]; shifts: Shift[]; units: Unit[]; sectors: Sector[]; doctors: Doctor[]; doctorWarnings: Map<string, { warning: boolean; blocked: boolean }>; onEdit: (shift: Shift) => void; onDelete?: (shift: Shift) => void; compact?: boolean }) {
   if (compact) return shifts.length ? <div className="divide-y divide-border rounded-xl border border-border bg-card-bg">
     {shifts.map(item => {
       const doctor = doctors.find(value => value.id === item.doctorId);
@@ -116,6 +117,7 @@ function ScheduleList({ days, shifts, units, sectors, doctors, doctorWarnings, o
           <span className="block break-words text-sm font-semibold">{doctor?.name || (item.doctorId ? 'Médico escalado' : item.status === 'cancelled' ? 'Cancelado' : vacancy.label)}{gap && ` · ${coverageDuration(coverageMinutes(gap))}`}</span>
           <span className="block break-words text-xs text-text-muted">{[unit?.name, sector?.name || item.sector, item.specialty].filter(Boolean).join(' · ')}</span>
           <span className="mt-0.5 inline-block"><EmploymentBadge employment={item.employmentType} provisional={!item.doctorId}/></span>
+          {financial && <PaymentLabel shift={item}/>}
           {item.status !== 'open' && <span className="block text-xs font-medium text-primary">{status}</span>}
         </span><ChevronRight size={15} className="shrink-0 text-text-muted" aria-hidden="true"/>
       </button>;
@@ -147,7 +149,7 @@ function ScheduleList({ days, shifts, units, sectors, doctors, doctorWarnings, o
             <span className="flex items-center gap-1.5 text-xs font-medium tabular-nums text-text-secondary"><Clock3 size={13}/>{item.startTime}–{item.endTime}</span>
             <span className="min-w-0"><span className="block truncate text-sm font-semibold text-text-primary">{unit?.name || 'Unidade'}</span><span className="mt-0.5 block truncate text-xs text-text-muted">{sector?.name || item.sector || 'Setor'}{item.specialty ? ` · ${item.specialty}` : ''}</span>{item.coverageMode === 'adhoc' && <span className="mt-1 block text-xs text-primary">{item.coverageReason}</span>}</span>
             <span title={assignee} className={`flex min-w-0 items-center gap-1.5 break-words text-sm font-medium ${item.doctorId ? 'text-text-primary' : 'text-text-secondary'}`}>{assignee}{warning?.warning && <AlertTriangle size={13} className={warning.blocked ? 'shrink-0 text-danger' : 'shrink-0 text-warning'} aria-label="Pendência documental"/>}</span>
-            <span><EmploymentBadge employment={item.employmentType} provisional={!item.doctorId}/></span>
+            {financial ? <PaymentLabel shift={item}/> : <span><EmploymentBadge employment={item.employmentType} provisional={!item.doctorId}/></span>}
             <span className={`inline-flex items-center gap-1 text-xs font-medium ${item.exchangeRequested || item.status === 'pending' ? 'text-warning' : vacancy?.available ? 'text-danger' : item.status === 'confirmed' ? 'text-success' : 'text-text-secondary'}`}>{item.exchangeRequested && <Repeat2 size={13}/>}
               {item.exchangeRequested ? 'Troca solicitada' : vacancy?.label || statusLabels[item.status]}</span>
             <span className="flex items-center gap-1"><button type="button" onClick={() => onEdit(item)} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-primary/5">{doctor ? <ArrowRightLeft size={13}/> : <UserRoundPlus size={13}/>} {item.status === 'cancelled' ? 'Ver detalhes' : item.doctorId ? 'Ver ficha' : vacancy?.available ? 'Preencher' : 'Ver posto'}</button>{onDelete && !item.coveragePost && <button type="button" aria-label={`Excluir plantão ${sequence} de ${formatDay(day)}`} title="Excluir plantão" onClick={() => onDelete(item)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-muted transition hover:bg-danger/5 hover:text-danger"><Trash2 size={15}/></button>}</span>
@@ -187,6 +189,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   }
   function setView(next: ViewMode) {
     if (next === 'list' && ['week', 'month', 'day'].includes(view)) setListRange(view as 'week' | 'month' | 'day');
+    if (next !== 'list') setFinancialView(false);
     setDesktopView(next);
     if (mobile && next !== 'doctor' && next !== 'specialty') changeMobileView(next);
   }
@@ -247,8 +250,12 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const [weekPreview, setWeekPreview] = useState<{ clones: Shift[]; sectors: number; turns: number; range: string; blocked: number; duplicates: number; conflicts: number } | null>(null);
   const [confirmAdministrative, setConfirmAdministrative] = useState<Shift | null>(null);
   const [retroReason, setRetroReason] = useState('');
-  const [cashRequest, setCashRequest] = useState('');
-  const [cashBusy, setCashBusy] = useState(false);
+  const [recordOrigin, setRecordOrigin] = useState<HTMLButtonElement | null>(null);
+  const [removing, setRemoving] = useState<Shift>();
+  const [editorTitle, setEditorTitle] = useState('');
+  const [financialView, setFinancialView] = useState(false);
+  const [financialState, setFinancialState] = useState('');
+  const [financialMode, setFinancialMode] = useState('');
   const [recurringPreview, setRecurringPreview] = useState<{ inputs: Omit<ShiftWrite, 'id' | 'organizationId'>[]; dates: string[]; countPerDate: number; cents?: number } | null>(null);
   const [recurringError, setRecurringError] = useState('');
   const [deleteRequest, setDeleteRequest] = useState<ScheduleDeletionSelection | null>(null);
@@ -296,7 +303,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const canApproveSchedule = canEditSchedule && canPerformAction(store.currentUser, 'escala', 'approve');
   const canCreateSector = canEditSchedule && canPerformAction(store.currentUser, 'unidades', 'create');
   const endedShift = Boolean(openedShift?.approvalEndedAt && Date.parse(openedShift.approvalEndedAt) <= referenceTime);
-  const editRestriction = shiftEditRestriction(openedShift, endedShift, canPerformAction(store.currentUser, 'escala', 'edit_past'));
+  const editRestriction = openedShift?.paymentStatus === 'paid' ? 'Para alterar o valor, use o ajuste financeiro. Para mudar o médico ou horário, estorne a baixa primeiro.' : shiftEditRestriction(openedShift, endedShift, canPerformAction(store.currentUser, 'escala', 'edit_past'));
   function segmentRestriction(shift?: Shift) {
     if (!canEditPermission(store.currentUser, 'escala')) return 'Seu perfil não pode editar a cobertura.';
     if (!editGuard.unlocked) return 'Desbloqueie o modo de edição para alterar este intervalo.';
@@ -311,7 +318,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     }
   }
   const contextualRestriction = coverageEditor && segmentRestriction(coverageEditor.original);
-  const canSaveShift = coverageEditor ? canEditSchedule && !contextualRestriction
+  const canSaveShift = openedShift?.paymentStatus === 'paid' ? false : coverageEditor ? canEditSchedule && !contextualRestriction
     : form?.id ? canEditSchedule && !editRestriction && !openedShift?.coveragePost?.cancelled : canCreateSchedule;
   const newPjAgreement = Boolean(form?.doctorId) && form?.employmentType === 'pj' && (!openedShift || openedShift.employmentType !== 'pj'
     || Boolean(form.doctorId && form.doctorId !== openedShift.doctorId));
@@ -379,7 +386,10 @@ function Schedule({ params }: { params: URLSearchParams }) {
     && shiftInterval({ date: day, startTime: period.period.startTime, endTime: period.period.endTime }).end > referenceTime)
     .sort((a, b) => a.day.localeCompare(b.day) || a.period.period.startTime.localeCompare(b.period.period.startTime));
   const employers = [...new Set(shifts.map(item => item.employerName).filter(Boolean))] as string[];
+  const showFinance = financialView && view === 'list' && canSeeFinancial;
   const listShifts = (scopeReady ? shifts : [])
+    .filter(item => !showFinance || (item.settlement && (!financialMode || financialMode === item.paymentFrequency)
+      && (!financialState || financialState === item.settlement.state)))
     .filter(item => (!requestedShiftId || item.id === requestedShiftId) && periodDays.includes(coverageDate(item)) && item.unitId === unitId && sectorIds.includes(item.sectorId || ''))
     .filter(item => {
       const sector = sectors.find(value => value.id === item.sectorId);
@@ -398,6 +408,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setDocumentFilter('all');
     setSpecialty('');
     setCoverageModeFilter('all');
+    setFinancialState(''); setFinancialMode('');
   }
 
   function openDelete(scope: ScheduleDeletionScope, options: Partial<ScheduleDeletionSelection> = {}) {
@@ -421,6 +432,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
     const periods = resolvedSector ? sectorCoveragePeriods(resolvedSector) : [];
     const period = periods.find(item => item.kind === (shift ? coverageKindForShift(shift, periods) : requestedKind)) || periods[0];
     setCoverageKind(shift ? coverageKindForShift(shift, periods) : period?.kind || 'day');
+    if (!form && shift) setRecordOrigin(document.activeElement instanceof HTMLButtonElement ? document.activeElement : null);
+    setRemoving(undefined);
     setOpenedShift(shift);
     setCoverageRoot(shift);
     setCoverageSession(undefined);
@@ -429,14 +442,14 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setSplitEditorOpen(false);
     setCoveragePlan(null);
     setCoverageEdits([]);
-    setCoveragePanelOpen(Boolean(shift));
+    setCoveragePanelOpen(false);
     setPresencePanel(undefined);
     setPreviousGapPreview(false);
     setRequestRetroReason(false);
     setDraftShiftId(shift ? '' : crypto.randomUUID());
     setAgreementDraft(initialAgreementDraft(shift));
     setRetroReason('');
-    setCashRequest('');
+    setEditorTitle('');
     setForm(shift || { coverageMode: adhoc ? 'adhoc' : 'regular', coverageReason: '', id: '', organizationId: orgId, unitId: resolvedUnit, sectorId: resolvedSector?.id || '', sector: resolvedSector?.name || '', specialty: resolvedSector?.primarySpecialty || '', doctorId: undefined, date: day, startTime: period?.startTime || resolvedSector?.defaultStartTime || '07:00', endTime: period?.endTime || resolvedSector?.defaultEndTime || '19:00', type: 'onsite', status: 'open', paymentStatus: 'pending', paymentFrequency: 'on_delivery', notes: '' });
   }
   const openedFromLink = useRef(false);
@@ -547,8 +560,9 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setForm({ ...form, employmentType, employerName: '' });
   }
   async function save(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!form || !(canSaveShift || hasCoverageChanges && canEditSchedule) || store.saving || cashBusy || checkingCoverage) return;
+    event.preventDefault(); if (!form || !(canSaveShift || hasCoverageChanges && canEditSchedule) || store.saving || checkingCoverage) return;
     if (!editGuard.check()) return;
+    if (editorTitle === 'Substituir médico' && (!form.doctorId || form.doctorId === openedShift?.doctorId)) return setFormError('Selecione outro médico.');
     setFormError('');
     const sector = sectors.find(item => item.id === form.sectorId && item.unitId === form.unitId);
     if (!sector && !(form.coverageMode === 'adhoc' && !form.sectorId)) return setFormError('Selecione um setor válido desta unidade.');
@@ -631,19 +645,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
     if (duplicate) return setFormError(`Já existe um plantão igual em ${new Date(duplicate.date + 'T12:00:00').toLocaleDateString('pt-BR')}.`);
     const conflict = candidates.find(candidate => hasConflict(candidate, shifts));
     if (conflict) return setFormError(`O médico já está escalado em horário coincidente em ${new Date(conflict.date + 'T12:00:00').toLocaleDateString('pt-BR')}.`);
-    if (cashEligible && cashRequest) {
-      setCashBusy(true);
-      try {
-        const payment = await readCashPayment(new FormData(event.currentTarget), orgId, cashRequest);
-        normalized.cashPayment = payment;
-        candidates[0].cashPayment = payment;
-      } catch (error) {
-        setFormError(error instanceof Error ? error.message : 'Confira os dados do pagamento.');
-        return;
-      } finally {
-        setCashBusy(false);
-      }
-    }
     let ok: boolean;
     if (form.id) ok = Boolean(await editGuard.run(() => store.updateShift(normalized)));
     else {
@@ -656,7 +657,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       }
       ok = Boolean(await editGuard.run(() => inputs.length > 1 ? store.addShifts(inputs) : store.addShift(inputs[0], draftShiftId)));
     }
-    if (ok) setForm(null); else {
+    if (ok) returnToRecord(); else {
       const message = useStore.getState().error || 'Não foi possível salvar o posto.';
       if (endedShift && message.startsWith('Informe uma justificativa')) setRequestRetroReason(true);
       setFormError(message);
@@ -749,10 +750,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const formUnit = units.find(item => item.id === form?.unitId);
   const formSpecialties = form ? specialtyChoices(form.unitId) : [];
   const formSectors = form ? sectors.filter(item => item.unitId === form.unitId) : [];
-  const cashEligible = !coverageSession && canEditFinancial && canSaveShift && form?.employmentType === 'pj'
-    && Boolean(form.doctorId) && form.status !== 'cancelled' && (form.id || recurrence === 'once')
-    && effectiveDraft.frequency === 'on_delivery' && (openedShift?.paymentAmount == null
-      || (openedShift.paidAmount || 0) < openedShift.paymentAmount);
   const formPeriods = formSector ? sectorCoveragePeriods(formSector) : [];
   const recurrenceDates = form && !form.id ? buildRecurringDates(form.date, repeatUntil, recurrence, customWeekdays) : [];
   const originalFormShift = form?.id ? shifts.find(item => item.id === form.id) : undefined;
@@ -848,8 +845,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const hasCoverageChanges = Boolean(coverageEdits.length || changedDrafts.length);
 
   function selectCoverage(segment: CoverageDraftSegment, split = false) {
-    if (!form || !plan || store.saving || cashBusy || checkingCoverage) return;
-    if (cashRequest) { setFormError('Conclua ou desmarque o pagamento à vista antes de trocar de intervalo.'); return; }
+    if (!form || !plan || store.saving || checkingCoverage) return;
     if (existingPost && coveragePlan) { setFormError('Salve o ajuste do período ou da capacidade antes de editar os intervalos.'); return; }
     const archived = segmentDrafts[segment.shift?.id || ''] || Object.values(segmentDrafts).find(item => item.editor.key === segment.key);
     if (coverageEditor && (coverageEditor.key === segment.key || activeId === segment.shift?.id)) {
@@ -874,6 +870,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     const original = segment.shift && (siblings.find(item => item.id === segment.shift?.id) || (coverageRoot?.id === segment.shift.id ? coverageRoot : undefined));
     const initial = coverageSegmentForm(segment, { ...source, ...vacancyDefaults }, coverageZone, segment.shift?.id || crypto.randomUUID());
     const editor = selected?.editor || { key: segment.key, initial, original, vacancy: !initial.doctorId ? { start: segment.start, end: segment.end } : undefined };
+    setPresencePanel(undefined);
     setCoverageEditor({ ...editor, key: segment.key });
     setOpenedShift(editor.original);
     setForm(selected?.form || initial);
@@ -901,7 +898,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
     if (!panelAnchor || !plan || !plannedInterval || changedScope || recurrence !== 'once' || (existingPost && coveragePlan)) {
       return setFormError('Confira o período do posto e salve a cobertura de uma única data.');
     }
-    if (cashRequest) return setFormError('Salve a cobertura antes de registrar o pagamento.');
     if (checkingCoverage) return;
     const records = new Map<string, ShiftWrite>(coverageEdits.map(item => [item.id, item]));
     for (const entry of changedDrafts) {
@@ -953,7 +949,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
         if (changedAssignments.some((item, index) => !eligible[index].includes(item.doctorId!))) {
           return setFormError('Um médico selecionado não está elegível para o intervalo. Revise os horários e as alocações.');
         }
-        if (await store.saveCoverageDraft(panelAnchor, plan, edits)) setForm(null);
+        if (await store.saveCoverageDraft(panelAnchor, plan, edits)) returnToRecord();
         else setFormError(useStore.getState().error || 'Não foi possível salvar a cobertura.');
       });
     } catch { setFormError('Não foi possível revalidar os médicos elegíveis. Tente novamente.'); }
@@ -1023,9 +1019,27 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const hasStoredFinancial = Boolean(openedShift && (openedShift.employmentType === 'pj'
     || openedShift.paymentAgreement || openedShift.paymentAmount != null || openedShift.paidAt));
   const showFinancialSection = canSeeFinancial && (showAgreementFields || hasStoredFinancial);
-  const formTitle = coverageRoot
+  const simpleEditor = Boolean(coverageEditor && editorTitle && ['Adicionar médico','Editar horário','Substituir médico'].includes(editorTitle));
+  const record = coverageRoot && (shifts.find(item => item.id === coverageRoot.id) || coverageRoot);
+  const roster = record?.coveragePost ? siblings : record ? [record] : [];
+  const recordPlan = record?.coveragePost || (record && { ...record, capacity: 1 });
+  const recordCoverage = recordPlan && editCoverageSegment(recordPlan, coverageZone, roster);
+  const recordKind = record && coverageKindForShift(record, formPeriods);
+  function returnToRecord() {
+    const latest = useStore.getState().shifts;
+    const target = record && (latest.find(item => item.id === record.id && item.status !== 'cancelled')
+      || latest.find(item => item.coveragePost?.id === (record.coveragePost?.id || record.id) && item.status !== 'cancelled'));
+    if (target) openShift(target);
+    else setForm(null);
+  }
+  function editAllocation(segment: CoverageDraftSegment, split = false, title?: string) {
+    if (coverageRestriction(segment.shift)) return;
+    selectCoverage(segment, split);
+    setEditorTitle(title || (split || !segment.shift?.doctorId ? 'Adicionar médico' : 'Editar horário'));
+  }
+  const formTitle = editorTitle || (coverageRoot
     ? coverageRoot.doctorId ? 'Ficha do plantão' : scheduleVacancy(coverageRoot, filterContext).available ? 'Ficha da vaga' : 'Ficha do posto'
-    : form?.coverageMode === 'adhoc' ? 'Novo plantão avulso' : form?.doctorId ? 'Novo plantão' : 'Nova vaga';
+    : form?.coverageMode === 'adhoc' ? 'Novo plantão avulso' : form?.doctorId ? 'Novo plantão' : 'Nova vaga');
 
   async function refreshMasterShifts() {
     await store.refreshWorkspace();
@@ -1099,6 +1113,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
         <div className="hidden w-36 md:block">
           <input aria-label="Ir para data" title="Ir para data" type="date" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} className="nv-input text-xs"/>
         </div>
+        {canSeeFinancial && <button type="button" className="nv-button-secondary aria-pressed:bg-primary/10" aria-pressed={showFinance}
+          onClick={() => { setFinancialView(!showFinance); if (!showFinance) setView('list'); }}>Visão financeira</button>}
         {(filtersActive || (!requestedShiftId && urgentPeriods.length > 0)) && <div className="flex w-full flex-wrap items-center gap-x-2 border-t border-border sm:w-auto sm:border-t-0">
           {filtersActive && <div className="inline-flex items-center gap-1 px-2 text-xs text-text-secondary">
             <span role="status">Filtros ativos</span>
@@ -1113,9 +1129,20 @@ function Schedule({ params }: { params: URLSearchParams }) {
           }}><AlertTriangle size={14} aria-hidden="true"/>{urgentPeriods.length} {urgentPeriods.length === 1 ? 'alerta crítico' : 'alertas críticos'}</button>}
         </div>}
       </div>
+    {showFinance && <div className="grid gap-3 rounded-xl border border-border bg-card-bg p-3 sm:grid-cols-3">
+      <label className="nv-label">Médico<select className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}>
+        <option value="">Todos</option>{visibleDoctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>
+      <label className="nv-label">Modalidade<select className="nv-input" value={financialMode} onChange={event => setFinancialMode(event.target.value)}>
+        <option value="">Todas</option>{Object.entries(paymentFrequencyLabels).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+      </select></label>
+      <label className="nv-label">Situação financeira<select className="nv-input" value={financialState} onChange={event => setFinancialState(event.target.value)}>
+        <option value="">Todas</option>{Object.entries(financeStateLabels).filter(([id]) => !['unassigned','cancelled'].includes(id)).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+      </select></label>
+    </div>}
     {view === 'list' ? <div id="plantao" tabIndex={-1} className="space-y-3">
       {requestedShiftId && <Link className="nv-button-secondary" href={'/escala?' + new URLSearchParams({ date, unitId, sectorId })}>Voltar para a escala do dia</Link>}
-      <ScheduleList vacancyContext={filterContext} days={listDays} shifts={listShifts} units={units} sectors={sectors} doctors={doctors} doctorWarnings={doctorDocumentState} onEdit={openShift} onDelete={canDeleteSchedule ? item => openDelete('shift', { shiftId: item.id, from: item.date, to: item.date }) : undefined}/>
+      <ScheduleList financial={showFinance} vacancyContext={filterContext} days={listDays} shifts={listShifts} units={units} sectors={sectors} doctors={doctors} doctorWarnings={doctorDocumentState} onEdit={openShift} onDelete={canDeleteSchedule ? item => openDelete('shift', { shiftId: item.id, from: item.date, to: item.date }) : undefined}/>
     </div> : view === 'doctor' ? <ScheduleDoctorView doctors={visibleDoctors} sectors={sectors} units={units} shifts={listShifts} allShifts={shifts} month={month} canSeeFinancial={canSeeFinancial} onEdit={openShift}/> : view === 'specialty' ? <ScheduleSpecialtyView vacancyContext={filterContext} doctors={doctors} sectors={sectors} shifts={listShifts} allShifts={shifts} month={month} onEdit={openShift}/> : <ScheduleCalendarView
       key={`${orgId}:${unitId}:${sectorId}:${focusedTurn?.nonce || 0}`}
       view={view}
@@ -1254,12 +1281,98 @@ function Schedule({ params }: { params: URLSearchParams }) {
     {confirmAdministrative && <ShiftApprovalDialog shift={confirmAdministrative} onClose={() => setConfirmAdministrative(null)}
       onSaved={async () => {
         setConfirmAdministrative(null);
-        setForm(null);
         try { await refreshMasterShifts(); }
         catch { notify.warning('Atualize a página para consultar a aprovação.'); }
       }}/>}
-    {form && <Dialog title={formTitle} hasUnsavedChanges={editGuard.hasDirty} closeDisabled={store.saving || cashBusy || checkingCoverage} stackHeaderOnMobile
-      headerActions={<div className="flex flex-wrap gap-1 sm:justify-end">
+    {form && record && recordPlan && recordKind && <Dialog title="Ficha do plantão" dayOrigin={recordOrigin} size="lg" onClose={() => setForm(null)}
+      headerActions={canPerformAction(store.currentUser, 'escala', 'history') && <button type="button" className="nv-button-secondary" onClick={() => setHistoryTarget({ shiftId: record.id })}>
+        <History size={15} aria-hidden="true"/>Histórico</button>}>
+      <div className="min-w-0 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-4">
+          <div className="min-w-0 space-y-1">
+            <h3 className="break-words font-semibold">{units.find(unit => unit.id === record.unitId)?.name} · {record.sector || record.specialty}</h3>
+            <p className="text-sm tabular-nums text-text-secondary">
+              {recordPlan.date.split('-').reverse().join('/')} · {coveragePeriodLabel(recordKind)} · {recordPlan.startTime}–{recordPlan.endTime}
+              {recordCoverage && ' · ' + coverageDuration(coverageMinutes(recordCoverage.span))}
+            </p>
+          </div>
+          <button type="button" className="nv-button-secondary" onClick={() => setEditorTitle(canSaveShift ? 'Editar plantão' : 'Detalhes do plantão')}>
+            {canSaveShift ? 'Editar plantão' : 'Ver detalhes'}
+          </button>
+        </div>
+        {record.status === 'cancelled' && <p className="text-danger">Intervalo cancelado</p>}
+        <ShiftCoverageTimeline vacancyContext={filterContext} result={recordCoverage || null} doctors={doctors} timeZone={coverageZone}
+          kind={recordKind} restriction={coverageRestriction} canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving}
+          onSelect={editAllocation} renderDoctor={(segment, index) => {
+            const item = segment.shift!;
+            const doctor = doctors.find(value => value.id === item.doctorId);
+            const name = doctor?.name || 'Médico escalado';
+            const warning = doctorDocumentState.get(item.doctorId!);
+            const reason = coverageRestriction(item);
+            return <article className="nv-shift-doctor my-2 space-y-2 rounded-xl border border-border p-3" key={item.id}>
+              <div className="flex flex-wrap justify-between gap-2">
+                <div className="min-w-0 border-l-4 pl-3" style={{ borderColor: ['var(--primary)','var(--secondary)','var(--success)'][index % 3] }}>
+                  <h4 className="break-words text-sm font-semibold">{name}</h4>
+                  <p className="text-xs tabular-nums text-text-secondary">{item.startTime}–{item.endTime} · {coverageDuration(coverageMinutes(segment))}</p>
+                </div>
+                {canSeeFinancial && item.employmentType === 'pj' ? <div className="flex flex-col sm:items-end">
+                  <strong className="text-sm tabular-nums">{item.paymentAmount == null ? 'Sem valor definido' : formatShiftMoney(Math.round(item.paymentAmount * 100))}</strong>
+                  <PaymentLabel shift={item}/>
+                </div> : <EmploymentBadge employment={item.employmentType}/>}
+              </div>
+              {warning?.warning && <p className={warning.blocked ? 'text-xs text-danger' : 'text-xs text-warning'}>Pendência documental</p>}
+              {canSeeFinancial && item.employmentType === 'pj' && <ShiftSettlement shifts={[item]} doctor={name} history/>}
+              <div className="flex flex-wrap gap-x-4 text-xs font-semibold text-primary">
+                {!reason && <>
+                  <button type="button" className="min-h-10 hover:underline" onClick={() => editAllocation(segment)}>Editar horário</button>
+                  <button type="button" className="min-h-10 hover:underline" onClick={() => editAllocation(segment, false, 'Substituir médico')}>Substituir médico</button>
+                  {canDeleteSchedule && <button type="button" className="min-h-10 text-danger hover:underline" onClick={() => { setRemoving(item); setFormError(''); }}>Remover médico</button>}
+                </>}
+                <button type="button" className="min-h-10 hover:underline" onClick={() => { openShift(item); setEditorTitle('Dados do médico escalado'); }}>Dados complementares</button>
+              </div>
+            </article>;
+          }}/>
+        <div>
+          <ShiftFormSection title="Dados operacionais">
+            <p className="text-sm">{record.specialty} · {typeLabels[record.type]}</p>
+            {record.notes && <p className="whitespace-pre-wrap text-sm">{record.notes}</p>}
+            {record.coverageReason && <p className="text-sm">{record.coverageReason}</p>}
+          </ShiftFormSection>
+          {canSeeFinancial && <ShiftFormSection title="Dados financeiros complementares">
+            {roster.filter(item => item.doctorId && item.employmentType === 'pj' && item.status !== 'cancelled').map(item => <div key={item.id} className="space-y-2">
+              <strong className="text-sm">{doctors.find(value => value.id === item.doctorId)?.name}</strong>
+              <ShiftFinancialDetails shift={item}/>
+              <Link className="nv-button-secondary" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: item.id })}>Ver histórico e ajustes</Link>
+            </div>)}
+          </ShiftFormSection>}
+          {canPerformAction(store.currentUser,'escala','approve') && <details className="border-t border-border" open={presencePanel === 'open'}
+            onToggle={event => { if (!editorTitle) setPresencePanel(event.currentTarget.open ? 'open' : 'hidden'); }}>
+            <summary className="cursor-pointer py-3 text-sm font-medium text-text-secondary">Check-in / Check-out</summary>
+            {presencePanel === 'open' && <ShiftAttendancePanel active target={record.id} selectedId={record.id} onClose={() => setPresencePanel('hidden')}/>}
+          </details>}
+          <ShiftFormSection title="Intervalos e aprovações">
+            {roster.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{item.startTime}–{item.endTime} · {item.doctorId && item.approvalSource ? shiftApprovalLabels[item.approvalSource] : statusLabels[item.status]}</span>
+              {item.doctorId && item.approvalSource === 'pending' && item.status !== 'cancelled' && canEditSchedule && canPerformAction(store.currentUser,'escala','approve_shift') &&
+                <button type="button" className="nv-button-secondary" onClick={() => setConfirmAdministrative(item)}>Aprovar pelo administrativo</button>}
+            </div>)}
+          </ShiftFormSection>
+        </div>
+      </div>
+    </Dialog>}
+    {form && removing && record && recordPlan && <Dialog title="Remover médico?" variant="confirmation" confirmationTone="danger"
+      onClose={() => setRemoving(undefined)} closeDisabled={store.saving} footer={<div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setRemoving(undefined)}>Cancelar</button>
+        <AsyncButton busy={store.saving} className="nv-button" disabled={!canDeleteSchedule || store.saving} onClick={() => void editGuard.run(async () => {
+          if (await store.saveCoverageDraft(record, recordPlan, [{ ...removing, status: 'cancelled' }])) returnToRecord();
+          else setFormError(useStore.getState().error || 'Não foi possível remover o médico.');
+        })}>Remover médico</AsyncButton>
+      </div>}>
+      <p className="text-sm">O horário de {doctors.find(value => value.id === removing.doctorId)?.name}, das {removing.startTime} às {removing.endTime}, ficará descoberto.</p>
+      {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
+    </Dialog>}
+    {form && (!record || editorTitle) && <Dialog title={formTitle} hasUnsavedChanges={editGuard.hasDirty} closeDisabled={store.saving || checkingCoverage} stackHeaderOnMobile
+      headerActions={!simpleEditor && <div className="flex flex-wrap gap-1 sm:justify-end">
         {canViewCoverage && <button type="button" ref={coverageToggle} aria-expanded={coveragePanelOpen && presencePanel !== 'open'}
           aria-controls={coveragePanelOpen && presencePanel !== 'open' ? 'shift-coverage-panel' : undefined} onClick={() => {
             if (presencePanel === 'open') { setPresencePanel('hidden'); setCoveragePanelOpen(true); }
@@ -1274,7 +1387,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
           className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">
           <History size={15} aria-hidden="true" className="hidden sm:block"/>Ver histórico</button>}
       </div>}
-      aside={presencePanel === 'open' || canViewCoverage && coveragePanelOpen && plan && formKind ? <div className="min-w-0">
+      aside={!simpleEditor && (presencePanel === 'open' || canViewCoverage && coveragePanelOpen && plan && formKind) ? <div className="min-w-0">
         {presencePanel && coverageRoot && canPerformAction(store.currentUser,'escala','approve') && <div hidden={presencePanel !== 'open'}>
           <ShiftAttendancePanel active={presencePanel === 'open'} target={coverageRoot.id} selectedId={openedShift?.doctorId === form.doctorId ? openedShift?.id : undefined}
             onClose={() => { setPresencePanel('hidden'); presenceToggle.current?.focus(); }}/>
@@ -1283,13 +1396,13 @@ function Schedule({ params }: { params: URLSearchParams }) {
           result={panelCoverage || null} doctors={doctors} timeZone={coverageZone} kind={formKind}
           selectedKey={coverageEditor?.key} selectedId={activeId}
           onClose={() => { setCoveragePanelOpen(false); coverageToggle.current?.focus(); }}
-          canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving || cashBusy || checkingCoverage}
+          canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving || checkingCoverage}
           restriction={coverageRestriction} onSelect={selectCoverage}/></div>}
       </div> : undefined}
-      onClose={() => !store.saving && !cashBusy && !checkingCoverage && editGuard.transition(() => setForm(null))}
+      onClose={() => !store.saving && !checkingCoverage && editGuard.transition(returnToRecord)}
       footer={<div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className="nv-button-secondary" onClick={() => editGuard.transition(() => setForm(null))} disabled={store.saving || cashBusy || checkingCoverage}>Cancelar</button>
-        <AsyncButton busy={store.saving || checkingCoverage} type="submit" form="shift-entry-form" className="nv-button" disabled={store.saving || cashBusy || checkingCoverage || !(coverageSession ? hasCoverageChanges && canEditSchedule : canSaveShift)}
+        <button type="button" className="nv-button-secondary" onClick={() => editGuard.transition(returnToRecord)} disabled={store.saving || checkingCoverage}>Cancelar</button>
+        <AsyncButton busy={store.saving || checkingCoverage} type="submit" form="shift-entry-form" className="nv-button" disabled={store.saving || checkingCoverage || !(coverageSession ? hasCoverageChanges && canEditSchedule : canSaveShift)}
           title={coverageSession ? undefined : editRestriction || undefined}>{recurrenceDates.length > 1 ? 'Revisar recorrência' : form.doctorId || coverageSession ? 'Salvar plantão' : !form.id && vacancyCount > 1 ? `Criar ${vacancyCount} vagas` : 'Salvar posto'}</AsyncButton>
       </div>}>
       <form data-schedule-edit id="shift-entry-form" key={form.id || 'draft'} className="space-y-4" onSubmit={save} aria-busy={store.saving || checkingCoverage}
@@ -1298,7 +1411,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
         {(contextualRestriction || !coverageEditor && editRestriction) && <p className="nv-feedback text-text-secondary">{contextualRestriction || editRestriction}</p>}
         {activeCoverageProblem && <p role="status" className="nv-feedback text-danger">{activeCoverageProblem}</p>}
         {assignmentProblem && <p role="status" className="nv-feedback text-danger">{assignmentProblem}</p>}
-        <fieldset disabled={!canSaveShift || store.saving || cashBusy || checkingCoverage} className="min-w-0 space-y-4">
+        <fieldset disabled={!canSaveShift || store.saving || checkingCoverage} className="min-w-0 space-y-4">
+          <div hidden={Boolean(coverageEditor)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="nv-label min-w-0">Unidade
               <select className="nv-input" required value={form.unitId} disabled={Boolean(existingPost || coverageSession)} onChange={event => updateFormUnit(event.target.value)}>
@@ -1346,15 +1460,17 @@ function Schedule({ params }: { params: URLSearchParams }) {
                 if (day && repeatUntil < day) setRepeatUntil(form.coverageMode === 'adhoc' ? endOfMonth(day) : addDays(day, 90));
               }}/></label>
           </div>
-          {coverageEditor && <h3 ref={coverageEditorHeading} tabIndex={-1} className="text-sm font-semibold outline-none">{form.doctorId ? 'Editar alocação' : 'Editar intervalo'}</h3>}
-          <label className="nv-label">Médico<select className="nv-input" disabled={!eligibilityReady} value={form.doctorId || ''} onChange={event => updateDoctor(event.target.value)}>
-            <option value="" disabled={Boolean(coverageEditor?.initial.doctorId && !canDeleteSchedule)}>Deixar sem médico</option>
+          </div>
+          {simpleEditor && splitEditorOpen && <p className="text-sm">O posto está coberto. Divida o horário para incluir outro médico.</p>}
+          {coverageEditor && !simpleEditor && <h3 ref={coverageEditorHeading} tabIndex={-1} className="text-sm font-semibold outline-none">{form.doctorId ? 'Editar alocação' : 'Editar intervalo'}</h3>}
+          <label className="nv-label">Médico<select className="nv-input" disabled={!eligibilityReady || splitEditorOpen || editorTitle === 'Editar horário'} value={form.doctorId || ''} onChange={event => updateDoctor(event.target.value)}>
+            <option value="" disabled={Boolean(coverageEditor?.initial.doctorId && (!canDeleteSchedule || simpleEditor))}>Deixar sem médico</option>
             {form.doctorId && !eligibleDoctors.some(item => item.id === form.doctorId) && <option value={form.doctorId} disabled>{doctors.find(item => item.id === form.doctorId)?.name || 'Médico selecionado'}</option>}
             {eligibleDoctors.map(doctor => { const compliance = doctorDocumentState.get(doctor.id); const recorded = unchangedAssignment && form.doctorId === doctor.id && !eligibility?.ids.includes(doctor.id); return <option key={doctor.id} value={doctor.id} disabled={recorded}>{doctor.name}{recorded ? ' · responsável registrado' : compliance?.warning ? ' · atenção documental' : ''}</option>; })}
           </select>{!eligibilityReady && <span role="status" className="mt-2 block text-xs text-text-muted">{eligibility?.key === eligibilityKey && eligibility.error ? <>{eligibility.error}<button type="button" className="ml-2 text-primary underline" onClick={() => setEligibilityRevision(value => value + 1)}>Tentar novamente</button></> : 'Consultando médicos elegíveis…'}</span>}{eligibilityReady && !eligibleDoctors.length && !assignmentProblem && <span className="mt-2 block text-xs font-normal text-text-muted">Nenhum médico elegível para este intervalo.</span>}{formDoctorChanged && !assignmentProblem && <span className="mt-1.5 block text-xs font-normal text-warning">O novo médico ficará aguardando confirmação após salvar.</span>}</label>
           </fieldset>
-          {form.doctorId && canPerformAction(store.currentUser,'medicos','approve') && <ShiftDoctorPhone organization={form.organizationId} doctor={form.doctorId}/>}
-          <fieldset disabled={!canSaveShift || store.saving || cashBusy || checkingCoverage} className="min-w-0 space-y-4">
+          {!simpleEditor && form.doctorId && canPerformAction(store.currentUser,'medicos','approve') && <ShiftDoctorPhone organization={form.organizationId} doctor={form.doctorId}/>}
+          <fieldset disabled={!canSaveShift || store.saving || checkingCoverage} className="min-w-0 space-y-4">
           {form.doctorId && doctorDocumentState.get(form.doctorId)?.warning && <div className={`flex items-start justify-between gap-3 rounded-xl border px-3 py-2 text-xs ${assignmentProblem && doctorDocumentState.get(form.doctorId)?.blocked ? 'border-danger/30 bg-danger/5 text-danger' : 'border-warning/30 bg-warning/5 text-warning'}`}><span className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true"/>Confira as pendências documentais do médico.</span><Link href={`/documentos/${form.doctorId}`} className="shrink-0 font-semibold underline">Abrir pasta</Link></div>}
           <div className="grid grid-cols-2 gap-3">
             <label className="nv-label min-w-0">{form.doctorId ? 'Início do médico' : 'Início do intervalo'}
@@ -1364,7 +1480,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
               <input className="nv-input" type="time" required value={form.endTime} onChange={event => updateCoverageClock('endTime', event.target.value)}/>
             </label>
           </div>
-          {coverageEditor && form.doctorId && draftInterval && !activeCoverageProblem && (splitEditorOpen ?
+          {coverageEditor && (!simpleEditor || splitEditorOpen) && form.doctorId && draftInterval && !activeCoverageProblem && (splitEditorOpen ?
             <CoverageSplitEditor key={form.id} shift={form} span={draftInterval} timeZone={coverageZone} doctors={doctors}
               eligible={panelEligible} onApply={applyCoverage} onBack={() => setSplitEditorOpen(false)}/>
             : <div className="flex flex-wrap gap-2">
@@ -1380,7 +1496,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
           </div>
           {sectorNotice && <p role="status" className="text-xs text-text-secondary">{sectorNotice}</p>}
         </fieldset>
-        {currentSegment?.coveragePost && !currentSegment.doctorId && currentSegment.status === 'open' && currentSegment.paymentStatus !== 'paid' && Date.parse(currentSegment.coveragePost.segmentStartsAt) > referenceTime && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        {!simpleEditor && currentSegment?.coveragePost && !currentSegment.doctorId && currentSegment.status === 'open' && currentSegment.paymentStatus !== 'paid' && Date.parse(currentSegment.coveragePost.segmentStartsAt) > referenceTime && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         <span className="text-text-secondary">{currentSegment.coveragePost.published ? 'Publicada no Portal Médico' : 'Publicação pendente no Portal Médico'}</span>
         {canEditSchedule && <button type="button" className="min-h-9 rounded px-2 font-semibold text-primary hover:bg-state-hover"
           disabled={store.saving || coveragePreview || hasCoverageChanges} onClick={() => void editGuard.run(async () => {
@@ -1394,7 +1510,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       </div>}
         <div>
           <ShiftFormSection title="Dados operacionais" sectionRef={operationalSection}>
-            <fieldset disabled={!canSaveShift || store.saving || cashBusy} className="min-w-0 space-y-3">
+            <fieldset disabled={!canSaveShift || store.saving} className="min-w-0 space-y-3">
               <div className="grid gap-4 sm:grid-cols-2">
         <label className="nv-label">{form.doctorId ? 'Modalidade de contratação' : 'Modalidade de contratação prevista'}
           <select aria-label={form.doctorId ? 'Modalidade de contratação' : 'Modalidade de contratação prevista'} className="nv-input" value={form.employmentType || ''} disabled={openedShift?.paymentStatus === 'paid'}
@@ -1417,6 +1533,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
         <datalist id="employer-options">{employers.map(item => <option key={item} value={item}/>)}</datalist>
       </label>}
       {newPjAgreement && !canEditFinancial && <p className="text-sm text-warning">A confirmação do valor PJ exige permissão financeira.</p>}
+      <div hidden={simpleEditor}>
       <div className="grid gap-4 sm:grid-cols-2"><label className="nv-label">Modalidade assistencial<select className="nv-input" value={form.type} disabled={Boolean(existingPost)} onChange={event => setForm({ ...form, type: event.target.value as Shift['type'] })}>{Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><label className="nv-label">Observações<textarea className="nv-input" rows={2} maxLength={1000} value={form.notes || ''} onChange={event => setForm({ ...form, notes: event.target.value })}/></label>
               <p className="text-xs text-text-secondary">Cobertura {form.coverageMode === 'adhoc' ? 'avulsa' : 'regular'}</p>
               {form.coverageMode === 'adhoc' && <label className="nv-label">Motivo da cobertura
@@ -1440,41 +1557,33 @@ function Schedule({ params }: { params: URLSearchParams }) {
                 {!form.doctorId && <label className="nv-label">Quantidade de vagas<input className="nv-input" type="number" min={1} max={20} value={vacancyCount}
                   onChange={event => setVacancyCount(Math.max(1, Number(event.target.value)))}/></label>}
               </div>}
+            </div>
             </fieldset>
-            {form.id && <MasterShiftOrigin ids={[form.id]} date={form.date} canEdit={canEditSchedule && canCreateSchedule}
+            {!simpleEditor && form.id && <MasterShiftOrigin ids={[form.id]} date={form.date} canEdit={canEditSchedule && canCreateSchedule}
               onEditRule={editMasterRule} editingOccurrence/>}
-            {canDeleteSchedule && existingPost && !existingPost.cancelled && !coveragePreview && <button type="button"
+            {!simpleEditor && canDeleteSchedule && existingPost && !existingPost.cancelled && !coveragePreview && <button type="button"
               className="min-h-10 rounded text-sm font-medium text-danger hover:underline" onClick={() => setCancelCoverageOpen(true)}>Cancelar posto</button>}
           </ShiftFormSection>
           {showFinancialSection && <ShiftFormSection title="Dados financeiros" sectionRef={financialSection} summary={summaryCents == null ? undefined : formatShiftMoney(summaryCents)}>
             {showAgreementFields && (rateQuery.ready
-              ? <ShiftAgreementFields draft={effectiveDraft} onChange={setAgreementDraft} rate={formRate} previous={priorAgreementShift}
+              ? <ShiftAgreementFields canChangeFrequency={canPerformAction(store.currentUser, 'financeiro', 'shift_terms')} draft={effectiveDraft} onChange={setAgreementDraft} rate={formRate} previous={priorAgreementShift}
                 dueFor={form} minutes={formMinutes} allowResize={mayResizeAgreement} mayRefresh={Boolean(mayResizeAgreement
                   && openedShift?.approvalStartedAt && Date.parse(openedShift.approvalStartedAt) > referenceTime)} />
               : <div className="space-y-1 text-sm text-text-muted" role="status">
                 <p>{rateQuery.error || 'Consultando valores padrão…'}</p>
                 {rateQuery.error && <button type="button" className="text-primary underline" onClick={rateQuery.reload}>Tentar novamente</button>}
               </div>)}
-            {cashEligible && (cashRequest || (summaryCents ?? 0) > Math.round((openedShift?.paidAmount || 0) * 100)) && <section className="space-y-3">
-              <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
-                <input type="checkbox" checked={Boolean(cashRequest)}
-                  onChange={event => setCashRequest(event.target.checked ? crypto.randomUUID() : '')}/>
-                Plantão pago à vista
-              </label>
-              {cashRequest && <ShiftCashPaymentFields amount={summaryCents == null ? undefined
-                : Math.max(0, summaryCents / 100 - (openedShift?.paidAmount || 0))}/>}
-            </section>}
-            {canSeeFinancial && openedShift && hasStoredFinancial && <>
+            {!simpleEditor && canSeeFinancial && openedShift && hasStoredFinancial && <>
               <ShiftFinancialDetails shift={openedShift} showAgreement={!showAgreementFields || !rateQuery.ready} />
               <ShiftPaymentHistory key={openedShift.id} shiftId={openedShift.id} />
               {openedShift.employmentType === 'pj' && (openedShift.doctorId || openedShift.paymentAgreement) && <Link className="nv-button-secondary" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: openedShift.id })}>Abrir ficha no financeiro</Link>}
             </>}
           </ShiftFormSection>}
-          {openedShift && canApproveSchedule && <ShiftFormSection title="Candidaturas e trocas">
+          {!simpleEditor && openedShift && canApproveSchedule && <ShiftFormSection title="Candidaturas e trocas">
             <button type="button" className="min-h-10 text-sm font-medium text-primary underline"
               onClick={() => editGuard.transition(() => { setSelectionShift(openedShift || form); setForm(null); })}>Ver candidaturas e trocas</button>
           </ShiftFormSection>}
-          {openedShift && <ShiftFormSection title="Intervalos e aprovações">
+          {!simpleEditor && openedShift && <ShiftFormSection title="Intervalos e aprovações">
             {!openedShift.coveragePost && <p className="text-sm text-text-secondary">{openedShift.status === 'open' ? scheduleVacancy(openedShift, filterContext).label : statusLabels[openedShift.status]}</p>}
             {openedShift.doctorId && openedShift.approvalSource && <p className="text-sm text-text-secondary">{shiftApprovalLabels[openedShift.approvalSource]}</p>}
             {openedShift.approvalSource === 'automatic' && <p className="text-xs text-text-secondary">{automaticShiftApprovalMessage}</p>}

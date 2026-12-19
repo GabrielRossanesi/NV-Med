@@ -49,21 +49,17 @@ export async function uploadFinanceReceipt(file: FormDataEntryValue | null, orga
   return path;
 }
 
-export async function registerShiftPayment(target: string, payment: ShiftCashPayment) {
-  return changePayment(target, payment.id, payment.amount, payment.paid_on, payment.method, payment.note, payment.receipt);
-}
-
-export async function reverseShiftPayment(target: string, movement: string, requestId: string, date: string, note: string) {
-  return changePayment(target, requestId, null, date, null, note, undefined, movement);
-}
-
-async function changePayment(target: string, id: string, amount: number | null, date: string,
-  method: string | null, note: string, receipt?: string, reverseId?: string) {
+export async function settleShifts(entries: (ShiftCashPayment & { target: string; version: string })[]) {
   const client = createClient();
   if (!client) throw new Error('Conexão indisponível.');
-  const { error } = await client.rpc('nv_register_shift_payment', {
-    target, request_id: id, amount, paid_on: date, method, note, receipt, reverse_id: reverseId,
-  });
+  const { error } = await client.rpc('nv_settle_shifts', { entries });
+  if (error) throw new Error(portalError(error));
+}
+
+export async function reverseShiftPayment(target: string, movement: string, id: string, date: string, note: string) {
+  const client = createClient();
+  if (!client) throw new Error('Conexão indisponível.');
+  const { error } = await client.rpc('nv_settle_shifts', { entries: [{ target, id, paid_on: date, note, reverse_id: movement }] });
   if (error) throw new Error(portalError(error));
 }
 

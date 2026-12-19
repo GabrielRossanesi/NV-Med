@@ -158,6 +158,7 @@ interface DbShift {
   employment_type?: Shift['employmentType'];
   employer_name?: string;
   payment_amount?: number | string | null;
+  settlement?: Shift['settlement'];
   payment_status?: Shift['paymentStatus'];
   payment_frequency?: Shift['paymentFrequency'];
   paid_at?: string | null;
@@ -332,6 +333,7 @@ export function mapShiftFromDb(row: DbShift): Shift {
     employmentType: row.employment_type,
     employerName: row.employer_name,
     paymentAmount: row.payment_amount == null ? undefined : Number(row.payment_amount),
+    settlement: row.settlement || undefined,
     paymentStatus: row.payment_status || 'pending',
     paymentFrequency: row.payment_frequency || 'on_delivery',
     paidAt: row.paid_at || undefined,
@@ -710,45 +712,6 @@ export async function deleteShiftsFromSupabase(shiftIds: string[], organizationI
   );
   if (error) throw new Error('Não foi possível excluir os plantões: ' + error.message);
   if (data?.length !== shiftIds.length) throw new Error('Alguns plantões não foram encontrados ou não puderam ser excluídos. Atualize a escala.');
-}
-
-export async function updateShiftPaymentInSupabase(shiftId: string, paymentStatus: Shift['paymentStatus']) {
-  const supabase = createClient();
-  if (!supabase) throw new Error('Conexão não configurada.');
-
-  const { data, error } = await supabase.rpc('nv_update_shift_payment', {
-    target_id: shiftId,
-    next_status: paymentStatus,
-  });
-  if (error) throw new Error('Não foi possível atualizar o pagamento: ' + error.message);
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) throw new Error('Plantão não encontrado nesta empresa.');
-  return mapShiftFromDb(row as DbShift);
-}
-
-export async function updateShiftFinancialsInSupabase(
-  shiftId: string,
-  paymentAmount: number,
-  paymentFrequency: NonNullable<Shift['paymentFrequency']>,
-  paymentStatus: NonNullable<Shift['paymentStatus']>,
-  settlement: { amount: number | null; date: string | null; note: string },
-) {
-  const supabase = createClient();
-  if (!supabase) throw new Error('Conexão não configurada.');
-
-  const { data, error } = await supabase.rpc('nv_save_shift_payment', {
-    target: shiftId,
-    agreed: paymentAmount,
-    frequency: paymentFrequency,
-    state: paymentStatus,
-    amount_paid: settlement.amount,
-    paid_on: settlement.date,
-    note: settlement.note,
-  });
-  if (error) throw new Error('Não foi possível atualizar os dados financeiros: ' + error.message);
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) throw new Error('Plantão não encontrado nesta empresa.');
-  return mapShiftFromDb(row as DbShift);
 }
 
 export async function fetchShiftRates(organization: string) {

@@ -50,7 +50,28 @@ function Scope({children,path,organizationId}:{children:React.ReactNode;path:str
     return()=>{alive.current=false;controller.current?.abort();if(useStore.getState().refreshWorkspace===load)useStore.setState({refreshWorkspace:unavailable});};
   },[load]);
   const pending=state.pending||state.key!==planKey||state.accessKey!==accessKey;
-  const { schedule: scheduleRevision, directory: directoryRevision } = useWorkspaceOverview().live;
+  const { schedule, attendance, directory: directoryRevision } = useWorkspaceOverview().live;
+  const [settlementRevision, setSettlementRevision] = useState(0);
+  const shifts = useStore(state => state.shifts);
+  useEffect(() => {
+    if (path !== '/financeiro' && path !== '/escala') return;
+    // Crossing a time boundary does not emit a Realtime event. Ask the server
+    // for a fresh projection, keeping any in-progress draft mounted.
+    const now = Date.now();
+    let next = Infinity;
+    for (const item of shifts) {
+      const info = item.settlement;
+      if (!info || !info.balance || info.review || item.status === 'cancelled') continue;
+      const end = Date.parse(item.approvalEndedAt || '');
+      const due = Date.parse(item.paymentDueDate + 'T00:00:00-03:00');
+      for (const at of [end, due, due + 86_400_000]) if (at > now) next = Math.min(next, at);
+    }
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(() => setSettlementRevision(value => value + 1),
+      Math.min(next - now + 1000, 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [path, shifts]);
+  const scheduleRevision = schedule + attendance + settlementRevision;
   const saving = useStore(state => state.saving);
   const applied = useRef({ scheduleRevision, directoryRevision });
   const [syncError, setSyncError] = useState(false);

@@ -19,6 +19,7 @@ const pageUrl = 'http://127.0.0.1:3119';
 const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
 const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
+const settlementOnly = process.env.NVMED_SETTLEMENT_BROWSER === '1';
 const pricingOnly = process.env.NVMED_HOURLY_PRICING_BROWSER === '1';
 const today = coverageLocalDate(Date.now(), zone);
 const day = coverageLocalDate(Date.now() + 90 * 86_400_000, zone);
@@ -91,6 +92,15 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (settlementOnly && name === 'nv_settle_shifts') {
+      const [payment] = args.entries;
+      writes.push(payment);
+      const item = rows.find(row => row.id === payment.target);
+      item.paid_amount = payment.amount;
+      item.payment_status = 'paid';
+      item.settlement = {...item.settlement, state:'partial',paid:payment.amount,balance:1200-payment.amount,version:'v2'};
+      return send([item]);
+    }
     if (pricingOnly) {
       if (name === 'nv_shift_rates') return send(rateRows);
       if (name === 'nv_preview_pj_due') return send(null);
@@ -183,6 +193,7 @@ try {
   page.on('pageerror', error => process.stderr.write(`${error.message}\n`));
   const native = [];
   page.on('dialog', dialog => { native.push(dialog.type()); void dialog.dismiss(); });
+  if (settlementOnly) await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
   const panel = page.getByRole('region',{name:'Cobertura do posto'});
   const bar = panel.getByLabel('Barra de cobertura');
   const intervals = panel.getByRole('list',{name:'Intervalos do posto'});
@@ -191,7 +202,15 @@ try {
   const add = () => panel.getByRole('button',{name:'Adicionar médico',exact:true}).click();
   const doctorField = form.getByRole('combobox',{name:/^Médico(?! do segundo)/});
   const location = `${pageUrl}/escala?view=list&date=${day}&unitId=${unit.id}&sectorId=${sector.id}`;
-  const capture = name => page.screenshot({path:path.join(output,`${name}.png`),animations:'disabled'});
+  const capture = async name => {
+    const options = {path:path.join(output,`${name}.png`),animations:'disabled'};
+    try { await page.screenshot(options); }
+    catch (error) {
+      if (!error.message.includes('Unable to capture screenshot')) throw error;
+      await page.waitForTimeout(600);
+      await page.screenshot(options);
+    }
+  };
   async function openRow(index=0, vacancy=false) {
     await page.getByRole('button',{name:vacancy?'Ver posto':'Ver ficha',exact:true}).nth(index).click();
     await panel.waitFor();
@@ -216,7 +235,58 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
-  if (pricingOnly) {
+  if (settlementOnly) {
+    seed([part('vacancy','07:00','10:00',null),part('primary','10:00','19:00','ana',{
+      employment_type:'pj',employer_name:'Clínica de teste',payment_amount:1200,
+      settlement:{version:'v1',state:'scheduled',balance:1200,paid:0,advance:true,released:true},
+    })]);
+    await load();
+    await page.getByRole('button',{name:'Visão financeira'}).click();
+    await page.getByText('Aguardando pagamento',{exact:true}).last().waitFor();
+    await openRow();
+    const roster = page.locator('#shift-roster');
+    await roster.getByText('75% coberto').waitFor();
+    await capture('desktop');
+    await roster.getByRole('button',{name:'Confirmar pagamento'}).click();
+    await page.locator('[name=cashAmount]').fill('800');
+    await page.locator('[name=cashMethod]').selectOption('pix');
+    await page.locator('form').getByRole('button',{name:'Confirmar pagamento'}).click();
+    await roster.getByText('Parcialmente pago').waitFor();
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].amount,800);
+    assert.match(await roster.innerText(),/400,00/);
+    checks.push('Visão financeira e baixa parcial atualizada na ficha');
+    for (const dark of [false,true]) for (const width of [1440,390,360]) {
+      await page.setViewportSize({width,height:844});
+      await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
+      await page.waitForTimeout(300);
+      assert.equal(await roster.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+      await capture('roster-'+width+'-'+(dark?'dark':'light'));
+    }
+    checks.push('Temas e larguras 1440, 390 e 360 px');
+    await roster.getByRole('button',{name:'Adicionar médico'}).click();
+    assert.equal(await form.getByLabel('Início do intervalo').inputValue(),'07:00');
+    assert.equal(await form.getByLabel('Fim do intervalo').inputValue(),'10:00');
+    await selectDoctor('Médico','bruno');
+    await capture('add');
+    const commitEditor = async () => {
+      await page.getByRole('button',{name:'Salvar plantão',exact:true}).click();
+      await form.waitFor({state:'detached'});
+    };
+    await commitEditor();
+    await roster.getByText('100% coberto').waitFor();
+    const second = roster.getByRole('article').filter({hasText:'Bruno Reis'});
+    await second.getByRole('button',{name:'Substituir médico'}).click();
+    await selectDoctor('Médico','clara');
+    assert.equal(await form.getByLabel('Fim do médico').inputValue(),'10:00');
+    await commitEditor();
+    await roster.getByRole('article').filter({hasText:'Clara Melo'}).getByRole('button',{name:'Remover médico'}).click();
+    await page.getByRole('dialog',{name:'Remover médico?'}).getByRole('button',{name:'Remover médico'}).click();
+    await roster.getByText('75% coberto').waitFor();
+    assert.equal(rows.filter(row=>row.status==='open').length,1);
+    checks.push('Preenchimento automático, substituição, remoção e recomposição da vaga');
+
+  } else if (pricingOnly) {
     rateRows[0].duration_minutes = 720;
     await page.goto(`${pageUrl}/configuracoes/valores-plantoes`);
     await page.getByRole('heading',{name:'Valores de plantões'}).waitFor();
@@ -514,7 +584,7 @@ try {
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);
 } catch (error) {
-  if (pricingOnly && page) {
+  if ((settlementOnly || pricingOnly) && page) {
     await writeFile(path.join(output,'browser-error.txt'),await page.locator('body').ariaSnapshot());
   }
   throw error;

@@ -38,7 +38,7 @@ test('generates a filterable XLSX with typed values, separate financial totals a
   const financial = strFromU8(files['xl/worksheets/sheet2.xml']);
   const styles = strFromU8(files['xl/styles.xml']);
   assert.match(operational, /<autoFilter ref="A1:N2"\/>/);
-  assert.match(financial, /<autoFilter ref="A1:S2"\/>/);
+  assert.match(financial, /<autoFilter ref="A1:V2"\/>/);
   assert.match(strFromU8(files['xl/worksheets/sheet5.xml']), /<autoFilter ref="A1:E2"\/>/);
   assert.match(operational, /state="frozen"/);
   assert.match(financial, /<v>1400<\/v>/);

@@ -11,6 +11,7 @@ const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 export default function ShiftPaymentMovements({ shiftId, canReverse, onChanged }: {
   shiftId: string; canReverse: boolean; onChanged: () => Promise<void>;
 }) {
+  const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState<ShiftPaymentMovement[]>([]);
   const [error, setError] = useState('');
   const [target, setTarget] = useState<ShiftPaymentMovement>();
@@ -21,7 +22,7 @@ export default function ShiftPaymentMovements({ shiftId, canReverse, onChanged }
   useEffect(() => {
     let current = true;
     void listShiftPaymentMovements(shiftId).then(data => {
-      if (current) setItems(data);
+      if (current) { setItems(data); setLoaded(true); }
     }).catch(() => { if (current) setError('Não foi possível carregar as movimentações.'); });
     return () => { current = false; };
   }, [shiftId, revision]);
@@ -60,6 +61,8 @@ export default function ShiftPaymentMovements({ shiftId, canReverse, onChanged }
   }
 
   return <>
+    {!loaded && !error && <p role="status" className="text-sm text-text-secondary">Consultando movimentações…</p>}
+    {loaded && !items.length && <p className="text-sm text-text-secondary">Nenhuma movimentação registrada.</p>}
     {items.length > 0 && <section aria-label="Transferências e estornos">
       <h3 className="mb-2 text-sm font-semibold">Transferências e estornos</h3>
       <ul className="divide-y divide-border">

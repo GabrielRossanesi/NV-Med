@@ -28,10 +28,11 @@ export function useShiftRates(organization: string, enabled: boolean) {
   return { rates: active?.rates || [], error: active?.error, ready: Boolean(active && !active.error), reload: () => setRevision(value => value + 1) };
 }
 
-export function ShiftAgreementFields({ draft, onChange, rate, previous, adjustment = false, dueFor, minutes, allowResize = false, mayRefresh = false }: {
+export function ShiftAgreementFields({ canChangeFrequency = true, draft, onChange, rate, previous, adjustment = false, dueFor, minutes, allowResize = false, mayRefresh = false }: {
   draft: AgreementDraft; onChange: (draft: AgreementDraft) => void; rate?: ShiftRate; previous?: Shift; adjustment?: boolean;
   minutes?: number;
   allowResize?: boolean;
+  canChangeFrequency?: boolean;
   mayRefresh?: boolean;
   dueFor?: Pick<Shift, 'organizationId' | 'date' | 'startTime' | 'endTime'>;
 }) {
@@ -73,7 +74,7 @@ export function ShiftAgreementFields({ draft, onChange, rate, previous, adjustme
         description: 'A regra vigente será aplicada quando você salvar esta alocação. Informe o motivo da alteração.',
         confirmLabel: 'Aplicar regra vigente', onConfirm: () => { onChange({ ...draft, mode: 'default', useCurrentRate: true }); },
       })}>Aplicar regra vigente</button>}
-    <label className="nv-label">Modalidade de pagamento<select className="nv-input" disabled={adjustment} value={draft.frequency} onChange={event => onChange({ ...draft, frequencyEdited: true, frequency: event.target.value as PaymentFrequency })}>
+    <label className="nv-label">Modalidade de pagamento<select className="nv-input" disabled={adjustment || !canChangeFrequency} value={draft.frequency} onChange={event => onChange({ ...draft, frequencyEdited: true, frequency: event.target.value as PaymentFrequency })}>
       {Object.entries(paymentFrequencyLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
     </select></label>
     {dueFor && startTime !== endTime && <p className="text-xs text-text-secondary">Vencimento previsto {due?.key !== dueKey ? 'em consulta'
@@ -126,7 +127,7 @@ export function ShiftFinancialDetails({ shift, showAgreement = true }: { shift: 
     ...(showAgreement || shift.paymentDueDate ? [[showAgreement ? 'Vencimento' : 'Vencimento registrado', displayDate(shift.doctorId ? shift.paymentDueDate : undefined)]] : []),
     ['Situação do pagamento', !shift.doctorId && shift.status !== 'cancelled' ? financeStateLabels.unassigned : financeStateLabels[financeState(shift, saoPauloDate())]],
     ['Saldo pendente', shift.doctorId && shift.paymentAmount != null ? displayMoney(paymentBalance(shift)) : '—'],
-    ...(showAgreement || paid ? [['Valor efetivamente pago', paid ? displayMoney(shift.paidAmount ?? shift.paymentAmount) : '—']] : []),
+    ...(showAgreement || paid ? [['Valor efetivamente pago', paid ? displayMoney(shift.settlement?.paid ?? shift.paidAmount ?? shift.paymentAmount) : '—']] : []),
     ...(showAgreement || shift.paidAt ? [['Data do pagamento', shift.paidAt ? displayDate(saoPauloDate(new Date(shift.paidAt))) : '—']] : []),
     ...(agreement ? [['Acordo definido em', dateTime.format(new Date(agreement.changed_at))]] : []),
   ];
@@ -140,7 +141,7 @@ export function ShiftFinancialDetails({ shift, showAgreement = true }: { shift: 
   </section>;
 }
 
-type PaymentSnapshot = { amount: number; status: string; frequency: PaymentFrequency; agreement?: ShiftPaymentAgreement; reason?: string; note?: string; paid_amount?: number | null };
+type PaymentSnapshot = { advance?: string; amount: number; status: string; frequency: PaymentFrequency; agreement?: ShiftPaymentAgreement; reason?: string; note?: string; paid_amount?: number | null };
 type HistoryItem = { id: number; actor_name: string | null; changed_at: string; previous: PaymentSnapshot | null; next: PaymentSnapshot };
 
 export function ShiftPaymentHistory({ shiftId }: { shiftId: string }) {
@@ -168,7 +169,8 @@ export function ShiftPaymentHistory({ shiftId }: { shiftId: string }) {
     {Boolean(entries?.length) && <ol className="divide-y divide-border rounded-xl border border-border">
       {entries?.map(entry => <li key={entry.id} className="space-y-1 px-3 py-2 text-xs">
         <p className="font-semibold">{entry.next.agreement?.kind === 'paid_adjustment' && entry.next.agreement.changed_at !== entry.previous?.agreement?.changed_at ? 'Ajuste administrativo · ' : ''}{entry.actor_name || 'Conta indisponível'} · {dateTime.format(new Date(entry.changed_at))}</p>
-        <p className="text-text-secondary">{displayMoney(entry.previous?.amount)} → {displayMoney(entry.next.amount)} · {paymentFrequencyLabels[entry.next.frequency]} · {entry.next.status === 'paid' ? 'Pago' : 'Pendente'}</p>
+        {entry.next.advance && <p>Antecipação autorizada</p>}
+        <p className="text-text-secondary">{displayMoney(entry.previous?.amount)} → {displayMoney(entry.next.amount)} · {paymentFrequencyLabels[entry.next.frequency]} · {entry.next.status === 'paid' ? (entry.next.paid_amount ?? 0) < entry.next.amount ? 'Parcialmente pago' : 'Pago' : 'Pendente'}</p>
         {entry.next.paid_amount != null && <p className="text-text-muted">Valor efetivamente pago · {displayMoney(entry.next.paid_amount)}</p>}
         <p className="whitespace-pre-wrap text-text-muted">{entry.next.agreement?.changed_at !== entry.previous?.agreement?.changed_at ? entry.next.agreement?.reason || entry.next.agreement?.override_reason : entry.next.reason || entry.next.note}</p>
       </li>)}

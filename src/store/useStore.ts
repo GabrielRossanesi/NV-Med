@@ -46,8 +46,6 @@ interface NVMedState {
   saveCoverageDraft: (...input: Parameters<typeof cloud.saveCoverageDraftToSupabase>) => Promise<boolean>;
   publishCoverage: (shift: Shift, enabled: boolean) => Promise<boolean>;
   cancelCoverage: (shift: Shift) => Promise<boolean>;
-  updateShiftPayment: (id: string, status: Shift['paymentStatus']) => Promise<boolean>;
-  updateShiftFinancials: (...input: Parameters<typeof cloud.updateShiftFinancialsInSupabase>) => Promise<boolean>;
   updateShiftAgreement: (...input: Parameters<typeof cloud.editShiftAgreement>) => Promise<boolean>;
   deleteShift: (id: string) => Promise<boolean>;
   deleteShifts: (ids: string[]) => Promise<boolean>;
@@ -267,18 +265,6 @@ export const useStore = create<NVMedState>()(persist((set, get) => {
       const saved = await cloud.cancelCoveragePost(post);
       set({ shifts: [...get().shifts.filter(item => item.coveragePost?.id !== post.id), ...saved] });
     }, { success: 'Posto cancelado.', inlineError: true }),
-    updateShiftPayment: (id, status) => commit(async () => {
-      const current = get().shifts.find(shift => shift.id === id && shift.organizationId === orgId());
-      if (!current) throw new Error('Plantão não encontrado nesta empresa.');
-      const updated = await cloud.updateShiftPaymentInSupabase(id, status);
-      set({ shifts: get().shifts.map(shift => shift.id === id ? updated : shift) });
-    }),
-    updateShiftFinancials: (id, amount, frequency, status, settlement) => commit(async () => {
-      const current = get().shifts.find(shift => shift.id === id && shift.organizationId === orgId());
-      if (!current) throw new Error('Plantão não encontrado nesta empresa.');
-      const updated = await cloud.updateShiftFinancialsInSupabase(id, amount, frequency, status, settlement);
-      set({ shifts: get().shifts.map(shift => shift.id === id ? updated : shift) });
-    }, { success: 'Pagamento atualizado.', inlineError: true, withinDialog: true }),
     updateShiftAgreement: (id, selection, adjustment) => commit(async () => {
       if (!get().shifts.some(shift => shift.id === id && shift.organizationId === orgId())) throw new Error('Plantão não encontrado nesta empresa.');
       const updated = await cloud.editShiftAgreement(id, selection, adjustment);

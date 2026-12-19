@@ -67,7 +67,7 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
   </div>;
 }
 
-export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, restriction, canEdit, canAdd, onSelect, busy }: {
+export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, renderDoctor, restriction, canEdit, canAdd, onSelect, busy }: {
   vacancyContext: VacancyContext;
   result: ReturnType<typeof editCoverageSegment>;
   doctors: Doctor[];
@@ -75,7 +75,8 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
   kind: CoveragePeriodKind;
   selectedKey?: string;
   selectedId?: string;
-  onClose: () => void;
+  onClose?: () => void;
+  renderDoctor?: (segment: CoverageDraftSegment, index: number) => React.ReactNode;
   restriction: (shift?: Shift) => string | undefined;
   canEdit: boolean;
   canAdd: boolean;
@@ -104,11 +105,17 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
   const writableAllocations = timeline.filter(item => item.shift?.doctorId && !restriction(item.shift));
   const canAddDoctor = canEdit && (canAdd || Boolean(writableVacancy?.shift)) && (Boolean(writableVacancy) || writableAllocations.length > 0);
 
-  return <section id="shift-coverage-panel" className="min-w-0 space-y-4" aria-labelledby="shift-coverage-heading">
+  const add = canAddDoctor && <button type="button" className="nv-button-secondary" onClick={() => {
+    if (writableVacancy) select(writableVacancy);
+    else if (writableAllocations.length === 1) select(writableAllocations[0], coverageMinutes(writableAllocations[0]) > 1);
+    else setChooseAllocation(true);
+  }}><Plus size={16} aria-hidden="true"/>Adicionar médico</button>;
+  return <section id={renderDoctor ? 'shift-roster' : 'shift-coverage-panel'} className="min-w-0 space-y-4" aria-label="Cobertura do posto">
     <div className="flex items-start justify-between gap-2">
-      <div><h3 id="shift-coverage-heading" className="text-base font-semibold">Cobertura do posto</h3>
-        {result && <p className="mt-1 text-sm tabular-nums text-text-secondary">{range(result.span)}</p>}</div>
-      <button type="button" aria-label="Recolher cobertura" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-state-hover"><X size={17} aria-hidden="true"/></button>
+      <div><h3 className="text-base font-semibold">Cobertura do posto</h3>
+        {result && !renderDoctor && <p className="mt-1 text-sm tabular-nums text-text-secondary">{range(result.span)}</p>}</div>
+      {result && <strong className="text-sm tabular-nums">{Math.floor(100 * result.totals.coveredMinutes / result.totals.plannedMinutes)}% coberto</strong>}
+      {onClose && <button type="button" aria-label="Recolher cobertura" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-lg text-text-muted hover:bg-state-hover"><X size={17} aria-hidden="true"/></button>}
     </div>
     {result ? <fieldset disabled={busy} className="min-w-0 space-y-3">
       <dl className="grid grid-cols-3 gap-2 border-y border-border py-3" aria-live="polite">
@@ -118,38 +125,44 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
       </dl>
       <div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-y-1" aria-label="Barra de cobertura">
-          {timeline.map(segment => {
+          {timeline.map((segment, index) => {
             let lane = laneEnds.findIndex(end => end <= segment.start);
             if (lane < 0) lane = laneEnds.length;
             laneEnds[lane] = segment.end;
             const duration = result.span.end - result.span.start;
             const width = (segment.end - segment.start) / duration * 100;
-            return <button type="button" key={segment.key} onClick={() => select(segment)} aria-pressed={selected(segment)}
+            return <button type="button" key={segment.key} disabled={Boolean(renderDoctor && restriction(segment.shift))} onClick={() => select(segment)} aria-pressed={selected(segment)}
               aria-label={`${name(segment)}, ${range(segment)}`} title={`${name(segment)}, ${range(segment)}`}
-              style={{ gridArea: `${lane + 1} / 1`, width: `${width}%`, marginInlineStart: `${(segment.start - result.span.start) / duration * 100}%` }}
-              data-schedule-tone={segment.shift?.doctorId ? kind : vacancy(segment)?.available ? 'available' : 'unpublished'} className="nv-coverage-segment nv-schedule-entry min-h-11 min-w-0 overflow-hidden rounded-sm text-xs font-medium hover:brightness-95 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-primary">
+              style={{ ...(renderDoctor && segment.shift?.doctorId ? {
+                backgroundColor: 'color-mix(in srgb, var(' + ['--primary','--secondary','--success'][index % 3] + ', var(--primary)) 18%, var(--card-bg))',
+                color: 'var(--text-primary)', borderInlineStart: '3px solid var(' + ['--primary','--secondary','--success'][index % 3] + ', var(--primary))',
+              } : {}), gridArea: `${lane + 1} / 1`, width: `${width}%`, marginInlineStart: `${(segment.start - result.span.start) / duration * 100}%` }}
+              data-schedule-tone={segment.shift?.doctorId ? kind : renderDoctor || vacancy(segment)?.available ? 'available' : 'unpublished'} className="nv-coverage-segment disabled:opacity-100 nv-schedule-entry min-h-11 min-w-0 overflow-hidden rounded-sm text-xs font-medium hover:brightness-95 aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-primary">
               {width >= 24 && <span aria-hidden="true" className="block truncate px-1">{name(segment)}</span>}
             </button>;
           })}
         </div>
         <div aria-hidden="true" className="mt-1 flex justify-between text-[11px] tabular-nums text-text-secondary"><span>{time(result.span.start)}</span><span>{time(result.span.end)}</span></div>
       </div>
-      <ul aria-label="Intervalos do posto" className="divide-y divide-border">
-        {timeline.map(segment => <li key={segment.key}>
-          <button type="button" aria-pressed={selected(segment)} onClick={() => select(segment)} data-coverage-key={segment.key}
-            className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-state-hover aria-pressed:bg-primary/10">
+      {renderDoctor && <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">Médicos escalados</h3>{add || (canEdit && <button type="button" className="nv-button-secondary" disabled title="Sem intervalos disponíveis"><Plus size={16}/>Adicionar médico</button>)}
+      </div>}
+      {chooseAllocation && <p role="status" className="text-sm text-text-secondary">Escolha o horário que deseja dividir.</p>}
+      <ul aria-label="Intervalos do posto"  className="divide-y divide-border">
+        {timeline.map((segment, index) => <li key={segment.key} className="min-w-0">
+          {renderDoctor && segment.shift?.doctorId ? <>
+            {renderDoctor(segment, index)}
+            {chooseAllocation && !restriction(segment.shift) && <button type="button" className="nv-button-secondary" onClick={() => select(segment, true)}>Dividir este horário</button>}
+          </> :
+          <button type="button" aria-pressed={selected(segment)} disabled={Boolean(renderDoctor && restriction(segment.shift))} onClick={() => select(segment)} data-coverage-key={segment.key}
+            className={`flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-state-hover aria-pressed:bg-primary/10 ${renderDoctor ? 'text-danger disabled:opacity-100' : ''}` }>
             <span className="min-w-0 flex-1 break-words text-sm font-medium">{name(segment)}</span>
             <span className="shrink-0 text-right text-xs tabular-nums text-text-secondary">{range(segment)}<span className="block">{coverageDuration(coverageMinutes(segment))}</span></span>
             {!restriction(segment.shift) && <Pencil size={14} className="shrink-0 text-text-muted" aria-hidden="true"/>}
-          </button>
+          </button>}
         </li>)}
       </ul>
-      {canAddDoctor && <button type="button" className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-primary" onClick={() => {
-        if (writableVacancy) select(writableVacancy);
-        else if (writableAllocations.length === 1) select(writableAllocations[0], coverageMinutes(writableAllocations[0]) > 1);
-        else setChooseAllocation(true);
-      }}><Plus size={16} aria-hidden="true"/>Adicionar médico</button>}
-      {chooseAllocation && <p role="status" className="text-sm text-text-secondary">Selecione uma alocação para dividir ou substituir o médico.</p>}
+      {!renderDoctor && add}
     </fieldset> : <p role="status" className="nv-feedback text-danger">Confira os horários e a capacidade do posto.</p>}
   </section>;
 }

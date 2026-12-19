@@ -141,7 +141,7 @@ export function dashboardPayments(shifts: Shift[], today: string) {
   const month = today.slice(0, 7);
   return {
     pending: amount(unpaid),
-    overdue: amount(unpaid.filter(shift => Boolean(shift.paymentDueDate && shift.paymentDueDate < today))),
+    overdue: amount(unpaid.filter(shift => shift.settlement?.late ?? Boolean(shift.paymentDueDate && shift.paymentDueDate < today))),
     onDelivery: { count: onDelivery.length, amount: amount(onDelivery) },
     paidThisMonth: assigned.filter(shift => shift.paymentStatus === 'paid' && paymentBalance(shift) === 0 && shift.date.startsWith(month)).length,
     nextDue: [...upcoming.entries()].sort(([a], [b]) => a.localeCompare(b)).slice(0, 2).map(([date, cents]): [string, number] => [date, cents / 100]),

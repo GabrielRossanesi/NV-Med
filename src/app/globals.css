@@ -921,3 +921,12 @@ body, header, aside, .bg-card-bg, .bg-surface, .bg-surface-elevated, .border-bor
 .dark {
   --nv-brand-ink: var(--brand-white);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .nv-shift-doctor { animation: nv-doctor-enter 160ms ease-out; }
+  #shift-roster .nv-coverage-segment { transition: width 160ms ease, margin-inline-start 160ms ease, filter 120ms ease; }
+}
+@keyframes nv-doctor-enter {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

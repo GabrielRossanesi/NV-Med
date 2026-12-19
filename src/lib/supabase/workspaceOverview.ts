@@ -24,7 +24,7 @@ export function workspaceOverviewReader(client: SupabaseClient, org: string, sig
   }
   async function readShifts() {
     const columns = 'id,organization_id,doctor_id,unit_id,date,start_time,end_time,type,status'
-      + (access.finance ? ',employment_type,payment_amount,payment_status,paid_amount,payment_due_date,payment_frequency' : '')
+      + (access.finance ? ',employment_type,payment_amount,payment_status,paid_amount,payment_due_date,payment_frequency,settlement' : '')
       + (showScheduledIssues ? ',sector_id,specialty,coverage_post,shift_time_zone,approval_started_at,approval_ended_at' : '');
     return (await read('nv_staff_shifts', columns)).map(row => mapShiftFromDb(row as unknown as Parameters<typeof mapShiftFromDb>[0]));
   }
