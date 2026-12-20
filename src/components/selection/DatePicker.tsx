@@ -13,7 +13,7 @@ type FieldProps = {
   label?: string; hint?: string; timeZone?: string;
   name?: string; required?: boolean; disabled?: boolean; autoComplete?: string; className?: string;
   min?: string; max?: string; today?: string; 'aria-label'?: string; title?: string;
-  clearable?: boolean; range?: Range;
+  clearable?: boolean; range?: Range & { revision: number };
 };
 type Props = FieldProps & { type: FieldKind };
 
@@ -123,7 +123,7 @@ function Field({ value, defaultValue, onValueChange, disabled, required, name, a
   const id = useId();
   const [local, setLocal] = useState(defaultValue ?? '');
   const current = value ?? local;
-  const [edit, setEdit] = useState<{ base: string; text: string }>();
+  const [edit, setEdit] = useState<{ base: string; text: string; rangeRevision?: number }>();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [opening, setOpening] = useState(0);
   const [touched, setTouched] = useState(false);
@@ -131,7 +131,7 @@ function Field({ value, defaultValue, onValueChange, disabled, required, name, a
     setAnchor(null);
     if (restore) input.current?.focus({ preventScroll: true });
   }, [setAnchor]);
-  const raw = edit?.base === current ? edit.text : formatField(current, type);
+  const raw = edit?.base === current && edit.rangeRevision === range?.revision ? edit.text : formatField(current, type);
   const parsed = parseField(raw, type);
   const message = parsed === null ? (type === 'time' ? 'Informe um horário de 00:00 a 23:59.' : 'Use uma data válida em ' + placeholders[type] + '.')
     : parsed && !allowed(parsed, min, max) ? range?.end ? 'A data final deve ser igual ou posterior à inicial.'
@@ -157,7 +157,7 @@ function Field({ value, defaultValue, onValueChange, disabled, required, name, a
     const next = parseField(text, type);
     const digits = field.value.slice(0, field.selectionStart ?? field.value.length).replace(/\D/g, '').length;
     if (next !== null && (next ? allowed(next, min, max) : clearable || required)) commit(next);
-    else setEdit({ base: current, text });
+    else setEdit({ base: current, text, rangeRevision: range?.revision });
     setTouched(text.length === placeholders[type].length);
     if (field.value !== text) {
       let pos = 0;
@@ -218,9 +218,15 @@ type RangeProps = {
 
 export function DateRangePicker({ labels, from, to, names, required, endOptional, shortcuts, today, monthly, onChange }: RangeProps) {
   const [local, setLocal] = useState([from || '', to || '']);
+  const [revision, setRevision] = useState(0);
   const [start, end] = onChange ? [from || '', to || ''] : local;
   const change = onChange ?? ((a, b) => setLocal([a, b]));
-  const range = { from: start, to: end, shortcuts, change, endOptional: !required || endOptional };
+  // An explicit calendar selection supersedes both drafts even when the stored dates are unchanged.
+  function selectRange(a: string, b: string) {
+    setRevision(previous => previous + 1);
+    change(a, b);
+  }
+  const range = { from: start, to: end, shortcuts, revision, change: selectRange, endOptional: !required || endOptional };
   const type = monthly ? 'month' : 'date';
   return <>
     <DatePicker label={labels[0]} type={type} name={names?.[0]} required={required} today={today}

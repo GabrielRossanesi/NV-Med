@@ -24,6 +24,9 @@ export async function checkCalendar(page, capture) {
     await end.fill('26022028');
     assert.equal(await end.evaluate(el=>el.validity.valid),false);
     await end.fill('03032028');
+    // Replace an invalid draft with a complete range ending on the same stored date.
+    await end.fill('31022028');
+    assert.equal(await end.evaluate(el => el.validity.valid), false);
     await start.press('ArrowDown');
     await bounds();
     await button('27/02/2028').click();
@@ -33,6 +36,7 @@ export async function checkCalendar(page, capture) {
     await button('03/03/2028').click();
     await picker.waitFor({state:'hidden'});
     assert.equal(await end.inputValue(),'03/03/2028');
+    assert.equal(await end.evaluate(el => el.validity.valid), true);
     await start.press('ArrowDown');
     await button('Próximo mês').click();
     await button('Março').click();
