@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { MultiSelect, SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
@@ -125,7 +126,7 @@ function EnrollmentForm({ email, organization, catalog, previous, onSaved }: { e
       <label className="nv-label">CRM<input className="nv-input" name="crm" inputMode="numeric" pattern="[0-9]{1,12}" defaultValue={previous?.crm} required/></label>
       <label className="nv-label">UF do CRM<SingleSelect className="nv-input" name="uf" defaultValue={previous?.uf || ''} required><option value="">Selecione</option>{crmStates.map(uf => <option key={uf}>{uf}</option>)}</SingleSelect></label>
       <label className="nv-label">CPF<input className="nv-input" name="cpf" inputMode="numeric" defaultValue={previous?.cpf} required maxLength={14}/></label>
-      <label className="nv-label">Nascimento<input className="nv-input" name="birth" type="date" autoComplete="bday" defaultValue={previous?.birth_date} required/></label>
+      <DatePicker label="Nascimento" name="birth" autoComplete="bday" defaultValue={previous?.birth_date} required/>
       <label className="nv-label">Telefone<input className="nv-input" name="phone" type="tel" autoComplete="tel" defaultValue={previous?.phone} required maxLength={22}/></label>
     </div>
     <DoctorBankingFields disabled={busy}/>

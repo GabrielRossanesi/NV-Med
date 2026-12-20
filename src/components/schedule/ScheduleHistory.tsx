@@ -1,4 +1,5 @@
 'use client';
+import { DateRangePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import Dialog from '@/components/Dialog';
@@ -79,7 +80,8 @@ export default function ScheduleHistory({ organization, unitId, sectorIds, shift
   return <Dialog title="Histórico administrativo de escalas" size="lg" onClose={onClose}>
     <div className="space-y-5"><p className="text-xs text-text-muted">Horários de Brasília. Observações privadas e valores financeiros não são incluídos nesta linha do tempo.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="nv-label">De<input className="nv-input" type="date" value={from} onChange={event => setFrom(event.target.value)}/></label><label className="nv-label">Até<input className="nv-input" type="date" min={from} value={until} onChange={event => setUntil(event.target.value)}/></label>
+        <DateRangePicker labels={['De', 'Até']} shortcuts from={from} to={until}
+          onChange={(start, end) => { setFrom(start); setUntil(end); }}/>
         <label className="nv-label">Usuário<SingleSelect className="nv-input" value={actor} onChange={event => setActor(event.target.value)}><option value="">Todos</option>{data?.actors.map(user => <option key={user.id} value={user.id}>{user.name || 'Usuário registrado'}</option>)}</SingleSelect></label>
         <label className="nv-label">Unidade<SingleSelect className="nv-input" value={unit} onChange={event => { setUnit(event.target.value); setSectors(null); if (!shiftId) setShift(''); }}><option value="">Todas autorizadas</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label>
         <label className="nv-label">Setor<SingleSelect className="nv-input" value={selectedSectors === null ? 'all' : selectedSectors.length === 1 ? selectedSectors[0] : 'selected'} onChange={event => { setSectors(event.target.value === 'all' ? null : event.target.value === 'selected' ? sectorIds : [event.target.value]); if (!shiftId) setShift(''); }}><option value="all">Todos autorizados</option>{(!unit || unit === unitId) && <option value="selected">Setores selecionados na escala</option>}{sectors.filter(item => !unit || item.unitId === unit).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label>

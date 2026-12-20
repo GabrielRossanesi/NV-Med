@@ -1,5 +1,6 @@
 'use client';
 
+import { DateRangePicker, TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import { useEffect, useRef, useState } from 'react';
@@ -122,8 +123,12 @@ function Report({ initial, activeOrganization, financial }: { initial: Record<st
       <Options values={values}/>
     </SingleSelect></label>;
   }
-  function input(key: string, title: string, type: 'date' | 'time', required = false) {
-    return <label className="nv-label">{title}<input type={type} className="nv-input" required={required} value={draft[key] || ''} onChange={event => change(key, event.target.value)}/></label>;
+  function period(start: string, end: string, labels: [string, string], required = false) {
+    return <DateRangePicker labels={labels} required={required} today={today} shortcuts
+      from={draft[start]} to={draft[end]} onChange={(from, to) => setDraft(previous => ({ ...previous, [start]: from, [end]: to }))}/>;
+  }
+  function clock(key: string, title: string) {
+    return <TimePicker label={title} value={draft[key] || ''} onValueChange={value => change(key, value)}/>;
   }
   const units = catalog?.units || [];
   const sectors = (catalog?.sectors || []).filter(item => !draft.unidade || item.unitId === draft.unidade);
@@ -140,8 +145,7 @@ function Report({ initial, activeOrganization, financial }: { initial: Record<st
         <label className="nv-label">Empresa<SingleSelect className="nv-input" required value={company} onChange={event => change('empresa', event.target.value)}>
           <option value="">Selecione a empresa</option>{organizations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </SingleSelect></label>
-        {input('inicio', 'Data inicial do plantão', 'date', true)}
-        {input('fim', 'Data final do plantão', 'date', true)}
+        {period('inicio', 'fim', ['Data inicial do plantão', 'Data final do plantão'], true)}
         {select('turno', 'Turno', reportPeriodLabels)}
         {select('unidade', 'Unidade', entries(units))}
         {select('posto', 'Setor', entries(sectors))}
@@ -152,16 +156,14 @@ function Report({ initial, activeOrganization, financial }: { initial: Record<st
       <details className="rounded-lg border border-border px-3 py-3">
         <summary className="cursor-pointer text-sm font-semibold">Horários e situações</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {input('hora_inicio', 'Início a partir de', 'time')}
-          {input('hora_fim', 'Término até', 'time')}
+          {clock('hora_inicio', 'Início a partir de')}
+          {clock('hora_fim', 'Término até')}
           {select('situacao', 'Situação do plantão', { active: 'Ativos', ...shiftReportStates })}
           {catalog?.attendance && select('presenca', 'Presença', presenceReportStates)}
           {catalog?.finance && select('pagamento', 'Situação financeira', paymentLabels)}
           {catalog?.finance && select('modalidade', 'Modalidade de pagamento', reportFrequencyLabels)}
-          {catalog?.finance && input('vence_de', 'Vencimento de', 'date')}
-          {catalog?.finance && input('vence_ate', 'Vencimento até', 'date')}
-          {catalog?.finance && input('pago_de', 'Pagamento de', 'date')}
-          {catalog?.finance && input('pago_ate', 'Pagamento até', 'date')}
+          {catalog?.finance && period('vence_de', 'vence_ate', ['Vencimento de', 'Vencimento até'])}
+          {catalog?.finance && period('pago_de', 'pago_ate', ['Pagamento de', 'Pagamento até'])}
         </div>
         <p className="mt-2 text-xs text-text-muted">Quando o horário final é menor que o inicial, o filtro considera uma faixa que atravessa a meia-noite.</p>
       </details>

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./interactions.css";
 @import "./selection.css";
+@import "./calendar.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -476,13 +477,6 @@ body:has(.nv-app-shell) {
     min-inline-size: 0;
     max-inline-size: 100%;
     font-size: 1rem;
-  }
-  :is(.nv-content, .nv-dialog) input.nv-input:is([type="date"], [type="month"], [type="time"]) {
-    display: block;
-  }
-  :is(.nv-content, .nv-dialog) input.nv-input::-webkit-date-and-time-value {
-    min-inline-size: 0;
-    text-align: start;
   }
 }
 

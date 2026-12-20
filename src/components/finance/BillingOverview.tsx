@@ -1,5 +1,6 @@
 'use client';
 
+import { DateRangePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -164,10 +165,12 @@ function OverviewScope({ organization, reports }: { organization: string; report
           <label className="nv-label">Regime<SingleSelect className="nv-input" value={regime} onChange={event => selectRegime(event.target.value as CompanyFinanceRegime)}>
             <option value="competence">Competência</option><option value="cash">Caixa</option>
           </SingleSelect></label>
-          <label className="nv-label">De<input className="nv-input" type={cash ? 'date' : 'month'}
-            value={cash ? firstDate : firstMonth} onChange={event => cash ? setFirstDate(event.target.value) : setFirstMonth(event.target.value)}/></label>
-          <label className="nv-label">Até<input className="nv-input" type={cash ? 'date' : 'month'}
-            value={cash ? lastDate : lastMonth} onChange={event => cash ? setLastDate(event.target.value) : setLastMonth(event.target.value)}/></label>
+          <DateRangePicker labels={['De', 'Até']} today={today} monthly={!cash} shortcuts={cash}
+            from={cash ? firstDate : firstMonth} to={cash ? lastDate : lastMonth}
+            onChange={(from, to) => {
+              if (cash) { setFirstDate(from); setLastDate(to); }
+              else { setFirstMonth(from); setLastMonth(to); }
+            }}/>
         </div>
         <p className="text-sm text-text-muted">{cash ? 'O caixa usa as datas dos repasses, pagamentos e estornos.' : 'A competência usa o mês do plantão e vincula os repasses aos faturamentos desse período.'}</p>
         <details><summary className="min-h-9 cursor-pointer content-center text-sm font-medium">Filtros

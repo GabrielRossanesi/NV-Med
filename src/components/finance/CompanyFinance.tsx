@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import BillingRates from './BillingRates';
@@ -98,8 +99,8 @@ function CompanyFinanceScope({ tab, initialMonth, organization }: { tab: Company
     {!permitted && <p role="alert" className="nv-feedback text-text-secondary">Seu perfil não tem acesso a esta área.</p>}
     {permitted && tab !== 'rates' && <section className="nv-panel min-w-0 space-y-3 p-4" aria-label="Filtros">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="nv-label">Competência<input type="month" className="nv-input" value={month} required
-          onChange={event => { setMonth(event.target.value); setSelected([]); }}/></label>
+        <DatePicker label="Competência" today={today} type="month" value={month} required
+          onValueChange={next => { setMonth(next); setSelected([]); }}/>
         <label className="nv-label">Contratante<SingleSelect className="nv-input" value={clientId} onChange={event => { setClientId(event.target.value); setContractId(''); }}>
           <option value="">Todas</option>{catalog?.clients.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </SingleSelect></label>

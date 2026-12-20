@@ -1,5 +1,6 @@
 'use client';
 
+import { DateRangePicker, TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
@@ -78,16 +79,16 @@ export default function DoctorAbsenceManager({ organization, doctors, data, doct
           <label className="nv-label sm:col-span-2">Médico<SingleSelect className="nv-input" required disabled={Boolean(doctorId || editor.previous)} value={draft.doctor_id || ''} onChange={e => change({ doctor_id: e.target.value })}><option value="">Selecione o médico fixo</option>{doctors.filter(d => fixedDoctors.has(d.id)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</SingleSelect></label>
           <label className="nv-label">Tipo<SingleSelect className="nv-input" value={draft.kind} onChange={e => change({ kind: e.target.value as DoctorAbsence['kind'] })}>{Object.entries(absenceKindLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</SingleSelect></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!draft.start_time} onChange={e => change({ start_time: e.target.checked ? null : '07:00', end_time: e.target.checked ? null : '19:00' })}/>Período integral</label>
-          <label className="nv-label">Data inicial<input className="nv-input" type="date" required value={draft.start_date || ''} onChange={e => change({ start_date: e.target.value })}/></label>
-          <label className="nv-label">Data final<input className="nv-input" type="date" required min={draft.start_date} value={draft.end_date || ''} onChange={e => change({ end_date: e.target.value })}/></label>
-          {draft.start_time && <><label className="nv-label">Início da indisponibilidade diária<input className="nv-input" type="time" required value={draft.start_time} onChange={e => change({ start_time: e.target.value })}/></label><label className="nv-label">Término<input className="nv-input" type="time" required value={draft.end_time || ''} onChange={e => change({ end_time: e.target.value })}/></label></>}
+          <DateRangePicker labels={['Data inicial', 'Data final']} required from={draft.start_date} to={draft.end_date}
+            onChange={(start_date, end_date) => change({ start_date, end_date })}/>
+          {draft.start_time && <><TimePicker label="Início da indisponibilidade diária" required value={draft.start_time} onValueChange={next => change({ start_time: next })}/><TimePicker label="Término" required value={draft.end_time || ''} onValueChange={next => change({ end_time: next })}/></>}
           <label className="nv-label sm:col-span-2">Observação privada opcional<textarea className="nv-input" rows={2} maxLength={1000} value={draft.note || ''} onChange={e => change({ note: e.target.value })}/><span className="text-xs font-normal text-text-muted">Visível apenas à gestão autorizada e ao próprio médico. Não aparece na grade nem nas ofertas a outros profissionais.</span></label>
         </fieldset>
         <p className="text-xs text-text-muted">A situação é calculada pelas datas: programada, ativa ou encerrada. Intervalos de horário se repetem em cada dia informado e podem atravessar a meia-noite.</p>
         <AsyncButton busy={operation === 'preview'} pendingLabel="Consultando…" className="nv-button-secondary">Consultar prévia dos plantões</AsyncButton>
         {preview && <section className="space-y-3 border-t border-border pt-4"><h3 className="text-sm font-semibold">Prévia · {preview.impacts.length} ocorrências</h3><div className="max-h-64 overflow-auto rounded-lg border border-border">{preview.impacts.map((item, index) => <p key={`${item.shift_id || item.rule_id}-${index}`} className="border-b border-border px-3 py-2 text-xs last:border-0">{formatDay(item.date)} · {item.start_time}–{item.end_time} · <strong>{impactLabels[item.action]}</strong></p>)}{!preview.impacts.length && <p className="p-3 text-xs text-text-muted">Nenhum plantão já gerado é afetado. Novas ocorrências respeitarão a ausência.</p>}</div>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/><span>Conferi os plantões, inclusive os já publicados, e confirmo a aplicação. Substitutos e registros consolidados serão preservados.</span></label>
-          <AsyncButton busy={operation === 'apply'} pendingLabel="Aplicando…" type="button" className="nv-button" disabled={!confirmed} onClick={() => void apply()}>{editor.cancelling ? 'Confirmar cancelamento' : 'Aplicar ausência'}</AsyncButton>
+          <AsyncButton busy={operation === 'apply'} pendingLabel="Aplicando…" type="button" className="nv-button" disabled={!confirmed} onClick={event => { if (event.currentTarget.form?.reportValidity()) void apply(); }}>{editor.cancelling ? 'Confirmar cancelamento' : 'Aplicar ausência'}</AsyncButton>
         </section>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </fieldset></form>

@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker, TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { Suspense, useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
@@ -1112,7 +1113,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
         </div>
         <button type="button" className="min-h-11 shrink-0 rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-state-hover" onClick={() => setDate(today)}>Hoje</button>
         <div className="hidden w-36 md:block">
-          <input aria-label="Ir para data" title="Ir para data" type="date" value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} className="nv-input text-xs"/>
+          <DatePicker today={today} clearable={false} aria-label="Ir para data" title="Ir para data" value={date} onValueChange={next => { if (next) setDate(next); }} className="nv-input text-xs"/>
         </div>
         {canSeeFinancial && <button type="button" className="nv-button-secondary aria-pressed:bg-primary/10" aria-pressed={showFinance}
           onClick={() => { setFinancialView(!showFinance); if (!showFinance) setView('list'); }}>Visão financeira</button>}
@@ -1453,13 +1454,13 @@ function Schedule({ params }: { params: URLSearchParams }) {
                 {coveragePeriodLabel(formKind || 'day')}
               </p>
             </div>}
-            <label className="nv-label min-w-0">Data<input className="nv-input" type="date" required value={coverageSession?.plan.date || form.date} disabled={Boolean(coverageSession)}
-              onChange={event => {
-                const day = event.target.value;
+            <DatePicker label="Data" required value={coverageSession?.plan.date || form.date} disabled={Boolean(coverageSession)}
+              onValueChange={next => {
+                const day = next;
                 setForm(current => current && { ...current, date: day });
                 if (coveragePlan && !existingPost) setCoveragePlan({ ...coveragePlan, date: day });
                 if (day && repeatUntil < day) setRepeatUntil(form.coverageMode === 'adhoc' ? endOfMonth(day) : addDays(day, 90));
-              }}/></label>
+              }}/>
           </div>
           </div>
           {simpleEditor && splitEditorOpen && <p className="text-sm">O posto está coberto. Divida o horário para incluir outro médico.</p>}
@@ -1474,12 +1475,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
           <fieldset disabled={!canSaveShift || store.saving || checkingCoverage} className="min-w-0 space-y-4">
           {form.doctorId && doctorDocumentState.get(form.doctorId)?.warning && <div className={`flex items-start justify-between gap-3 rounded-xl border px-3 py-2 text-xs ${assignmentProblem && doctorDocumentState.get(form.doctorId)?.blocked ? 'border-danger/30 bg-danger/5 text-danger' : 'border-warning/30 bg-warning/5 text-warning'}`}><span className="flex items-start gap-2"><AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true"/>Confira as pendências documentais do médico.</span><Link href={`/documentos/${form.doctorId}`} className="shrink-0 font-semibold underline">Abrir pasta</Link></div>}
           <div className="grid grid-cols-2 gap-3">
-            <label className="nv-label min-w-0">{form.doctorId ? 'Início do médico' : 'Início do intervalo'}
-              <input className="nv-input" type="time" required value={form.startTime} onChange={event => updateCoverageClock('startTime', event.target.value)}/>
-            </label>
-            <label className="nv-label min-w-0">{form.doctorId ? 'Fim do médico' : 'Fim do intervalo'}
-              <input className="nv-input" type="time" required value={form.endTime} onChange={event => updateCoverageClock('endTime', event.target.value)}/>
-            </label>
+            <TimePicker label={form.doctorId ? 'Início do médico' : 'Início do intervalo'} required value={form.startTime} onValueChange={next => updateCoverageClock('startTime', next)}/>
+            <TimePicker label={form.doctorId ? 'Fim do médico' : 'Fim do intervalo'} required value={form.endTime} onValueChange={next => updateCoverageClock('endTime', next)}/>
           </div>
           {coverageEditor && (!simpleEditor || splitEditorOpen) && form.doctorId && draftInterval && !activeCoverageProblem && (splitEditorOpen ?
             <CoverageSplitEditor key={form.id} shift={form} span={draftInterval} timeZone={coverageZone} doctors={doctors}
@@ -1545,16 +1542,16 @@ function Schedule({ params }: { params: URLSearchParams }) {
                 onClick={() => { setSectorNotice(''); setSectorEditorOpen(true); }}>Novo setor</button>}
               {canSetCapacity && <div className="grid gap-3 sm:grid-cols-3">
                 {(!openedShift || existingPost) && <>
-                  <label className="nv-label">Início previsto<input className="nv-input" type="time" value={plan?.startTime ?? form.startTime}
-                    onChange={event => setCoveragePlan({ ...(plan || { date: form.date, startTime: form.startTime, endTime: form.endTime, capacity: 1 }), startTime: event.target.value })}/></label>
-                  <label className="nv-label">Fim previsto<input className="nv-input" type="time" value={plan?.endTime ?? form.endTime}
-                    onChange={event => setCoveragePlan({ ...(plan || { date: form.date, startTime: form.startTime, endTime: form.endTime, capacity: 1 }), endTime: event.target.value })}/></label>
+                  <TimePicker label="Início previsto" value={plan?.startTime ?? form.startTime}
+                    onValueChange={next => setCoveragePlan({ ...(plan || { date: form.date, startTime: form.startTime, endTime: form.endTime, capacity: 1 }), startTime: next })}/>
+                  <TimePicker label="Fim previsto" value={plan?.endTime ?? form.endTime}
+                    onValueChange={next => setCoveragePlan({ ...(plan || { date: form.date, startTime: form.startTime, endTime: form.endTime, capacity: 1 }), endTime: next })}/>
                 </>}
                 <label className="nv-label">Médicos simultâneos<input className="nv-input" type="number" min={1} max={20} value={Number.isNaN(plan?.capacity) ? '' : plan?.capacity ?? 1}
                   onChange={event => setCoveragePlan({ ...(plan || { date: form.date, startTime: form.startTime, endTime: form.endTime, capacity: 1 }), capacity: event.target.valueAsNumber })}/></label>
               </div>}
               {!form.id && <div className="space-y-2">
-                <div className="grid gap-3 sm:grid-cols-2"><label className="nv-label">Frequência<SingleSelect aria-label="Frequência" className="nv-input" value={recurrence} onChange={event => setRecurrence(event.target.value as ShiftRecurrence)}><option value="once">Somente esta data</option><option value="daily">Todos os dias</option><option value="weekdays">Segunda a sexta</option><option value="every_other_day">12x36</option><option value="custom">Personalizado</option><option value="weekly">Semanal</option><option value="fortnightly">Quinzenal</option><option value="monthly">Mensal</option></SingleSelect></label>{recurrence !== 'once' && <label className="nv-label">Repetir até<input className="nv-input" type="date" min={form.date} required value={repeatUntil} onChange={event => setRepeatUntil(event.target.value)}/></label>}</div>{recurrence === "custom" && <fieldset className="mt-3"><legend className="text-xs font-medium text-text-secondary">Dias da semana</legend><div className="mt-2 flex flex-wrap gap-1">{[["Dom", 0], ["Seg", 1], ["Ter", 2], ["Qua", 3], ["Qui", 4], ["Sex", 5], ["Sáb", 6]].map(([label, value]) => <button key={value} type="button" aria-pressed={customWeekdays.includes(Number(value))} onClick={() => setCustomWeekdays(days => days.includes(Number(value)) ? days.filter(day => day !== Number(value)) : [...days, Number(value)])} className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium ${customWeekdays.includes(Number(value)) ? "border-primary bg-primary/10 text-primary" : "border-border text-text-secondary"}`}>{label}</button>)}</div></fieldset>}{recurrence !== "once" && recurrenceDates.length > 0 && <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-5 text-text-secondary"><strong className="text-text-primary">{recurrenceDates.length * (form.doctorId ? 1 : vacancyCount)} postos em {recurrenceDates.length} datas:</strong> {recurrenceDescription(form.date, recurrence)}, das {form.startTime} às {form.endTime}, até {new Date(repeatUntil + 'T12:00:00').toLocaleDateString('pt-BR')}.</p>}
+                <div className="grid gap-3 sm:grid-cols-2"><label className="nv-label">Frequência<SingleSelect aria-label="Frequência" className="nv-input" value={recurrence} onChange={event => setRecurrence(event.target.value as ShiftRecurrence)}><option value="once">Somente esta data</option><option value="daily">Todos os dias</option><option value="weekdays">Segunda a sexta</option><option value="every_other_day">12x36</option><option value="custom">Personalizado</option><option value="weekly">Semanal</option><option value="fortnightly">Quinzenal</option><option value="monthly">Mensal</option></SingleSelect></label>{recurrence !== 'once' && <DatePicker label="Repetir até" min={form.date} required value={repeatUntil} onValueChange={next => setRepeatUntil(next)}/>}</div>{recurrence === "custom" && <fieldset className="mt-3"><legend className="text-xs font-medium text-text-secondary">Dias da semana</legend><div className="mt-2 flex flex-wrap gap-1">{[["Dom", 0], ["Seg", 1], ["Ter", 2], ["Qua", 3], ["Qui", 4], ["Sex", 5], ["Sáb", 6]].map(([label, value]) => <button key={value} type="button" aria-pressed={customWeekdays.includes(Number(value))} onClick={() => setCustomWeekdays(days => days.includes(Number(value)) ? days.filter(day => day !== Number(value)) : [...days, Number(value)])} className={`min-h-9 rounded-lg border px-2.5 text-xs font-medium ${customWeekdays.includes(Number(value)) ? "border-primary bg-primary/10 text-primary" : "border-border text-text-secondary"}`}>{label}</button>)}</div></fieldset>}{recurrence !== "once" && recurrenceDates.length > 0 && <p className="mt-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-5 text-text-secondary"><strong className="text-text-primary">{recurrenceDates.length * (form.doctorId ? 1 : vacancyCount)} postos em {recurrenceDates.length} datas:</strong> {recurrenceDescription(form.date, recurrence)}, das {form.startTime} às {form.endTime}, até {new Date(repeatUntil + 'T12:00:00').toLocaleDateString('pt-BR')}.</p>}
                 {!form.doctorId && <label className="nv-label">Quantidade de vagas<input className="nv-input" type="number" min={1} max={20} value={vacancyCount}
                   onChange={event => setVacancyCount(Math.max(1, Number(event.target.value)))}/></label>}
               </div>}

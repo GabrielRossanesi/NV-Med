@@ -1,5 +1,6 @@
 'use client';
 
+import { DateRangePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -88,8 +89,8 @@ function ReportPanel({ org, params }: { org: string; params: URLSearchParams }) 
       </div>
     </div>
     <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <label className="nv-label">Início<input className="nv-input" type="date" value={filters.from_day} onChange={e => update('from_day',e.target.value)}/></label>
-      <label className="nv-label">Fim<input className="nv-input" type="date" value={filters.through_day} onChange={e => update('through_day',e.target.value)}/></label>
+      <DateRangePicker labels={['Início', 'Fim']} today={today} shortcuts from={filters.from_day} to={filters.through_day}
+        onChange={(from, to) => { update('from_day', from); update('through_day', to); }}/>
       <label className="nv-label">Unidade<SingleSelect aria-label="Unidade" className="nv-input" value={filters.unit} onChange={e => update('unit',e.target.value)}>
         <option value="">Todas</option>{units.filter(u => u.organizationId === org).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
       </SingleSelect></label>

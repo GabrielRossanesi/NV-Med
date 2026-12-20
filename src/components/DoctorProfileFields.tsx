@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import type { ReactNode } from 'react';
 import type { Doctor } from '@/types';
@@ -38,7 +39,7 @@ export default function DoctorProfileFields({ initial = {}, specialties, editing
     <ProfileGroup title="Identificação pessoal">
       <DoctorNameField initial={initial.name} preserve={initial.nameCapitalizationOverride} allowOverride={canPreserveCapitalization} wide/>
       {personal && <label className="nv-label">CPF<input name="cpf" className="nv-input" defaultValue={initial.cpf} readOnly={own} required={!editing} maxLength={14} inputMode="numeric"/></label>}
-      {birthDate !== undefined && <label className="nv-label">Nascimento<input className="nv-input" name="birth" type="date" defaultValue={birthDate}/></label>}
+      {birthDate !== undefined && <DatePicker label="Nascimento" name="birth" defaultValue={birthDate}/>}
     </ProfileGroup>
     <ProfileGroup title="Identificação profissional">
       <label className="nv-label">CRM<input name="crm" className="nv-input" defaultValue={initial.crm} readOnly={own} required={!editing} maxLength={12} inputMode="numeric"/></label>

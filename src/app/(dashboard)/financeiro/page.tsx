@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { useResultsMotion } from '@/components/useResultsMotion';
 import AsyncButton from '@/components/AsyncButton';
@@ -272,7 +273,7 @@ function FinancePageContent({ params }: { params: URLSearchParams }) {
           <div id="finance-filter-fields" className={filtersOpen ? 'min-w-0 max-md:mt-2' : 'hidden min-w-0 md:block'}>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-6">
               <label className="nv-label">Período<SingleSelect className="nv-input" value={periodMode} onChange={event => setPeriodMode(event.target.value as PeriodMode)}><option value="week">Semanal</option><option value="month">Mensal</option><option value="all">Todos os períodos</option></SingleSelect></label>
-              <label className="nv-label">Referência<input className="nv-input" disabled={periodMode === 'all'} type={periodMode === 'week' ? 'date' : 'month'} value={periodMode === 'week' ? reference : reference.slice(0, 7)} onChange={event => setReference(periodMode === 'week' ? event.target.value : `${event.target.value}-01`)}/></label>
+              <DatePicker clearable={false} label="Referência" today={today} disabled={periodMode === 'all'} type={periodMode === 'week' ? 'date' : 'month'} value={periodMode === 'week' ? reference : reference.slice(0, 7)} onValueChange={next => setReference(periodMode === 'week' ? next : `${next}-01`)}/>
               <label className="nv-label">Unidade<SingleSelect className="nv-input" value={unitId} onChange={event => { setUnitId(event.target.value); setSectorId(''); }}><option value="">Todas</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SingleSelect></label>
               <label className="nv-label">Setor<SingleSelect className="nv-input" value={sectorId} onChange={event => setSectorId(event.target.value)}><option value="">Todos</option>{visibleSectors.map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}</SingleSelect></label>
               <label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => setSpecialty(event.target.value)}><option value="">Todas</option>{specialties.map(item => <option key={item} value={item}>{item}</option>)}</SingleSelect></label>

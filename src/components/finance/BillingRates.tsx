@@ -1,5 +1,6 @@
 'use client';
 
+import { DateRangePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
@@ -114,8 +115,8 @@ export default function BillingRates({ organization, catalog, units, sectors, sp
             <label className="nv-label">Dia<SingleSelect className="nv-input" name="day_kind" defaultValue={rate?.day_kind || ''}>
               <option value="">Todos</option><option value="weekday">Dia útil</option><option value="weekend">Fim de semana</option><option value="holiday">Feriado</option>
             </SingleSelect></label>
-            <label className="nv-label">Início da vigência<input className="nv-input" name="valid_from" type="date" required defaultValue={rate?.valid_from}/></label>
-            <label className="nv-label">Fim da vigência<input className="nv-input" name="valid_until" type="date" defaultValue={rate?.valid_until || ''}/></label>
+            <DateRangePicker labels={['Início da vigência', 'Fim da vigência']} required endOptional
+              names={['valid_from', 'valid_until']} from={rate?.valid_from} to={rate?.valid_until || ''}/>
             <label className="nv-label">Receita por hora (R$)<input className="nv-input" name="revenue_rate" type="number" min="0" step="0.0001" required defaultValue={rate?.revenue_rate}/></label>
             <label className="nv-label">Valor médico por hora (R$)<input className="nv-input" name="medical_rate" type="number" min="0" step="0.0001" required defaultValue={rate?.medical_rate}/></label>
             <label className="nv-label">Adicional de receita por hora (R$)<input className="nv-input" name="revenue_premium" type="number" min="0" step="0.0001" defaultValue={rate?.revenue_premium}/></label>

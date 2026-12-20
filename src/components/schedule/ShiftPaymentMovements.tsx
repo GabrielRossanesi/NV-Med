@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { useEffect, useState, type FormEvent } from 'react';
 import { saoPauloDate } from '@/lib/financeState';
 import { listShiftPaymentMovements, paymentMethods, reverseShiftPayment, signedPaymentReceipt, type ShiftPaymentMovement } from '@/lib/shiftCashPayment';
@@ -83,8 +84,8 @@ export default function ShiftPaymentMovements({ shiftId, canReverse, onChanged }
     {target && <Dialog variant="confirmation" confirmationTone="danger" title="Estornar pagamento" onClose={() => { if (!busy) setTarget(undefined); }} closeDisabled={busy}>
       <form className="space-y-4" onSubmit={reverse}>
         <p className="text-sm">Valor do estorno {currency.format(target.amount)}</p>
-        <label className="nv-label">Data do estorno<input className="nv-input" type="date" name="date"
-          min={target.paid_on} max={saoPauloDate()} defaultValue={saoPauloDate()} required/></label>
+        <DatePicker label="Data do estorno" today={saoPauloDate()} name="date"
+          min={target.paid_on} max={saoPauloDate()} defaultValue={saoPauloDate()} required/>
         <label className="nv-label">Justificativa<textarea className="nv-input" name="reason" minLength={3} maxLength={1000} required/></label>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button className="nv-button" disabled={busy}>Confirmar estorno</button>

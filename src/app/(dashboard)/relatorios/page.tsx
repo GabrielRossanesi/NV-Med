@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import Link from 'next/link';
 
@@ -145,7 +146,7 @@ export default function ReportsPage() {
 
         <section aria-label="Filtros dos relatórios" className="nv-panel grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="nv-label">Período<SingleSelect className="nv-input mt-2" value={mode} onChange={event => setMode(event.target.value as PeriodMode)}><option value="week">Semanal</option><option value="month">Mensal</option></SingleSelect></label>
-          <label className="nv-label">{mode === 'week' ? 'Semana de referência' : 'Mês de referência'}<input className="nv-input mt-2" type={mode === 'week' ? 'date' : 'month'} value={mode === 'week' ? reference : reference.slice(0, 7)} onChange={event => setReference(mode === 'week' ? event.target.value : `${event.target.value}-01`)}/></label>
+          <DatePicker clearable={false} label={mode === 'week' ? 'Semana de referência' : 'Mês de referência'} className="nv-input mt-2" type={mode === 'week' ? 'date' : 'month'} value={mode === 'week' ? reference : reference.slice(0, 7)} onValueChange={next => setReference(mode === 'week' ? next : `${next}-01`)}/>
           <label className="nv-label">Unidade<SingleSelect className="nv-input mt-2" value={unitId} onChange={event => setUnitId(event.target.value)}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SingleSelect></label>
         </section>
         {orgId && canPerformAction(store.currentUser,'escala','approve') && <Link className="nv-button-secondary"

@@ -1,4 +1,5 @@
 'use client';
+import { TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
@@ -45,8 +46,8 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
   const allowed = checked?.firstAllowed && (!doctorId || checked.ids.includes(doctorId));
   return <div className="space-y-3" aria-labelledby="coverage-split-heading">
     <h3 id="coverage-split-heading" className="text-sm font-semibold">Dividir plantão</h3>
-    <label className="nv-label">Horário da divisão<input className="nv-input" type="time" value={division}
-      onChange={event => { setDivision(event.target.value); setError(''); }}/></label>
+    <TimePicker label="Horário da divisão" value={division}
+      onValueChange={next => { setDivision(next); setError(''); }}/>
     <label className="nv-label">Médico do segundo intervalo<SingleSelect className="nv-input" value={doctorId} disabled={!checked || Boolean(checked.error)}
       onChange={event => { setDoctorId(event.target.value); setError(''); }}>
       <option value="">Deixar sem médico</option>
@@ -59,7 +60,9 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
           : !allowed && <p role="status" className="text-xs text-danger">A divisão proposta tem um médico inelegível para o intervalo.</p>}
     {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="nv-button" disabled={!allowed} onClick={() => {
+      <button type="button" className="nv-button" disabled={!allowed} onClick={event => {
+        const invalid = event.currentTarget.closest('[aria-labelledby="coverage-split-heading"]')?.querySelector<HTMLInputElement>('input:invalid');
+        if (invalid) return void invalid.reportValidity();
         if (!first || !second) return;
         setError(onApply([{ shift, doctorId: shift.doctorId, interval: first }, ...(doctorId ? [{ doctorId, interval: second }] : [])]) || '');
       }}>Aplicar divisão</button>

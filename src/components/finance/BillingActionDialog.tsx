@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState, type FormEvent } from 'react';
@@ -153,11 +154,8 @@ export default function BillingActionDialog({ action, catalog, organization, mon
         </>}
         {action.kind === 'consolidate' && <p className="text-sm">Plantões selecionados para consolidação ({action.shifts.length})</p>}
         {isPeriod && <p className="text-sm">{action.kind === 'close' ? 'O fechamento protege os dados da competência.' : 'A reabertura permite ajustar apurações ainda disponíveis.'}</p>}
-        {(action.kind === 'consolidate' || issue || movement) && <label className="nv-label">
-          {action.kind === 'consolidate' ? 'Vencimento' : issue ? 'Data da emissão' : 'Data da movimentação'}
-          <input name="date" className="nv-input" type="date" min={movement ? reversal?.posted_on || invoice?.issued_on || undefined : month}
-            max={action.kind === 'consolidate' ? undefined : today} defaultValue={today} required/>
-        </label>}
+        {(action.kind === 'consolidate' || issue || movement) && <DatePicker label={action.kind === 'consolidate' ? 'Vencimento' : issue ? 'Data da emissão' : 'Data da movimentação'} today={today} name="date" min={movement ? reversal?.posted_on || invoice?.issued_on || undefined : month}
+            max={action.kind === 'consolidate' ? undefined : today} defaultValue={today} required/>}
         {issue && <label className="nv-label">Referência do documento emitido<input className="nv-input" name="reference" maxLength={150} required/></label>}
         {movement && <p className="text-sm font-semibold">{billingMovementLabels[movement]}{reversal && ' · ' + money.format(reversal.amount)}</p>}
         {movement && movement !== 'reversal' && <>

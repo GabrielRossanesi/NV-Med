@@ -1,4 +1,5 @@
 'use client';
+import { DatePicker, DateRangePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
@@ -69,8 +70,10 @@ export default function ScheduleDeleteDialog({ vacancyContext, initial, organiza
       {selection.scope === 'shift' ? <div className="text-sm text-text-secondary"><p className="font-semibold text-text-primary">{targets[0] ? `${new Date(`${targets[0].date}T12:00:00`).toLocaleDateString('pt-BR')} · ${targets[0].startTime}–${targets[0].endTime}` : 'Plantão não encontrado'}</p><p className="mt-1">{sectors.find(sector => sector.id === targets[0]?.sectorId)?.name || targets[0]?.sector || 'Setor'} · {doctors.find(doctor => doctor.id === targets[0]?.doctorId)?.name || (targets[0] && !targets[0].doctorId ? scheduleVacancy(targets[0], vacancyContext).label : 'Médico escalado')}</p><p className="mt-2">Este posto será removido da escala. O cadastro do médico será preservado.</p></div> : <>
         <p className="text-sm text-text-secondary">{isDoctor ? 'Os plantões selecionados ficarão sem médico atribuído. O cadastro do médico será preservado.' : 'Os postos salvos no recorte selecionado serão excluídos. A previsão de cobertura do setor continuará configurada.'}</p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="nv-label">{selection.scope === 'turn' ? 'Dia' : 'De'}<input className="nv-input" type="date" value={selection.from} onChange={event => setSelection({ ...selection, from: event.target.value, to: selection.scope === 'turn' ? event.target.value : selection.to })}/></label>
-          {selection.scope !== 'turn' && <label className="nv-label">Até<input className="nv-input" type="date" min={selection.from} value={selection.to} onChange={event => setSelection({ ...selection, to: event.target.value })}/></label>}
+          {selection.scope === 'turn'
+            ? <DatePicker label="Dia" value={selection.from} onValueChange={day => setSelection({ ...selection, from: day, to: day })}/>
+            : <DateRangePicker labels={['De', 'Até']} from={selection.from} to={selection.to}
+                onChange={(from, to) => setSelection({ ...selection, from, to })}/>}
           <label className="nv-label">Unidade<SingleSelect className="nv-input" value={selection.unitId} onChange={event => setSelection({ ...selection, unitId: event.target.value, sectorId: '' })}><option value="">Todas as unidades</option>{units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}</SingleSelect></label>
           <label className="nv-label">Setor<SingleSelect className="nv-input" value={selection.sectorId} onChange={event => setSelection({ ...selection, sectorId: event.target.value })}><option value="">{selection.scope === 'turn' ? 'Selecione o setor' : 'Todos os setores'}</option>{sectors.filter(sector => !selection.unitId || sector.unitId === selection.unitId).map(sector => <option key={sector.id} value={sector.id}>{sector.name}</option>)}</SingleSelect></label>
           {selection.scope === 'turn' && <label className="nv-label">Turno<SingleSelect className="nv-input" value={selection.kind} onChange={event => setSelection({ ...selection, kind: event.target.value as ScheduleDeletionSelection['kind'] })}><option value="">Selecione o turno</option><option value="day">Diurno</option><option value="night">Noturno</option></SingleSelect></label>}
@@ -87,7 +90,11 @@ export default function ScheduleDeleteDialog({ vacancyContext, initial, organiza
       {!canEditFinancial && financialItems > 0 && <p role="alert" className="text-xs text-danger">Esta seleção contém plantões com dados financeiros. Solicite a alguém com permissão de edição financeira para concluir.</p>}
       {selection.scope !== 'shift' && targets.length > 0 && <label className="nv-label">Digite {word} para confirmar<input className="nv-input" autoComplete="off" value={confirmation} onChange={event => setConfirmation(event.target.value)} placeholder={word}/></label>}
       {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => guard.transition(onClose)}>Cancelar</button><button type="button" disabled={!canConfirm || saving} onClick={() => void submit()} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45">{saving ? <LoaderCircle size={15} className="animate-spin"/> : isDoctor ? <UserMinus size={15}/> : <Trash2 size={15}/>} {saving ? 'Aguarde…' : scopeLabels[selection.scope]}</button></div>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><button type="button" className="nv-button-secondary" disabled={saving} onClick={() => guard.transition(onClose)}>Cancelar</button><button type="button" disabled={!canConfirm || saving} onClick={event => {
+          const invalid = event.currentTarget.closest('fieldset')?.querySelector<HTMLInputElement>('.nv-temporal input:invalid');
+          if (invalid) invalid.reportValidity();
+          else void submit();
+        }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-danger px-4 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45">{saving ? <LoaderCircle size={15} className="animate-spin"/> : isDoctor ? <UserMinus size={15}/> : <Trash2 size={15}/>} {saving ? 'Aguarde…' : scopeLabels[selection.scope]}</button></div>
     </fieldset>
   </Dialog>;
 }

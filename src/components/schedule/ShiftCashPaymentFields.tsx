@@ -1,3 +1,4 @@
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { saoPauloDate } from '@/lib/financeState';
 import { paymentMethods } from '@/lib/shiftCashPayment';
@@ -8,9 +9,7 @@ export default function ShiftCashPaymentFields({ amount, batch }: { amount?: num
     <label className="nv-label">Valor pago (R$)
       <input className="nv-input" name="cashAmount" readOnly={batch} required inputMode="decimal" defaultValue={amount?.toFixed(2)}/>
     </label>
-    <label className="nv-label">Data do pagamento
-      <input className="nv-input" name="cashDate" type="date" required defaultValue={today} max={today}/>
-    </label>
+    <DatePicker label="Data do pagamento" today={today} name="cashDate" required defaultValue={today} max={today}/>
     <label className="nv-label">Forma de pagamento
       <SingleSelect className="nv-input" name="cashMethod" required>
         <option value="">Selecione</option>

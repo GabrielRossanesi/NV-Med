@@ -1,5 +1,6 @@
 'use client';
 
+import { TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useId, useState } from 'react';
@@ -104,8 +105,8 @@ export default function SectorEditorDialog({ unit, organizationName, specialties
           return <div key={kind} className="rounded-xl border border-border p-3">
             <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={Boolean(period)} onChange={() => setPeriods(period ? periods.filter(item => item.kind !== kind) : [...periods, defaultCoverage(kind)])} />{coveragePeriodLabel(kind)}</label>
             {period && <div className="mt-3 grid grid-cols-2 gap-2">
-              <label className="nv-label">Início<input type="time" className="nv-input" required value={period.startTime} onChange={event => change({ startTime: event.target.value })} /></label>
-              <label className="nv-label">Fim<input type="time" className="nv-input" required value={period.endTime} onChange={event => change({ endTime: event.target.value })} /></label>
+              <TimePicker label="Início" required value={period.startTime} onValueChange={next => change({ startTime: next })}/>
+              <TimePicker label="Fim" required value={period.endTime} onValueChange={next => change({ endTime: next })}/>
               <label className="nv-label col-span-2">Médicos esperados<input type="number" min={1} max={99} required className="nv-input" value={period.requiredDoctors} onChange={event => change({ requiredDoctors: Number(event.target.value) })} /></label>
             </div>}
           </div>;

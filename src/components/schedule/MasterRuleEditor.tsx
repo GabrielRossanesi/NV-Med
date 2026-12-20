@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker, TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useState } from 'react';
@@ -91,8 +92,8 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
           <option value="">Selecione o setor</option>{sectors.filter(s => s.unitId === spec.unit_id && s.status === 'active').map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
         </SingleSelect></label>
         <p className="text-xs text-text-muted sm:col-span-2">Especialidade do setor: <strong>{spec.specialty || 'Configure a especialidade principal antes de salvar.'}</strong></p>
-        <label className="nv-label">Início<input className="nv-input" type="time" required value={spec.start_time} onChange={e => setSpec({ ...spec, start_time: e.target.value })}/></label>
-        <label className="nv-label">Término<input className="nv-input" type="time" required value={spec.end_time} onChange={e => setSpec({ ...spec, end_time: e.target.value })}/></label>
+        <TimePicker label="Início" required value={spec.start_time} onValueChange={next => setSpec({ ...spec, start_time: next })}/>
+        <TimePicker label="Término" required value={spec.end_time} onValueChange={next => setSpec({ ...spec, end_time: next })}/>
         {spec.end_time < spec.start_time && <p className="text-xs text-primary sm:col-span-2">O plantão termina no dia seguinte.</p>}
         <fieldset className="space-y-2 rounded-lg border border-border p-3 sm:col-span-2">
           <legend className="sr-only">Cobertura do posto recorrente</legend>
@@ -102,10 +103,10 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
             })}/>Definir período do posto
           </label>
           {spec.coverage_plan && <div className="grid gap-2 sm:grid-cols-3">
-            <label className="nv-label">Início previsto<input type="time" className="nv-input" required value={spec.coverage_plan.start_time}
-              onChange={event => setSpec({ ...spec, coverage_plan: { ...spec.coverage_plan!, start_time: event.target.value } })}/></label>
-            <label className="nv-label">Fim previsto<input type="time" className="nv-input" required value={spec.coverage_plan.end_time}
-              onChange={event => setSpec({ ...spec, coverage_plan: { ...spec.coverage_plan!, end_time: event.target.value } })}/></label>
+            <TimePicker label="Início previsto" required value={spec.coverage_plan.start_time}
+              onValueChange={next => setSpec({ ...spec, coverage_plan: { ...spec.coverage_plan!, start_time: next } })}/>
+            <TimePicker label="Fim previsto" required value={spec.coverage_plan.end_time}
+              onValueChange={next => setSpec({ ...spec, coverage_plan: { ...spec.coverage_plan!, end_time: next } })}/>
             <label className="nv-label">Médicos simultâneos<input type="number" className="nv-input" required min={1} max={20} value={spec.coverage_plan.capacity}
               onChange={event => setSpec({ ...spec, coverage_plan: { ...spec.coverage_plan!, capacity: Number(event.target.value) } })}/></label>
             <p className="text-xs text-text-secondary sm:col-span-3">O início e o término acima definem a alocação do médico fixo. Os trechos descobertos geram vagas com publicação pendente.</p>
@@ -115,9 +116,9 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
           <option value="1">Semanal</option><option value="2">Quinzenal</option><option value="monthly">Mensal</option>{spec.interval_weeks > 2 && <option value={spec.interval_weeks}>A cada {spec.interval_weeks} semanas</option>}
         </SingleSelect></label>
         {spec.frequency === 'weeks' && <label className="nv-label">Intervalo em semanas<input className="nv-input" type="number" min={1} max={52} required value={spec.interval_weeks} onChange={e => setSpec({ ...spec, interval_weeks: Number(e.target.value) })}/></label>}
-        <label className="nv-label">Primeiro dia da recorrência<input className="nv-input" type="date" required value={spec.start_date} onChange={e => setSpec({ ...spec, start_date: e.target.value })}/></label>
-        <label className="nv-label">Data de referência<input className="nv-input" type="date" required max={spec.start_date} value={spec.anchor_date} onChange={e => setSpec({ ...spec, anchor_date: e.target.value })}/></label>
-        <label className="nv-label">Data final opcional<input className="nv-input" type="date" min={spec.start_date} value={spec.end_date || ''} onChange={e => setSpec({ ...spec, end_date: e.target.value || null })}/></label>
+        <DatePicker label="Primeiro dia da recorrência" today={today} required value={spec.start_date} onValueChange={next => setSpec({ ...spec, start_date: next })}/>
+        <DatePicker label="Data de referência" today={today} required max={spec.start_date} value={spec.anchor_date} onValueChange={next => setSpec({ ...spec, anchor_date: next })}/>
+        <DatePicker label="Data final opcional" today={today} min={spec.start_date} value={spec.end_date || ''} onValueChange={next => setSpec({ ...spec, end_date: next || null })}/>
         <label className="nv-label">Meses futuros a gerar<input className="nv-input" type="number" min={1} max={12} required value={horizon} onChange={e => setHorizon(Number(e.target.value))}/></label>
       </div>
       <fieldset><legend className="nv-label">Dias da semana</legend><div className="mt-2 flex flex-wrap gap-3">{['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((label, day) => <label key={day} className="flex min-h-10 items-center gap-1.5 text-sm"><input type="checkbox" checked={spec.weekdays.includes(day)} onChange={e => setSpec({ ...spec, weekdays: e.target.checked ? [...spec.weekdays, day] : spec.weekdays.filter(d => d !== day) })}/>{label}</label>)}</div></fieldset>
@@ -129,7 +130,7 @@ export default function MasterRuleEditor({ organization, unitId, sectorId, docto
         {canFinance ? <ShiftAgreementFields draft={effectiveAgreement} onChange={setAgreement} rate={rate} minutes={minutes} /> : <p role="alert" className="text-sm text-warning">A criação ou revisão de recorrências PJ exige edição financeira.</p>}
         {rates.error && <p role="alert" className="text-sm text-danger">{rates.error}</p>}
       </>}
-      {rule && <label className="nv-label">Alterar ocorrências a partir de<input className="nv-input" type="date" min={[today, rule.effective_from].sort().at(-1)} required value={since} onChange={e => setSince(e.target.value)}/></label>}
+      {rule && <DatePicker label="Alterar ocorrências a partir de" today={today} min={[today, rule.effective_from].sort().at(-1)} required value={since} onValueChange={next => setSince(next)}/>}
       <section className="rounded-lg border border-border bg-surface-muted/30 p-4"><h3 className="text-sm font-semibold">Próximas datas · {dates.length} ocorrências</h3><p className="mt-2 text-xs leading-6 text-text-secondary">{dates.slice(0, 8).map(d => new Date(`${d}T12:00:00`).toLocaleDateString('pt-BR')).join(' · ') || 'Confira as datas e os dias selecionados.'}{dates.length > 8 ? ' …' : ''}</p><p className="mt-2 text-xs text-text-muted">Plantões realizados, pagamentos consolidados e alterações manuais serão preservados. Novas atribuições ficam aguardando confirmação.</p></section>
       {rule && <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/><span>Confirmo a revisão das ocorrências futuras a partir da data informada, incluindo as já publicadas.</span></label>}
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent, type SelectHTMLAttributes } from 'react';
+import { usePickerPosition } from './usePickerPosition';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-motion';
 import { Check, ChevronDown, Search } from 'lucide-react';
@@ -18,8 +19,6 @@ function searchable(text: string) {
 }
 
 function Panel({ anchor, id, label, initial, options, selected, choose, close, multiple, empty }: PanelProps) {
-  const panel = useRef<HTMLDivElement>(null);
-  const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const present = useIsPresent();
   const reduced = useReducedMotion();
@@ -33,60 +32,7 @@ function Panel({ anchor, id, label, initial, options, selected, choose, close, m
   const isMulti = Boolean(multiple);
   const canSearch = Boolean(multiple || options.length >= 7 || initial);
   const desiredHeight = Math.min(408, 14 + options.length * 46 + (canSearch ? 48 : 0) + (isMulti ? 92 : 0));
-  const reposition = useRef<() => void>(null);
-
-  useLayoutEffect(() => {
-    const box = panel.current;
-    if (!box || !present) return;
-    // A top-layer popover escapes overflow while remaining in its modal's focus scope.
-    box.showPopover?.();
-    const viewport = window.visualViewport;
-    function position() {
-      if (!box) return;
-      const rect = anchor.getBoundingClientRect();
-      const left = (viewport?.offsetLeft ?? 0) + 8;
-      const top = (viewport?.offsetTop ?? 0) + 8;
-      const width = (viewport?.width ?? window.innerWidth) - 16;
-      const height = (viewport?.height ?? window.innerHeight) - 16;
-      const below = top + height - rect.bottom - 6;
-      const above = rect.top - top - 6;
-      const size = Math.min(width, Math.max(rect.width, isMulti ? 308 : 240));
-      box.style.width = size + 'px';
-      box.style.left = Math.max(left, Math.min(rect.left, left + width - size)) + 'px';
-      const up = above > below && below < desiredHeight;
-      const space = Math.min(height, Math.max(Math.min(240, height), up ? above : below));
-      box.style.maxHeight = Math.min(408, space) + 'px';
-      const y = up ? rect.top - box.offsetHeight - 6 : rect.bottom + 6;
-      box.style.top = Math.max(top, Math.min(y, top + height - box.offsetHeight)) + 'px';
-    }
-    function outside(event: Event) {
-      if (event.target instanceof Node && !anchor.contains(event.target) && !box?.contains(event.target)) close(false);
-    }
-    reposition.current = position;
-    position();
-    (search.current ?? list.current)?.focus({ preventScroll: true });
-    const observer = new ResizeObserver(position);
-    observer.observe(box);
-    observer.observe(anchor);
-    document.addEventListener('pointerdown', outside, true);
-    document.addEventListener('focusin', outside, true);
-    window.addEventListener('resize', position);
-    window.addEventListener('scroll', position, true);
-    viewport?.addEventListener('resize', position);
-    viewport?.addEventListener('scroll', position);
-    return () => {
-      reposition.current = null;
-      observer.disconnect();
-      document.removeEventListener('pointerdown', outside, true);
-      document.removeEventListener('focusin', outside, true);
-      window.removeEventListener('resize', position);
-      window.removeEventListener('scroll', position, true);
-      viewport?.removeEventListener('resize', position);
-      viewport?.removeEventListener('scroll', position);
-    };
-  }, [anchor, close, desiredHeight, isMulti, present]);
-
-  useLayoutEffect(() => { reposition.current?.(); });
+  const panel = usePickerPosition(anchor, present, close, isMulti ? 308 : 240, desiredHeight);
 
   useLayoutEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
@@ -123,7 +69,7 @@ function Panel({ anchor, id, label, initial, options, selected, choose, close, m
       onKeyDown={keyDown} onClick={event => event.stopPropagation()}>
       {canSearch && <div className="nv-options-search">
         <Search size={16} aria-hidden="true"/>
-        <input ref={search} type="search" role="combobox" aria-expanded aria-autocomplete="list" aria-controls={id}
+        <input ref={search} data-initial-focus type="search" role="combobox" aria-expanded aria-autocomplete="list" aria-controls={id}
           aria-activedescendant={activeId} aria-label={'Pesquisar · ' + label} placeholder="Pesquisar…" autoComplete="off"
           value={query} onChange={event => { event.stopPropagation(); setQuery(event.target.value); setCursor(undefined); }}/>
       </div>}
@@ -131,7 +77,7 @@ function Panel({ anchor, id, label, initial, options, selected, choose, close, m
         <button type="button" onClick={multiple.all} disabled={!multiple.canSelectAll}>Selecionar todos</button>
         <button type="button" onClick={multiple.clear}>Limpar seleção</button>
       </div>}
-      <div id={id} ref={list} role="listbox" aria-label={label} aria-multiselectable={multiple ? true : undefined}
+      <div id={id} data-initial-focus={canSearch ? undefined : true} role="listbox" aria-label={label} aria-multiselectable={multiple ? true : undefined}
         tabIndex={canSearch ? -1 : 0} aria-activedescendant={activeId} className="nv-options-list">
         {filtered.map((item, index) => <div key={item.value} role="option" id={id + '-' + index}
           aria-selected={selected.has(item.value)} aria-disabled={item.disabled || undefined}

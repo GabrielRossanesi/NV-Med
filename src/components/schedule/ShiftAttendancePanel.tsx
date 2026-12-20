@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import AsyncButton from '@/components/AsyncButton';
 import { useEffect, useRef, useState } from 'react';
@@ -46,7 +47,7 @@ function Regularize({ segment, onSaved }: { segment: Segment; onSaved(): void })
       <label className="nv-label">Registro<SingleSelect className="nv-input" value={kind} onChange={event => setKind(event.target.value as AttendanceKind)}>
         <option value="check_in">Check-in</option><option value="check_out">Check-out</option>
       </SingleSelect></label>
-      <label className="nv-label">Data e horário efetivos<input className="nv-input" name="time" type="datetime-local" required/></label>
+      <DatePicker label="Data e horário efetivos" timeZone={segment.details.time_zone} name="time" type="datetime-local" required/>
       <label className="nv-label">Justificativa<textarea className="nv-input" name="note" rows={3} required minLength={10} maxLength={1000}/></label>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {segment.details.events.some(item => item.kind === kind) && <p className="text-xs text-text-secondary">O registro anterior ficará no histórico.</p>}

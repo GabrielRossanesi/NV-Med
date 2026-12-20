@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 import { calculateFractionalCoverage, coveragePlanInterval } from '../src/lib/fractionalCoverage.ts';
 import { coverageClock, coverageLocalDate } from '../src/lib/coverageDraft.ts';
 import { runAttendanceChecks } from './attendance.browser.mjs';
+import { checkCalendar } from './calendar.browser.mjs';
 
 const require = createRequire(import.meta.url);
 const moduleUrl = process.env.NVMED_PLAYWRIGHT_MODULE || pathToFileURL(path.join(homedir(), 'AppData/Local/NVMed-Backups/LabTools/nvmed-playwright/node_modules/playwright-core/index.mjs')).href;
@@ -20,7 +21,8 @@ const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
 const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
 const settlementOnly = process.env.NVMED_SETTLEMENT_BROWSER === '1';
-const selectionOnly = process.env.NVMED_SELECT_BROWSER === '1';
+const calendarOnly = process.env.NVMED_CALENDAR_BROWSER === '1';
+const selectionOnly = process.env.NVMED_SELECT_BROWSER === '1' || calendarOnly;
 const pricingOnly = process.env.NVMED_HOURLY_PRICING_BROWSER === '1';
 const today = coverageLocalDate(Date.now(), zone);
 const day = coverageLocalDate(Date.now() + 90 * 86_400_000, zone);
@@ -93,6 +95,14 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (calendarOnly && name === 'nv_attendance_queue') return send([{
+      id:'manual-test',kind:'check_in',source:'manual',date:today,time:'19:00',at:today+'T22:00:00Z',
+      unit:unit.name,doctor:doctors[0].name,reason:'Revisão sintética',zone:'America/Manaus',
+    }]);
+    if (calendarOnly && name === 'nv_attendance_report') return send({total:0,counts:{},rows:[]});
+    if (calendarOnly && ['nv_master_overview_scoped','nv_master_overview'].includes(name)) {
+      return send({rules:[],occurrences:[],audit:[],absences:[],cron_enabled:true});
+    }
     if (selectionOnly && name === 'nv_report_filtered_shifts') return send({rows:[],finance:false,attendance:false});
     if (selectionOnly && name === 'nv_report_catalog') return send({
       units:[unit], sectors:[{...sector,unitId:unit.id}], doctors, specialties:['Cirurgia'],
@@ -242,9 +252,58 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
-  if (selectionOnly) {
+  if (calendarOnly) {
+    await page.goto(pageUrl+'/relatorios/plantoes');
+    await checkCalendar(page,capture);
+    checks.push('Calendário, intervalos e relógio');
+    await page.goto(pageUrl+'/escala/presenca');
+    await page.getByText('Revisão de presença',{exact:true}).click();
+    const effective = page.getByLabel('Data e horário efetivos',{exact:true});
+    const submitted = () => effective.evaluate(el=>new FormData(el.form).get('effective'));
+    await effective.fill('290220282359');
+    assert.equal(await submitted(),'2028-02-29T23:59');
+    await effective.fill('');
+    await page.getByRole('button',{name:'Abrir calendário · Data e horário efetivos'}).click();
+    const calendar = page.locator('.nv-calendar:not([inert])');
+    const date = await calendar.locator('button[aria-current=date]').getAttribute('data-day');
+    await calendar.locator('button[aria-current=date]').click();
+    await calendar.getByRole('group',{name:'Horas'}).getByText('19',{exact:true}).click();
+    await calendar.getByRole('group',{name:'Minutos'}).getByText('07',{exact:true}).click();
+    await capture('manual-attendance');
+    await calendar.getByText('Aplicar 19:07').click();
+    assert.equal(await submitted(),date+'T19:07');
+    checks.push('Registro de presença preserva o horário civil e a data da unidade');
+    await load();
+    await page.getByRole('button',{name:'Escala Master',exact:true}).click();
+    await page.getByRole('button',{name:'Cadastrar médico fixo',exact:true}).click();
+    const master = page.locator('dialog[open]').last();
+    const start = master.getByLabel('Início',{exact:true});
+    const end = master.getByLabel('Término',{exact:true});
+    await start.fill('1907');
+    await end.fill('0712');
+    await master.getByText('O plantão termina no dia seguinte.').waitFor();
+    await capture('master-night');
+    await master.getByLabel('Primeiro dia da recorrência',{exact:true}).fill('29022028');
+    const until = master.getByLabel('Data final opcional',{exact:true});
+    await until.fill('28022028');
+    assert.equal(await until.evaluate(el=>el.validity.valid),false);
+    await until.press('ArrowDown');
+    assert.equal(await calendar.locator('[data-day="2028-02-28"]').isDisabled(),true);
+    await calendar.locator('[data-day="2028-03-01"]').click();
+    assert.equal(await until.inputValue(),'01/03/2028');
+    checks.push('Escala Master conserva turno noturno e limites da recorrência');
+    assert.equal(writes.length,0);
+  } else if (selectionOnly) {
     seed([part('primary','07:00','19:00','ana')]);
     await load();
+    const jump = page.getByLabel('Ir para data',{exact:true});
+    await jump.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    assert.equal(await jump.inputValue(),nextDay.split('-').reverse().join('/'));
+    await jump.fill(day.split('-').reverse().join('/'));
+    assert.equal(await jump.inputValue(),day.split('-').reverse().join('/'));
+    checks.push('Navegação de data por teclado na escala e retorno por digitação');
     const sectors = page.getByRole('button',{name:/^Setores ·/});
     const list = () => page.getByRole('listbox');
     const menu = () => page.locator('.nv-options:not([inert])');
@@ -313,6 +372,13 @@ try {
     await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
     await page.goto(pageUrl+'/financeiro');
     const period = page.locator('#finance-filter-fields select').first();
+    await period.selectOption('month');
+    const ref = page.getByLabel('Referência',{exact:true});
+    await ref.fill('022028');
+    await ref.press('ArrowDown');
+    await menu().getByRole('button',{name:'Março',exact:true}).click();
+    assert.equal(await ref.inputValue(),'03/2028');
+    checks.push('Competência mensal sem mudança de dia');
     await period.click();
     await checkBounds();
     await page.keyboard.press('End');
@@ -365,6 +431,17 @@ try {
     await roster.getByText('75% coberto').waitFor();
     await capture('desktop');
     await roster.getByRole('button',{name:'Confirmar pagamento'}).click();
+    const paidOn = page.getByLabel('Data do pagamento',{exact:true});
+    const iso = await page.locator('[name=cashDate]').inputValue();
+    assert.equal(await paidOn.inputValue(),iso.split('-').reverse().join('/'));
+    await paidOn.press('ArrowDown');
+    const calendar = page.locator('.nv-calendar:not([inert])');
+    const tomorrow = new Date(iso+'T00:00:00Z');
+    tomorrow.setUTCDate(tomorrow.getUTCDate()+1);
+    assert.ok(await calendar.locator('[data-day="'+tomorrow.toISOString().slice(0,10)+'"]').isDisabled());
+    await capture('payment-calendar');
+    await calendar.getByText('Ir para hoje',{exact:true}).click();
+    assert.equal(await paidOn.evaluate(el=>new FormData(el.form).get('cashDate')),iso);
     await page.locator('[name=cashAmount]').fill('800');
     await page.locator('[name=cashMethod]').selectOption('pix');
     await page.locator('form').getByRole('button',{name:'Confirmar pagamento'}).click();
@@ -382,8 +459,8 @@ try {
     }
     checks.push('Temas e larguras 1440, 390 e 360 px');
     await roster.getByRole('button',{name:'Adicionar médico'}).click();
-    assert.equal(await form.getByLabel('Início do intervalo').inputValue(),'07:00');
-    assert.equal(await form.getByLabel('Fim do intervalo').inputValue(),'10:00');
+    assert.equal(await form.getByLabel('Início do intervalo',{exact:true}).inputValue(),'07:00');
+    assert.equal(await form.getByLabel('Fim do intervalo',{exact:true}).inputValue(),'10:00');
     await selectDoctor('Médico','bruno');
     await capture('add');
     const commitEditor = async () => {
@@ -395,7 +472,7 @@ try {
     const second = roster.getByRole('article').filter({hasText:'Bruno Reis'});
     await second.getByRole('button',{name:'Substituir médico'}).click();
     await selectDoctor('Médico','clara');
-    assert.equal(await form.getByLabel('Fim do médico').inputValue(),'10:00');
+    assert.equal(await form.getByLabel('Fim do médico',{exact:true}).inputValue(),'10:00');
     await commitEditor();
     await roster.getByRole('article').filter({hasText:'Clara Melo'}).getByRole('button',{name:'Remover médico'}).click();
     await page.getByRole('dialog',{name:'Remover médico?'}).getByRole('button',{name:'Remover médico'}).click();
@@ -425,7 +502,7 @@ try {
     await page.reload();
     await simulator.getByRole('combobox',{name:'Unidade',exact:true}).selectOption(unit.id);
     await simulator.getByRole('combobox',{name:'Posto',exact:true}).selectOption(sector.id);
-    await simulator.getByLabel('Início dos cenários').fill('13:00');
+    await simulator.getByLabel('Início dos cenários',{exact:true}).fill('13:00');
     await fractional.getByText(/812,50/).waitFor();
     await split.getByText(/750,00/).waitFor();
     await split.getByText(/780,00/).waitFor();
@@ -487,7 +564,7 @@ try {
     await form.getByText('Vencimento previsto sem data definida').waitFor();
     await summary.evaluate(element => element.scrollIntoView({block:'start'}));
     await capture('03-previsao-expandida-claro');
-    const end = form.getByLabel('Fim do médico');
+    const end = form.getByLabel('Fim do médico',{exact:true});
     await end.fill('12:30');
     if (await end.inputValue() !== '12:30') {
       await end.focus();
@@ -531,14 +608,14 @@ try {
   await capture('01-painel-interativo');
   await bar.getByRole('button',{name:/Ana Ribeiro, 10:00–19:00/}).click();
   assert.equal(await doctorField.inputValue(),'ana');
-  assert.equal(await form.getByLabel('Início do médico').inputValue(),'10:00');
-  assert.equal(await form.getByLabel('Fim do médico').inputValue(),'19:00');
-  assert.equal(await form.getByLabel('Data',{exact:true}).inputValue(),day);
+  assert.equal(await form.getByLabel('Início do médico',{exact:true}).inputValue(),'10:00');
+  assert.equal(await form.getByLabel('Fim do médico',{exact:true}).inputValue(),'19:00');
+  assert.equal(await form.getByLabel('Data',{exact:true}).inputValue(),day.split('-').reverse().join('/'));
   await capture('03-alocacao-verde');
   await bar.getByRole('button',{name:'Indisponível para captação, 07:00–10:00',exact:true}).click();
   assert.equal(await doctorField.inputValue(),'');
-  assert.equal(await form.getByLabel('Início do intervalo').inputValue(),'07:00');
-  assert.equal(await form.getByLabel('Fim do intervalo').inputValue(),'10:00');
+  assert.equal(await form.getByLabel('Início do intervalo',{exact:true}).inputValue(),'07:00');
+  assert.equal(await form.getByLabel('Fim do intervalo',{exact:true}).inputValue(),'10:00');
   await capture('02-vaga-vermelha');
   await selectDoctor('Médico','bruno');
   await intervals.getByRole('button',{name:/Bruno Reis.*07:00–10:00/}).waitFor();
@@ -546,12 +623,12 @@ try {
   assert.equal(await bar.getByRole('button',{name:/Vaga aberta/}).count(),0);
   await intervals.getByRole('button',{name:/Ana Ribeiro.*10:00–19:00/}).click();
   assert.equal(await doctorField.inputValue(),'ana');
-  assert.equal(await form.getByLabel('Início do médico').inputValue(),'10:00');
+  assert.equal(await form.getByLabel('Início do médico',{exact:true}).inputValue(),'10:00');
   await selectDoctor('Médico','clara');
   await selectDoctor('Médico','ana');
   await intervals.getByRole('button',{name:/Bruno Reis.*07:00–10:00/}).click();
   assert.equal(await doctorField.inputValue(),'bruno');
-  assert.equal(await form.getByLabel('Fim do médico').inputValue(),'10:00');
+  assert.equal(await form.getByLabel('Fim do médico',{exact:true}).inputValue(),'10:00');
   assert.equal(writes.length,0);
   await capture('06-dois-medicos');
   await save();
@@ -598,7 +675,7 @@ try {
   seed([part('primary','07:00','19:00','ana')],plan,'post',false);
   await load(); await openRow(); await add();
   await form.getByRole('heading',{name:'Dividir plantão',exact:true}).waitFor();
-  assert.equal(await form.getByLabel('Horário da divisão').inputValue(),'13:00');
+  assert.equal(await form.getByLabel('Horário da divisão',{exact:true}).inputValue(),'13:00');
   assert.equal(await secondDoctor.inputValue(),'');
   await selectDoctor('Médico do segundo intervalo','bruno');
   await capture('05-divisao-rapida');
@@ -610,8 +687,8 @@ try {
 
   seed([part('primary','07:00','10:00','ana'),part('vacancy','10:00','13:00')],{...plan,end_time:'13:00'});
   await load(); await openRow(); await add();
-  await form.getByLabel('Início do intervalo').fill('10:45');
-  await form.getByLabel('Fim do intervalo').fill('12:15');
+  await form.getByLabel('Início do intervalo',{exact:true}).fill('10:45');
+  await form.getByLabel('Fim do intervalo',{exact:true}).fill('12:15');
   await selectDoctor('Médico','bruno');
   await intervals.getByRole('button',{name:/Intervalo sem médico.*10:00–10:45/}).waitFor();
   await intervals.getByRole('button',{name:/Intervalo sem médico.*12:15–13:00/}).waitFor();
@@ -629,7 +706,7 @@ try {
 
   seed([part('primary','19:00','07:00','ana')],{...plan,start_time:'19:00',end_time:'07:00'});
   await load(); await openRow(); await add();
-  assert.equal(await form.getByLabel('Horário da divisão').inputValue(),'01:00');
+  assert.equal(await form.getByLabel('Horário da divisão',{exact:true}).inputValue(),'01:00');
   await selectDoctor('Médico do segundo intervalo','clara'); await button('Aplicar divisão').click();
   await page.setViewportSize({width:390,height:844});
   await panel.getByRole('heading',{name:'Cobertura do posto'}).scrollIntoViewIfNeeded();
@@ -647,11 +724,11 @@ try {
   await load(); await openRow();
   await bar.getByRole('button',{name:/Ana Ribeiro/}).click();
   excludedClock='08:00';
-  await form.getByLabel('Início do médico').fill('08:00');
+  await form.getByLabel('Início do médico',{exact:true}).fill('08:00');
   await form.getByText(/médico selecionado não está elegível/).waitFor();
-  await form.getByLabel('Início do médico').fill('07:00');
+  await form.getByLabel('Início do médico',{exact:true}).fill('07:00');
   await form.getByText(/médico selecionado não está elegível/).waitFor({state:'hidden'});
-  await form.getByLabel('Fim do médico').fill('14:00');
+  await form.getByLabel('Fim do médico',{exact:true}).fill('14:00');
   await form.getByRole('status').filter({hasText:'capacidade contratada'}).waitFor();
   await page.getByRole('button',{name:'Salvar plantão',exact:true}).click();
   await page.getByRole('alert').filter({hasText:'capacidade contratada'}).waitFor();

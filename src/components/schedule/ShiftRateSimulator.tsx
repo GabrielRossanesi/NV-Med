@@ -1,3 +1,4 @@
+import { TimePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { useState } from 'react';
 import { coverageKindForShift, coveragePeriodLabel, sectorCoveragePeriods } from '@/lib/scheduling';
@@ -120,7 +121,7 @@ export default function ShiftRateSimulator({ organization, rates, units, sectors
       <label className="nv-label">Modalidade assistencial<SingleSelect className="nv-input min-w-0" value={type} onChange={event => setType(event.target.value as ShiftType)}>
         {Object.entries(shiftTypeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </SingleSelect></label>
-      <label className="nv-label">Início dos cenários<input className="nv-input min-w-0" type="time" value={start} onChange={event => setStart(event.target.value)} /></label>
+      <TimePicker label="Início dos cenários" className="nv-input min-w-0" value={start} onValueChange={next => setStart(next)}/>
     </div>
     {error ? <p className="text-sm text-danger">O simulador depende das referências financeiras. Tente carregá-las novamente abaixo.</p>
       : !ready ? <p role="status" className="text-sm text-text-muted">Carregando referências para simular…</p>

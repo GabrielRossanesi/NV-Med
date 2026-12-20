@@ -1,0 +1,99 @@
+.nv-temporal { display: block; position: relative; min-width: 0; width: 100%; }
+.nv-temporal input.nv-input {
+  padding-inline-end: 2.55rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  cursor: text;
+}
+.nv-temporal input:enabled:hover { border-color: var(--primary); }
+.nv-temporal input[aria-expanded=true], .nv-temporal input:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--state-selected);
+}
+.nv-temporal input[aria-invalid=true] { border-color: var(--danger); }
+.nv-temporal > button {
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 1px;
+  width: 2.5rem;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: .55rem;
+  color: var(--text-muted);
+}
+.nv-temporal > input.mt-2 + button { top: calc(.5rem + 1px); }
+.nv-temporal > button:is(:enabled:hover,[aria-expanded=true]) { color: var(--primary); background: var(--state-selected); }
+.nv-temporal > [role=alert] { display: block; margin-top: .25rem; font-size: .75rem; font-weight: 400; color: var(--danger); }
+.nv-calendar {
+  padding: .625rem;
+  font-variant-numeric: tabular-nums;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+.nv-calendar > * { flex: none; }
+.nv-calendar button {
+  min-width: 0;
+  min-height: 38px;
+  border-radius: .55rem;
+  line-height: 1.2;
+  font-weight: 500;
+  padding: .25rem;
+  cursor: pointer;
+}
+.nv-calendar button:disabled { cursor: not-allowed; opacity: .32; }
+.nv-calendar button:enabled:hover { background: var(--state-hover); color: var(--primary); }
+.nv-calendar button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.nv-calendar button[aria-current=date] { color: var(--primary); font-weight: 700; box-shadow: inset 0 0 0 1px var(--primary); }
+.nv-calendar button[data-adjacent]:enabled:not([aria-pressed=true]) { opacity: .54; }
+.nv-calendar button[data-in-range] { background: var(--state-selected); color: var(--primary); border-radius: .25rem; }
+.nv-calendar button[aria-pressed=true], .nv-calendar .nv-apply,
+.nv-calendar button[aria-pressed=true]:hover, .nv-calendar .nv-apply:hover {
+  color: var(--text-inverse);
+  background: var(--primary);
+  font-weight: 600;
+}
+.nv-calendar-nav, .nv-calendar-nav div, .nv-calendar-actions, .nv-period-label, .nv-date-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .25rem;
+}
+.nv-calendar-nav button { display: grid; place-items: center; min-width: 40px; font-weight: 600; }
+.nv-calendar-nav, .nv-date-tabs { margin-bottom: .375rem; }
+.nv-date-tabs button { flex: 1; }
+.nv-days, .nv-months, .nv-periods, .nv-clock-columns { display: grid; gap: 2px; }
+.nv-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.nv-days > span, .nv-clock-label, .nv-period-label {
+  text-align: center; font-size: .75rem; color: var(--text-secondary); padding: .375rem 0; font-weight: 500;
+}
+.nv-period-label { color: var(--primary); padding-inline: .25rem; }
+.nv-months { grid-template-columns: repeat(3, 1fr); gap: .25rem; }
+.nv-months button { min-height: 46px; font-size: .8125rem; }
+.nv-periods, .nv-calendar-actions {
+  padding-top: .375rem;
+  margin-top: .375rem;
+  border-top: 1px solid var(--border);
+}
+.nv-periods { grid-template-columns: repeat(3, 1fr); }
+.nv-periods button { font-size: .75rem; color: var(--text-secondary); }
+.nv-calendar-actions button { padding-inline: .625rem; color: var(--primary); font-size: .8125rem; font-weight: 600; }
+.nv-calendar-actions .nv-apply { margin-inline-start: auto; }
+.nv-clock-columns { grid-template-columns: 1fr 1fr; gap: .5rem; }
+.nv-clock-list {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  max-height: min(198px, 31dvh);
+  overflow-y: auto;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nv-days, .nv-months { animation: nv-fade var(--nv-control) var(--nv-ease); }
+}
+@media (pointer: coarse) {
+  .nv-days button, .nv-clock-list button { min-height: 41px; }
+}

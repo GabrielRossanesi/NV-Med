@@ -1,5 +1,6 @@
 'use client';
 
+import { DatePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import AsyncButton from '@/components/AsyncButton';
@@ -72,8 +73,7 @@ function Queue({ organization }: { organization: string }) {
       <p className="whitespace-pre-wrap text-sm">{item.reason}</p>
       <form onSubmit={event => void review(event, item)} className="space-y-3">
         <label className="nv-label">Decisão<SingleSelect className="nv-input" name="decision"><option value="approve">Aprovar</option><option value="reject">Rejeitar</option></SingleSelect></label>
-        {item.source !== 'gps' && <label className="nv-label">Data e horário efetivos<input name="effective" className="nv-input" type="datetime-local"/>
-          <span className="text-xs font-normal text-text-muted">Obrigatório para aprovar. Use o horário da unidade.</span></label>}
+        {item.source !== 'gps' && <DatePicker label="Data e horário efetivos" timeZone={item.zone || 'America/Sao_Paulo'} name="effective" type="datetime-local" hint="Obrigatório para aprovar. Use o horário da unidade."/>}
         <label className="nv-label">Justificativa<textarea className="nv-input" name="note" required minLength={10} maxLength={1000} rows={2}/>
           {item.source === 'gps' && <span className="text-xs font-normal text-text-muted">Para aprovar, confira a presença com um registro ou responsável da unidade e informe a fonte usada.</span>}
         </label>
