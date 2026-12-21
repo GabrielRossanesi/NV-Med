@@ -182,7 +182,8 @@ CREATE POLICY "Public Read Medical Documents" ON storage.objects FOR SELECT TO a
     '-f', (Join-Path $sqlDir 'hourly-shift-pricing.preflight.sql'),
     '-f', (Join-Path $sqlDir '62_hourly_shift_pricing.sql'), '-c', '\unset seed_legacy_pricing', '-f', $hourlyPricingVerify)
   foreach ($migration in ('63_vacancy_classification.sql','realtime.lab.sql','64_portal_realtime.sql','65_staff_realtime.sql',
-    '66_shift_settlement.sql','shift-settlement.verify.sql','67_action_inbox.sql','68_attendance_day.sql','operations.verify.sql')) {
+    '66_shift_settlement.sql','shift-settlement.verify.sql','67_action_inbox.sql','68_attendance_day.sql','operations.verify.sql',
+    '69_auto_approval_credentials.sql','auto-approval-credentials.verify.sql')) {
     Invoke-LabSql -Arguments @('-f', (Join-Path $sqlDir $migration))
   }
   $env:NVMED_STORAGE_PROJECT = 'local'
@@ -195,7 +196,7 @@ CREATE POLICY "Public Read Medical Documents" ON storage.objects FOR SELECT TO a
   if ($LASTEXITCODE -ne 0) { throw 'Falha na concorrência de pagamentos.' }
   & node (Join-Path $PSScriptRoot 'medical-storage.lab.mjs')
   if ($LASTEXITCODE -ne 0) { throw 'Falha no dry-run ou na recuperação em lote no laboratório.' }
-  Write-Output 'PASS: baseline, segurança, migrations até 68 e suítes SQL.'
+  Write-Output 'PASS: baseline, segurança, migrations até 69 e suítes SQL.'
 } finally {
   if ($startAttempted -and (Test-Path -LiteralPath (Join-Path $cluster 'postmaster.pid'))) {
     & $pgCtl -D $cluster -m fast -w stop | Out-Null

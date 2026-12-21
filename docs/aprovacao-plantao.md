@@ -15,3 +15,13 @@ A data de encerramento é calculada no servidor com o fuso IANA gravado no plant
 3. Aplique a migration 48 e disponibilize a aplicação correspondente na mesma janela. Verifique uma aprovação por tipo e a proteção das edições em homologação.
 4. Aplique a migration 52 e execute `shift-approval-cron.setup.sql` como proprietário do banco. O setup grava a hora da primeira ativação no banco. O job só considera encerramentos posteriores a esse corte. O job usa o mesmo pg_cron da Escala Master e processa até 200 registros a cada cinco minutos. A aprovação usa o horário do servidor e um bloqueio por linha. Reexecutar o setup mantém o corte original. Reexecutar o job preserva aprovações existentes.
 5. Confira o histórico do job e a evolução do volume de pendentes. Se precisar suspender a rotina, desative o job nomeado `nvmed-shift-approval`. Os eventos já registrados permanecem auditáveis.
+
+## Vínculos provisórios e processamento retroativo
+
+A migração `69_auto_approval_credentials.sql` mantém o agendamento e o corte da migração 52. Para uma alocação que tenha autorização de importação associada ao mesmo plantão e médico, a rotina exige credenciamento regular, documentação liberada pelas regras da empresa e ausência de conflito no portal. A existência de uma autorização, inclusive revogada, nunca substitui essas verificações. Uma importação já regularizada pode ser aprovada. As demais alocações seguem a regra existente para uma atualização exclusiva de situação.
+
+A seleção exclui os impedimentos antes do limite de 200 por ciclo. Plantões bloqueados ficam pendentes e voltam a ser avaliados nos ciclos seguintes. Os gatilhos de validação continuam ativos. Se a elegibilidade mudar durante o processamento, a rotina só ignora uma recusa de validação quando a nova consulta confirmar o impedimento daquele vínculo. Outras falhas permanecem visíveis no histórico do job.
+
+Antes de aplicar a migração em um ambiente com agendamento ativo, rode `supabase/auto-approval-credentials.preflight.sql` em uma conexão administrativa. A consulta somente de leitura agrupa as alocações vencidas desde o corte, mostra o total elegível e o bloqueado e fornece uma assinatura de cada conjunto. O relatório cobre toda a fila, inclusive o que ultrapassar um ciclo. A simulação não reserva as linhas. Confira novamente os conjuntos antes da aplicação, pois o próximo ciclo já poderá processar pendências antigas.
+
+O laboratório de `scripts/test-database.ps1` executa `auto-approval-credentials.verify.sql` com uma fila fictícia de 203 plantões e valida a retomada após o credenciamento, o limite por ciclo e a ausência de duplicidade no histórico.
