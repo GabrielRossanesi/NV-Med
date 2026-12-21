@@ -510,6 +510,27 @@ try {
     await openRow();
     const roster = page.locator('#shift-roster');
     await roster.getByText('75% coberto').waitFor();
+    const doctorCard = roster.getByRole('article').filter({hasText:'Ana Ribeiro'});
+    const details = roster.locator('.nv-record-sections > details');
+    assert.equal(await details.count(),4);
+    assert.equal(await roster.locator('details[open]').count(),0);
+    const lengths = await bar.getByRole('button').evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
+    assert.equal(lengths.length,2);
+    assert.ok(Math.abs(lengths[1] - 3 * lengths[0]) < 1);
+    const operational = roster.locator('summary').filter({hasText:'Dados operacionais'});
+    await operational.press('Enter');
+    await roster.locator('details[open]').getByText(/Cirurgia/).first().waitFor();
+    await operational.press('Space');
+    const attendance = roster.locator('summary').filter({hasText:'Check-in / Check-out'});
+    await attendance.click();
+    await roster.getByRole('button',{name:'Fechar painel de presença'}).click();
+    await roster.getByRole('button',{name:'Fechar painel de presença'}).waitFor({state:'hidden'});
+    const approval = roster.locator('summary').filter({hasText:'Intervalos e aprovações'});
+    await approval.click();
+    await roster.locator('details[open]').getByText(/10:00–19:00/).waitFor();
+    await approval.click();
+    assert.equal(await roster.locator('details[open]').count(),0);
+    checks.push('Proporção dos trechos e abertura e fechamento das seções pelo teclado');
     await capture('desktop');
     await roster.getByRole('button',{name:'Confirmar pagamento'}).click();
     const paidOn = page.getByLabel('Data do pagamento',{exact:true});
@@ -526,19 +547,27 @@ try {
     await page.locator('[name=cashAmount]').fill('800');
     await page.locator('[name=cashMethod]').selectOption('pix');
     await page.locator('form').getByRole('button',{name:'Confirmar pagamento'}).click();
-    await roster.getByText('Parcialmente pago').waitFor();
+    await doctorCard.getByText('Parcialmente pago',{exact:true}).waitFor();
+    const finance = roster.locator('summary').filter({hasText:'Dados financeiros complementares'});
+    await finance.click();
+    await roster.getByLabel('Dados financeiros registrados').getByText('Parcialmente pago',{exact:true}).waitFor();
+    await finance.click();
     assert.equal(writes.length,1);
     assert.equal(writes[0].amount,800);
-    assert.match(await roster.innerText(),/400,00/);
+    assert.match(await doctorCard.innerText(),/400,00/);
     checks.push('Visão financeira e baixa parcial atualizada na ficha');
-    for (const dark of [false,true]) for (const width of [1440,390,360]) {
+    for (const dark of [false,true]) for (const width of [1440,768,390,360]) {
       await page.setViewportSize({width,height:844});
       await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
       await page.waitForTimeout(300);
       assert.equal(await roster.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
       await capture('roster-'+width+'-'+(dark?'dark':'light'));
+      if (width === 360) {
+        await doctorCard.scrollIntoViewIfNeeded();
+        await capture('doctor-'+(dark?'dark':'light'));
+      }
     }
-    checks.push('Temas e larguras 1440, 390 e 360 px');
+    checks.push('Temas e larguras 1440, 768, 390 e 360 px');
     await roster.getByRole('button',{name:'Adicionar médico'}).click();
     assert.equal(await form.getByLabel('Início do intervalo',{exact:true}).inputValue(),'07:00');
     assert.equal(await form.getByLabel('Fim do intervalo',{exact:true}).inputValue(),'10:00');
@@ -550,7 +579,11 @@ try {
     };
     await commitEditor();
     await roster.getByText('100% coberto').waitFor();
+    await page.waitForTimeout(320);
+    await capture('two-doctors');
     const second = roster.getByRole('article').filter({hasText:'Bruno Reis'});
+    const clt = second.getByText('CLT',{exact:true});
+    assert.ok(await clt.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor));
     await second.getByRole('button',{name:'Substituir médico'}).click();
     await selectDoctor('Médico','clara');
     assert.equal(await form.getByLabel('Fim do médico',{exact:true}).inputValue(),'10:00');
@@ -560,6 +593,10 @@ try {
     await roster.getByText('75% coberto').waitFor();
     assert.equal(rows.filter(row=>row.status==='open').length,1);
     checks.push('Preenchimento automático, substituição, remoção e recomposição da vaga');
+    await bar.getByRole('button',{name:/07:00–10:00/}).click();
+    assert.equal(await form.getByLabel('Início do intervalo',{exact:true}).inputValue(),'07:00');
+    assert.equal(await form.getByLabel('Fim do intervalo',{exact:true}).inputValue(),'10:00');
+    checks.push('O trecho de vaga e Adicionar médico abrem o mesmo intervalo');
 
   } else if (pricingOnly) {
     rateRows[0].duration_minutes = 720;

@@ -3,7 +3,7 @@ import type { EmploymentType } from '@/types';
 
 const tones = {
   pj: 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200',
-  clt: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+  clt: 'bg-border text-text-secondary',
   concursado: 'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
 };
 

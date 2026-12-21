@@ -3,6 +3,7 @@
 @import "./selection.css";
 @import "./calendar.css";
 @import "./schedule-grid.css";
+@import "./shift-record.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
