@@ -59,6 +59,33 @@ import type { CoveragePeriodKind, CoveragePlan, Doctor, EmploymentType, Sector, 
 type ViewMode = 'week' | 'day' | 'month' | 'doctor' | 'specialty' | 'list';
 const ShiftAttendancePanel = dynamic(() => import('@/components/schedule/ShiftAttendancePanel'), { ssr: false });
 type MobileViewMode = 'month' | 'week' | 'day' | 'list';
+const employmentTabs = [
+  ['', 'Geral'], ['clt', 'CLT'], ['concursado', 'Prefeitura'], ['pj', 'PJ'],
+] as const;
+
+function EmploymentTabs({ value, onChange }: {
+  value: ScheduleFilters['employment'];
+  onChange: (next: ScheduleFilters['employment']) => void;
+}) {
+  return <div role="tablist" aria-label="Vínculo do plantão" className="flex w-full border-b border-border md:w-fit">
+    {employmentTabs.map(([key, label], index) => (
+      <button key={key} type="button" role="tab" id={`employment-${key || 'general'}`} aria-controls="schedule-results"
+        aria-selected={value === key} tabIndex={value === key ? 0 : -1}
+        className="min-h-11 flex-auto border-b-2 border-transparent px-2 text-sm font-semibold text-text-secondary hover:text-primary aria-selected:border-primary aria-selected:text-primary sm:px-4"
+        onClick={() => onChange(key)}
+        onKeyDown={event => {
+          const last = employmentTabs.length - 1;
+          const next = ({ ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1,
+            Home: 0, End: last } as Record<string, number>)[event.key];
+          if (next == null) return;
+          event.preventDefault();
+          onChange(employmentTabs[next][0]);
+          event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+        }}>{label}</button>
+    ))}
+  </div>;
+}
+
 type CoverageEditor = { key: string; initial: Shift; original?: Shift; vacancy?: CoverageSpan };
 type SegmentDraft = { editor: CoverageEditor; form: Shift; preview: Shift; agreement: ReturnType<typeof initialAgreementDraft> };
 function ShiftFormSection({ title, children, sectionRef, summary }: {
@@ -126,7 +153,7 @@ function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctor
       </button>;
     })}
   </div> : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-text-muted">Nenhum plantão neste dia com os filtros selecionados.</p>;
-  if (!days.length) return <div className="rounded-xl border border-dashed border-border py-16 text-center"><List className="mx-auto h-6 w-6 text-text-muted"/><p className="mt-3 text-sm font-medium">Nenhum plantão individual neste período</p><p className="mt-1 text-xs text-text-muted">Crie um posto ou plantão avulso para as datas solicitadas.</p></div>;
+  if (!days.length) return <p role="status" className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-text-secondary">Nenhum plantão ou vaga corresponde aos filtros neste período.</p>;
   return <section className="space-y-3">
     <div className="flex flex-wrap items-end justify-between gap-3"><h2 className="text-base font-semibold">Plantões individuais</h2><span className="text-xs font-medium text-text-muted">{shifts.length} {shifts.length === 1 ? 'plantão criado' : 'plantões criados'}</span></div>
     <div className="@container overflow-hidden rounded-xl border border-border bg-card-bg">
@@ -144,11 +171,16 @@ function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctor
           const assignee = doctor?.name || (item.doctorId ? 'Médico escalado' : 'Sem médico atribuído');
           const peers = dayItems.filter(value => value.sectorId === item.sectorId && value.startTime === item.startTime && value.endTime === item.endTime);
           const sequence = peers.findIndex(value => value.id === item.id) + 1;
-          const kind: CoveragePeriodKind = item.startTime >= '18:00' || item.startTime < '06:00' ? 'night' : 'day';
+          const kind = coverageKindForShift(item, sector ? sectorCoveragePeriods(sector) : []);
           const PeriodIcon = kind === 'day' ? Sun : Moon;
           const warning = doctor ? doctorWarnings.get(doctor.id) : undefined;
           return <div key={item.id} className="grid gap-3 px-4 py-4 transition hover:bg-state-hover @min-[68rem]:grid-cols-[105px_110px_minmax(180px,1fr)_minmax(180px,1fr)_100px_125px_150px] @min-[68rem]:items-center">
-            <span className="flex items-center gap-2"><PeriodIcon size={14} className={kind === 'day' ? 'text-warning' : 'text-primary'}/><span><strong className="block text-xs text-text-primary">{item.coverageMode === 'adhoc' ? 'Avulso' : 'Plantão'} {String(sequence).padStart(2, '0')}</strong><span className="text-[10px] text-text-muted">{coveragePeriodLabel(kind)}</span></span></span>
+            <span data-schedule-tone={item.doctorId ? kind : vacancy?.available ? 'available' : 'unpublished'}
+              className="nv-schedule-entry inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1.5">
+              <PeriodIcon size={14} aria-hidden="true"/>
+              <span><strong className="block text-xs">{item.coverageMode === 'adhoc' ? 'Avulso' : 'Plantão'} {String(sequence).padStart(2, '0')}</strong>
+                <span className="block text-[11px]">{coveragePeriodLabel(kind)}</span></span>
+            </span>
             <span className="flex items-center gap-1.5 text-xs font-medium tabular-nums text-text-secondary"><Clock3 size={13}/>{item.startTime}–{item.endTime}</span>
             <span className="min-w-0"><span className="block truncate text-sm font-semibold text-text-primary">{unit?.name || 'Unidade'}</span><span className="mt-0.5 block truncate text-xs text-text-muted">{sector?.name || item.sector || 'Setor'}{item.specialty ? ` · ${item.specialty}` : ''}</span>{item.coverageMode === 'adhoc' && <span className="mt-1 block text-xs text-primary">{item.coverageReason}</span>}</span>
             <span title={assignee} className={`flex min-w-0 items-center gap-1.5 break-words text-sm font-medium ${item.doctorId ? 'text-text-primary' : 'text-text-secondary'}`}>{assignee}{warning?.warning && <AlertTriangle size={13} className={warning.blocked ? 'shrink-0 text-danger' : 'shrink-0 text-warning'} aria-label="Pendência documental"/>}</span>
@@ -371,7 +403,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const periodDays = !scopeReady ? [] : periodMode === 'day' ? [date] : periodMode === 'week' ? week : Array.from({ length: daysInMonth }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`);
   const filterContext = { availableVacancyIds: availableVacancies.ids, conflicts: conflictIds, warnings: doctorDocumentState, now: referenceTime };
   const filters: ScheduleFilters = { statusFilter, coverageFilter, employment, doctorId, periodKind, documentFilter, specialty, coverageMode: coverageModeFilter };
-  const filtersActive = scheduleHasFilters(filters);
+  const filtersActive = scheduleHasFilters({ ...filters, employment: '' });
   // The operational summary deliberately covers the selected unit/sectors/turn,
   // while the shared item predicate controls every displayed shift.
   const periodCoverage = visibleSectors.flatMap(sector => periodDays.flatMap(day => coverageFor(sector, day).periods
@@ -405,7 +437,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
   function clearFilters() {
     setStatusFilter('all');
     setCoverageFilter('all');
-    setEmployment('');
     setDoctorId('');
     setPeriodKind('');
     setDocumentFilter('all');
@@ -1084,7 +1115,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   </div>;
 
   if(canViewPermission(store.currentUser,'escala')&&!overview.documents.data)return <div className="nv-panel space-y-3 p-5"><p role={overview.documents.error?'alert':'status'}>{overview.documents.error||'Consultando pendências documentais…'}</p>{overview.documents.error&&<button className="nv-button-secondary" onClick={overview.reload}>Tentar novamente</button>}</div>;
-  return <div className="nv-schedule min-w-0 space-y-3">
+  return <div className="nv-schedule min-w-0 space-y-3" data-schedule-employment={scheduleMode === 'general' ? employment || 'general' : undefined}>
     <header className="flex flex-wrap items-center justify-between gap-2"><h1 className="nv-page-title">Escala médica</h1><div className="flex flex-wrap gap-2"><ScheduleEditControl/>{canPerformAction(store.currentUser, 'escala', 'history') && <button type="button" className="nv-button-secondary" onClick={() => setHistoryTarget({})}>Histórico de alterações</button>}{canApproveSchedule && <Link className="nv-button-secondary" href="/escala/candidaturas"><ArrowRightLeft size={16}/>Candidaturas e trocas</Link>}{canCreateSchedule && scheduleMode === 'general' && <><button className="nv-button-secondary" onClick={() => openShift(undefined, undefined, date, undefined, 1, true)} disabled={!units.length}><Plus size={16}/>Plantão avulso</button><button className="nv-button" onClick={() => openShift()} disabled={!units.length}><Plus size={16}/>Novo posto</button></>}</div></header>
     <div className="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2">
       {scopePicker}
@@ -1095,6 +1126,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
       </nav>
     </div>
     {scheduleMode === 'master' ? <ScheduleMasterView key={`${orgId}:${unitId}:${sectorId}`} organization={orgId} unitId={unitId} sectorId={sectorId} sectorIds={sectorIds} doctors={doctors} units={units} sectors={sectors} canCreate={canCreateSchedule} canEdit={canEditSchedule} canApprove={canApproveSchedule} canFinance={canEditFinancial} canViewHistory={canPerformAction(store.currentUser, 'escala', 'history')} canManageAbsences={canPerformAction(store.currentUser, 'escala', 'edit') && canPerformAction(store.currentUser, 'escala', 'approve')} editRequest={masterEditRequest} onChanged={refreshMasterShifts} onOpenShift={openMasterShift}/> : <>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+    <EmploymentTabs value={employment} onChange={setEmployment}/>
     {mobile && <nav className="nv-segment grid w-full grid-cols-4 [&>button]:px-1" aria-label="Visualização da escala no celular">
         {([['month', 'Mês'], ['week', 'Semana'], ['day', 'Dia'], ['list', 'Lista']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={mobileView === value}
           onClick={() => { if (statusFilter === 'cancelled') setStatusFilter('all'); changeMobileView(value); }}>{label}</button>)}
@@ -1109,10 +1142,12 @@ function Schedule({ params }: { params: URLSearchParams }) {
         </button>
       ))}
     </nav>
+    </div>
     {(statusFilter === 'open' || statusFilter === 'unavailable' || coverageFilter === 'open') && (availableVacancies.loading || availableVacancies.error) && <p role={availableVacancies.error ? 'alert' : 'status'} className="text-sm text-text-secondary">{availableVacancies.error || 'Verificando vagas disponíveis…'}</p>}
     {pageError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">{pageError}</p>}
 
-    <div className={calendarView ? 'nv-panel' : 'min-w-0 space-y-2'}>
+    <div role="tabpanel" id="schedule-results" aria-labelledby={`employment-${employment || 'general'}`}
+      className={calendarView ? 'nv-panel' : 'min-w-0 space-y-2'}>
       <div role="group" aria-label="Navegação por período" className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 md:px-3 ${calendarView ? 'border-b border-border' : 'rounded-xl border border-border bg-card-bg'}`}>
         <div className="flex min-w-0 basis-full items-center justify-between gap-1 md:basis-auto">
           <button type="button" aria-label={previousPeriodLabel} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-secondary hover:bg-state-hover hover:text-primary" onClick={() => navigate(-1)}><ChevronLeft size={18} aria-hidden="true"/></button>
@@ -1193,7 +1228,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
       onHistory={canPerformAction(store.currentUser, 'escala', 'history') ? id => setHistoryTarget({ shiftId: id }) : undefined}
     />}
     </div>
-    <details className="rounded-lg border border-border bg-card-bg px-4 py-3 text-sm"><summary className="cursor-pointer font-medium text-text-secondary">Filtros avançados{filtersActive ? ' · ativos' : ''}</summary><div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3"><label className="nv-label">Modalidade de contratação<SingleSelect className="nv-input" value={employment} onChange={event => setEmployment(event.target.value as EmploymentType | '')}><option value="">Todos</option>{Object.entries(employmentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SingleSelect></label><label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => { setSpecialty(event.target.value); setDoctorId(''); }}><option value="">Todas</option>{[...new Set([...sectors.flatMap(item => item.specialties), ...doctors.map(item => item.specialty)])].filter(Boolean).sort().map(item => <option key={item} value={item}>{item}</option>)}</SingleSelect></label><label className="nv-label">Médico<SingleSelect className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}><option value="">Todos</option>{visibleDoctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label><label className="nv-label">Turno<SingleSelect className="nv-input" value={periodKind} onChange={event => setPeriodKind(event.target.value as CoveragePeriodKind | '')}><option value="">Todos</option><option value="day">Diurno</option><option value="night">Noturno</option></SingleSelect></label><label className="nv-label">Documentação<SingleSelect className="nv-input" value={documentFilter} onChange={event => setDocumentFilter(event.target.value as 'all' | 'regular' | 'pending')}><option value="all">Todas</option><option value="regular">Regular</option><option value="pending">Pendente</option></SingleSelect></label>
+    <details className="rounded-lg border border-border bg-card-bg px-4 py-3 text-sm"><summary className="cursor-pointer font-medium text-text-secondary">Filtros avançados{filtersActive ? ' · ativos' : ''}</summary><div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-3"><label className="nv-label">Especialidade<SingleSelect className="nv-input" value={specialty} onChange={event => { setSpecialty(event.target.value); setDoctorId(''); }}><option value="">Todas</option>{[...new Set([...sectors.flatMap(item => item.specialties), ...doctors.map(item => item.specialty)])].filter(Boolean).sort().map(item => <option key={item} value={item}>{item}</option>)}</SingleSelect></label><label className="nv-label">Médico<SingleSelect className="nv-input" value={doctorId} onChange={event => setDoctorId(event.target.value)}><option value="">Todos</option>{visibleDoctors.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label><label className="nv-label">Turno<SingleSelect className="nv-input" value={periodKind} onChange={event => setPeriodKind(event.target.value as CoveragePeriodKind | '')}><option value="">Todos</option><option value="day">Diurno</option><option value="night">Noturno</option></SingleSelect></label><label className="nv-label">Documentação<SingleSelect className="nv-input" value={documentFilter} onChange={event => setDocumentFilter(event.target.value as 'all' | 'regular' | 'pending')}><option value="all">Todas</option><option value="regular">Regular</option><option value="pending">Pendente</option></SingleSelect></label>
       <label className="nv-label">Situação do plantão<SingleSelect className="nv-input" value={statusFilter} onChange={event => {
       const value = event.target.value as typeof statusFilter;
       setStatusFilter(value);

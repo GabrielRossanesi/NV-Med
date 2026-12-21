@@ -495,6 +495,52 @@ function renderPage(query = '') {
   return renderToStaticMarkup(createElement(SchedulePage));
 }
 
+test('employment tabs share the calendar and use the shift or vacancy contract, including untyped entries only in Geral', () => {
+  const query = `unitId=unit&sectorId=sector&date=${day}`;
+  const contracts = ['clt', 'concursado', 'pj'];
+  const periods = [
+    { kind: 'day', startTime: '06:00', endTime: '17:00', requiredDoctors: 5 },
+    { kind: 'night', startTime: '17:00', endTime: '06:00', requiredDoctors: 4 },
+  ];
+  const roster = contracts.flatMap((employmentType, index) => periods.map(({ kind, startTime, endTime }) =>
+    ({ ...assigned[index], id: `${employmentType}-${kind}`, employmentType, startTime, endTime })));
+  const vacancy = { ...base, id: 'vacancy', doctorId: undefined, status: 'open', employmentType: 'clt' };
+  const shifts = [...roster, { ...base, id: 'untyped' }, vacancy, { ...vacancy, id: 'v2', employmentType: undefined }];
+  const sectors = [{ ...sector, coveragePeriods: periods }];
+  const original = { shifts: pageStore.shifts, sectors: pageStore.sectors };
+  Object.assign(pageStore, { shifts, sectors });
+  try {
+    for (const employment of ['', ...contracts]) {
+      const url = query + (employment ? '&contratacao=' + employment : '');
+      for (const view of ['day', 'week', 'month', 'list']) {
+        const html = renderPage(url + '&view=' + view);
+        assert.equal(count(html, 'role="tab"'), 4);
+        assert.match(html, new RegExp(`id="employment-${employment || 'general'}"[^>]+aria-selected="true"`));
+        assert.ok(html.includes(`data-schedule-employment="${employment || 'general'}"`));
+        assert.doesNotMatch(html, /Modalidade de contratação/);
+        assert.equal(count(html, 'data-schedule-tone="day"'), employment ? 1 : 4);
+        assert.equal(count(html, 'data-schedule-tone="night"'), employment ? 1 : 3);
+        assert.equal(count(html, 'data-schedule-tone="unpublished"'), !employment ? 2 : employment === 'clt' ? 1 : 0);
+        if (employment) assert.doesNotMatch(html, /Posto previsto por criar/);
+      }
+      for (const mobile of [false, true]) {
+        const html = table({ shifts, sectors, employment, mobile, view: 'week' });
+        assert.equal(count(html, 'data-schedule-tone="available"'), !employment ? 2 : employment === 'clt' ? 1 : 0);
+        for (const [index, contract] of contracts.entries()) {
+          assert.equal(count(html, doctors[index].name), employment ? Number(employment === contract) * 2 : index ? 2 : 3);
+        }
+      }
+    }
+    const master = renderPage(query + '&contratacao=pj&mode=master');
+    assert.doesNotMatch(master, /Vínculo do plantão|data-schedule-employment/);
+    const empty = renderPage(query + '&contratacao=clt&view=day&specialty=Ortopedia');
+    assert.match(empty, /id="employment-clt"[^>]+aria-selected="true"/);
+    assert.match(empty, /Nenhum plantão ou vaga corresponde/);
+  } finally {
+    Object.assign(pageStore, original);
+  }
+});
+
 test('schedule page initially renders only scope selection, without a calendar or administrative controls', () => {
   const html = renderPage();
   assert.ok(html.includes('Selecione a unidade e pelo menos um setor para visualizar a escala.'));

@@ -1,3 +1,29 @@
+/* Geral herda o verde do tema. Vagas e indicadores mantêm suas cores de estado. */
+[data-schedule-employment="clt"] {
+  --schedule-day-bg: #EEE5FF;
+  --schedule-day-text: #502D80;
+  --schedule-night-bg: #56328A;
+  --schedule-night-text: #FAF6FF;
+}
+[data-schedule-employment="concursado"] {
+  --schedule-day-bg: #FFEDBE;
+  --schedule-day-text: #774507;
+  --schedule-night-bg: #8C5007;
+  --schedule-night-text: #FFFAEB;
+}
+[data-schedule-employment="pj"] {
+  --schedule-day-bg: #DEEDFF;
+  --schedule-day-text: #1B4682;
+  --schedule-night-bg: #1D498D;
+  --schedule-night-text: #F4F9FF;
+}
+.dark [data-schedule-employment="clt"] { --schedule-day-bg: #DBC6FA; }
+.dark [data-schedule-employment="concursado"] { --schedule-day-bg: #F6D38C; }
+.dark [data-schedule-employment="pj"] { --schedule-day-bg: #B8D9FB; }
+[data-schedule-employment] .nv-schedule-entry:is([data-schedule-tone="day"], [data-schedule-tone="night"]) {
+  --schedule-entry-border: color-mix(in srgb, currentColor 45%, transparent);
+}
+
 .nv-grid-table th {
   background: color-mix(in srgb, var(--card-bg), var(--surface-muted) 48%);
   color: var(--text-secondary);

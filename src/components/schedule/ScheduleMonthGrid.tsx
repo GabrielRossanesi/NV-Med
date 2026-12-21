@@ -49,7 +49,11 @@ export default function ScheduleMonthGrid({ days, offset, selectedDate, today, o
   const headings = mode === 'month' ? weekdays : days.map(item => weekdays[new Date(`${item.day}T12:00:00`).getDay()]);
   const periodLabel = mode === 'month' ? 'mensal' : mode === 'week' ? 'semanal' : 'diário';
   return <div ref={results} className="min-w-0">
-    {filtered && <p className="border-b border-border px-4 py-2 text-xs text-text-secondary">{vacanciesOnly ? 'Somente vagas disponíveis para cobertura.' : 'Somente plantões que correspondem aos filtros.'} Consulte a cobertura total nos detalhes do dia.</p>}
+    {filtered && <p role="status" className="border-b border-border px-4 py-2 text-xs text-text-secondary">
+      {days.every(item => !item.entries.length)
+        ? 'Nenhum plantão ou vaga corresponde aos filtros neste período. Confira a data ou os filtros.'
+        : 'Consulte a cobertura total nos detalhes do dia.'}
+    </p>}
     <div tabIndex={0} role="region" aria-label={`Calendário ${periodLabel} com médicos e vagas`}
       className={`relative min-w-0 scroll-pt-12 overflow-auto rounded-b-2xl focus-visible:outline-2 focus-visible:outline-primary ${mobile || mode === 'month' ? '' : 'max-h-[75vh]'}`}>
       {compact && <div role="group" aria-label="Selecionar dia" className="grid grid-cols-7 gap-0.5 border-b border-border p-1.5">

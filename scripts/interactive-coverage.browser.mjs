@@ -102,7 +102,7 @@ const server = http.createServer(async (request, response) => {
       unit:unit.name,doctor:doctors[0].name,reason:'Revisão sintética',zone:'America/Manaus',
     }]);
     if (calendarOnly && name === 'nv_attendance_report') return send({total:0,counts:{},rows:[]});
-    if (calendarOnly && ['nv_master_overview_scoped','nv_master_overview'].includes(name)) {
+    if ((calendarOnly || gridOnly) && ['nv_master_overview_scoped','nv_master_overview'].includes(name)) {
       return send({rules:[],occurrences:[],audit:[],absences:[],cron_enabled:true});
     }
     if (selectionOnly && name === 'nv_report_filtered_shifts') return send({rows:[],finance:false,attendance:false});
@@ -348,6 +348,98 @@ try {
       await setDark(true);
       checks.push('Navegação, agenda e ficha em ' + width + ' px com movimento reduzido');
     }
+    const contracts = ['clt', 'concursado', 'pj'];
+    const labels = ['Geral', 'CLT', 'Prefeitura', 'PJ'];
+    const tab = name => page.getByRole('tab', {name, exact:true});
+    const panel = page.getByRole('tabpanel', {name:/^(Geral|CLT|Prefeitura|PJ)$/});
+    const tone = value => panel.locator(`[data-schedule-tone="${value}"]`);
+    sector.coverage_periods = [
+      {kind:'day',startTime:'06:00',endTime:'17:00',requiredDoctors:5},
+      {kind:'night',startTime:'17:00',endTime:'06:00',requiredDoctors:4},
+    ];
+    seed([
+      ...contracts.flatMap((employment_type, i) => [
+        part('day-' + i,'06:00','17:00',doctors[i].id,{employment_type,status:'confirmed'}),
+        part('night-' + i,'17:00','06:00',doctors[i].id,{employment_type}),
+      ]),
+      part('untyped','06:00','17:00','ana',{employment_type:null}),
+      part('open-planned','17:00','06:00',null,{employment_type:'clt'}),
+      part('open-untyped','06:00','17:00',null,{employment_type:null}),
+    ],plan,'unused',false);
+    await page.goto(location.replace('view=list','view=day'));
+    await tone('available').nth(1).waitFor();
+    assert.equal(await tab('Geral').getAttribute('aria-selected'),'true');
+    const period = page.getByRole('group',{name:'Navegação por período'}).locator('[aria-live=polite]');
+    const dateLabel = await period.innerText();
+    const scope = page.getByRole('region',{name:'Seleção da escala'});
+    const selection = await scope.innerText();
+    function luminance(rgb) {
+      const [r,g,b] = rgb.match(/\d+/g).map(channel => Number(channel)/255)
+        .map(v => v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4);
+      return 0.2126*r + 0.7152*g + 0.0722*b;
+    }
+    for (const width of [1440,390,360]) {
+      await page.setViewportSize({width,height:900});
+      for (const dark of [false,true]) {
+        await setDark(dark);
+        const colors = new Set();
+        for (const [index,label] of labels.entries()) {
+          await tab(label).click();
+          assert.equal(await tab(label).getAttribute('aria-selected'),'true');
+          assert.equal(await period.innerText(),dateLabel);
+          assert.equal(await scope.innerText(),selection);
+          assert.equal(await tone('day').count(),index ? 1 : 4);
+          assert.equal(await tone('night').count(),index ? 1 : 3);
+          assert.equal(await tone('available').count(),[2,1,0,0][index]);
+          if (index < 2) {
+            const red = await tone('available').first().evaluate(el => getComputedStyle(el).color);
+            assert.equal(red,dark ? 'rgb(253, 162, 172)' : 'rgb(171, 57, 76)');
+          }
+          if (index) assert.ok((await tone('night').innerText()).includes(doctors[index-1].name));
+          for (const kind of ['day','night']) {
+            const item = tone(kind).first();
+            assert.ok((await item.innerText()).includes(kind === 'day' ? 'Diurno' : 'Noturno'));
+            const [bg,fg] = await item.evaluate(el => [getComputedStyle(el).backgroundColor,getComputedStyle(el).color]);
+            const [light,deep] = kind === 'day' ? [bg,fg] : [fg,bg];
+            assert.ok((luminance(light)+0.05)/(luminance(deep)+0.05) >= 4.5, label + ' ' + kind);
+            colors.add(bg);
+          }
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          if (width < 768) await tab(label).evaluate(el => el.scrollIntoView({block:'start'}));
+          if (width !== 390) await capture('employment-' + [width,dark?'dark':'light',label].join('-'));
+        }
+        assert.equal(colors.size,8);
+      }
+    }
+    await page.setViewportSize({width:1440,height:1000});
+    await tab('PJ').press('Home');
+    await tab('Geral').press('ArrowRight');
+    assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
+    await switchView('Semana');
+    await tab('Prefeitura').click();
+    await grid.getByText(doctors[1].name).first().waitFor();
+    await switchView('Mês');
+    await tab('PJ').click();
+    await grid.getByText(doctors[2].name).first().waitFor();
+    await page.getByRole('navigation',{name:'Visualização da escala'}).getByRole('button',{name:'Plantões'}).click();
+    await tab('CLT').click();
+    assert.equal(await tone('night').count(),1);
+    await capture('employment-list');
+    await page.getByText('Filtros avançados',{exact:true}).click();
+    await page.getByRole('combobox',{name:'Médico',exact:true}).selectOption('ana');
+    await tab('PJ').click();
+    await panel.getByText(/Nenhum plantão ou vaga corresponde/).waitFor();
+    await tab('CLT').click();
+    assert.equal(await tone('day').count(),1);
+    assert.equal(await tone('available').count(),0);
+    await page.getByRole('button',{name:'Escala Master',exact:true}).click();
+    await page.getByRole('heading',{name:'Rotina dos médicos fixos'}).waitFor();
+    assert.equal(await page.locator('[data-schedule-employment]').count(),0);
+    assert.equal(await page.getByRole('tablist',{name:'Vínculo do plantão'}).count(),0);
+    await page.getByRole('button',{name:'Escala Geral',exact:true}).click();
+    await page.getByRole('button',{name:/Edição bloqueada/}).waitFor();
+    assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
+    checks.push('Vínculo do plantão, vagas, cores, filtros, teclado e isolamento da Master');
     assert.equal(writes.length,0);
   } else if (calendarOnly) {
     await page.goto(pageUrl+'/relatorios/plantoes');
