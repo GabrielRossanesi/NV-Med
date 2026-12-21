@@ -111,30 +111,39 @@ const displayMoney = (amount?: number | null) => amount == null ? '—' : format
 const displayDate = (date?: string) => date ? date.split('-').reverse().join('/') : '—';
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
-export function ShiftFinancialDetails({ shift, showAgreement = true }: { shift: Shift; showAgreement?: boolean }) {
+export function ShiftFinancialDetails({ shift, showAgreement = true, record = false }: { shift: Shift; record?: boolean; showAgreement?: boolean }) {
   const agreement = shift.paymentAgreement;
   const paid = shift.paymentStatus === 'paid';
   const minutes = agreement?.duration_minutes ?? allocationMinutes(shift);
   const standard = agreement?.standard_amount_cents ?? agreement?.rate?.amount_cents;
   const reviewDuration = agreement?.rate?.duration_minutes != null && minutes != null && agreement.rate.duration_minutes !== minutes;
+  const rate = agreement?.hourly_rate_cents ?? agreement?.rate?.hourly_cents;
+  const equivalent = minutes && shift.paymentAmount != null ? Math.round(shift.paymentAmount * 6000 / minutes) : null;
+  const state = financeState(shift, saoPauloDate());
   const details = [
     ...(showAgreement ? [
       ...(minutes != null ? [['Duração', formatShiftDuration(minutes)]] : []),
-      ...(agreement?.hourly_rate_cents != null ? [['Valor hora', `${formatShiftMoney(agreement.hourly_rate_cents)}/h`]] : []),
+      ...(rate != null ? [[record ? 'Valor por hora' : 'Valor hora', `${formatShiftMoney(rate)}/h`]]
+        : record && equivalent != null ? [['Valor por hora equivalente', `${formatShiftMoney(equivalent)}/h`]]
+        : record ? [['Valor por hora', 'Não informado']] : []),
       ['Valor padrão', standard == null ? 'Valor padrão não configurado' : formatShiftMoney(standard)],
-      ['Valor final previsto', shift.paymentAmount == null ? 'Indefinido' : displayMoney(shift.paymentAmount)],
-      ['Modalidade', paymentFrequencyLabels[shift.paymentFrequency || 'on_delivery']],
+      [record ? 'Valor do repasse' : 'Valor final previsto', shift.paymentAmount == null ? 'Indefinido' : displayMoney(shift.paymentAmount)],
+      ['Modalidade', shift.paymentFrequency ? paymentFrequencyLabels[shift.paymentFrequency] : 'Não informada'],
     ] : []),
     ...(showAgreement || shift.paymentDueDate ? [[showAgreement ? 'Vencimento' : 'Vencimento registrado', displayDate(shift.doctorId ? shift.paymentDueDate : undefined)]] : []),
-    ['Situação do pagamento', !shift.doctorId && shift.status !== 'cancelled' ? financeStateLabels.unassigned : financeStateLabels[financeState(shift, saoPauloDate())]],
-    ['Saldo pendente', shift.doctorId && shift.paymentAmount != null ? displayMoney(paymentBalance(shift)) : '—'],
-    ...(showAgreement || paid ? [['Valor efetivamente pago', paid ? displayMoney(shift.settlement?.paid ?? shift.paidAmount ?? shift.paymentAmount) : '—']] : []),
+    ['Situação do pagamento', !shift.doctorId && shift.status !== 'cancelled' ? financeStateLabels.unassigned
+      : record && shift.settlement?.review ? 'Revisar histórico' : financeStateLabels[state]],
+    [record ? 'Valor devido ao médico' : 'Saldo pendente', shift.doctorId && shift.paymentAmount != null ? displayMoney(paymentBalance(shift)) : '—'],
+    ...(showAgreement || paid ? [['Valor efetivamente pago', record && shift.settlement ? displayMoney(shift.settlement.paid) : paid ? displayMoney(shift.paidAmount ?? shift.paymentAmount) : '—']] : []),
     ...(showAgreement || shift.paidAt ? [['Data do pagamento', shift.paidAt ? displayDate(saoPauloDate(new Date(shift.paidAt))) : '—']] : []),
     ...(agreement ? [['Acordo definido em', dateTime.format(new Date(agreement.changed_at))]] : []),
   ];
   return <section className="space-y-3" aria-label="Dados financeiros registrados">
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
-      {details.map(([label, value]) => <div className="min-w-0" key={label}><dt className="text-text-muted">{label}</dt><dd className="mt-1 wrap-anywhere font-medium text-text-primary">{value}</dd></div>)}
+    <dl className={record ? "grid grid-cols-2 gap-4 text-sm tabular-nums sm:grid-cols-3 lg:grid-cols-4" : "grid grid-cols-2 gap-x-4 gap-y-3 text-xs"}>
+      {details.map(([label, value]) => <div className="min-w-0" key={label}><dt className="text-text-muted">{label}</dt><dd className="mt-1 wrap-anywhere font-medium text-text-primary">
+        {record && label === 'Situação do pagamento'
+          ? <span className="nv-payment-state" data-state={shift.settlement?.review ? 'pending' : state}>{value}</span> : value}
+      </dd></div>)}
     </dl>
     {showAgreement && reviewDuration && <p className="text-xs text-warning">Revise a regra de duração registrada para esta alocação.</p>}
     {showAgreement && agreement?.override_reason && <p className="whitespace-pre-wrap text-xs text-text-secondary"><strong>Justificativa do valor diferenciado</strong> · {agreement.override_reason}</p>}
@@ -143,6 +152,9 @@ export function ShiftFinancialDetails({ shift, showAgreement = true }: { shift: 
 }
 
 type PaymentSnapshot = { advance?: string; amount: number; status: string; frequency: PaymentFrequency; agreement?: ShiftPaymentAgreement; reason?: string; note?: string; paid_amount?: number | null };
+function snapshotStatus(snapshot: PaymentSnapshot) {
+  return snapshot.status !== 'paid' ? 'Pendente' : (snapshot.paid_amount ?? snapshot.amount) < snapshot.amount ? 'Parcialmente pago' : 'Pago';
+}
 type HistoryItem = { id: number; actor_name: string | null; changed_at: string; previous: PaymentSnapshot | null; next: PaymentSnapshot };
 
 export function ShiftPaymentHistory({ shiftId }: { shiftId: string }) {
@@ -171,8 +183,9 @@ export function ShiftPaymentHistory({ shiftId }: { shiftId: string }) {
       {entries?.map(entry => <li key={entry.id} className="space-y-1 px-3 py-2 text-xs">
         <p className="font-semibold">{entry.next.agreement?.kind === 'paid_adjustment' && entry.next.agreement.changed_at !== entry.previous?.agreement?.changed_at ? 'Ajuste administrativo · ' : ''}{entry.actor_name || 'Conta indisponível'} · {dateTime.format(new Date(entry.changed_at))}</p>
         {entry.next.advance && <p>Antecipação autorizada</p>}
-        <p className="text-text-secondary">{displayMoney(entry.previous?.amount)} → {displayMoney(entry.next.amount)} · {paymentFrequencyLabels[entry.next.frequency]} · {entry.next.status === 'paid' ? (entry.next.paid_amount ?? 0) < entry.next.amount ? 'Parcialmente pago' : 'Pago' : 'Pendente'}</p>
-        {entry.next.paid_amount != null && <p className="text-text-muted">Valor efetivamente pago · {displayMoney(entry.next.paid_amount)}</p>}
+        <p className="text-text-secondary">Repasse · {displayMoney(entry.previous?.amount)} → {displayMoney(entry.next.amount)} · {paymentFrequencyLabels[entry.next.frequency]}</p>
+        <p>{entry.previous && <>{snapshotStatus(entry.previous)} → </>}{snapshotStatus(entry.next)}</p>
+        {(entry.next.paid_amount != null || entry.previous?.paid_amount != null) && <p className="text-text-secondary">Valor efetivamente pago · {displayMoney(entry.previous?.paid_amount ?? 0)} → {displayMoney(entry.next.paid_amount ?? 0)}</p>}
         <p className="whitespace-pre-wrap text-text-muted">{entry.next.agreement?.changed_at !== entry.previous?.agreement?.changed_at ? entry.next.agreement?.reason || entry.next.agreement?.override_reason : entry.next.reason || entry.next.note}</p>
       </li>)}
     </ol>}

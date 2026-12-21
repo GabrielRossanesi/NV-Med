@@ -7,18 +7,22 @@ export async function runAttendanceChecks({ page,context,pageUrl,org,unit,day,lo
   const reads = name => fixture.calls.filter(call=>call===name).length;
   await page.goto(location);
   await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
-  const dialog=page.getByRole('dialog',{name:'Ficha do plantão',exact:true});
+  const dialog=page.locator('dialog[open]');
   assert.equal(reads('nv_attendance_post'),0);
   await page.getByRole('button',{name:/Edição bloqueada/}).click();
   await page.getByRole('button',{name:'Confirmar desbloqueio',exact:true}).click();
   await page.getByRole('button',{name:'Ver ficha',exact:true}).nth(1).click();
   await dialog.waitFor();
+  await dialog.getByRole('tab',{name:'Visão geral'}).waitFor();
   const contact=dialog.getByRole('link',{name:'Enviar WhatsApp',exact:true});
   await contact.waitFor();
   assert.equal(await contact.getAttribute('href'),'https://wa.me/5511987654321');
   await context.grantPermissions(['clipboard-read','clipboard-write'],{ origin:pageUrl });
   await dialog.getByRole('button',{name:'Copiar telefone',exact:true}).click();
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'+55 (11) 98765-4321');
+  await dialog.getByRole('button',{name:'Editar plantão',exact:true}).click();
+  const toggle=dialog.getByRole('button',{name:'Cobertura',exact:true});
+  if(await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
   const coverage=dialog.getByRole('region',{name:'Cobertura do posto',exact:true});
   const doctor=dialog.getByRole('combobox',{name:/^Médico/});
   await coverage.getByRole('button',{name:/Ana Ribeiro, 10:00–19:00/}).click();
@@ -32,20 +36,22 @@ export async function runAttendanceChecks({ page,context,pageUrl,org,unit,day,lo
   assert.equal(await side.getByText(/15 m da unidade/).isVisible(),true);
   await side.getByRole('button',{name:'Check-in',exact:true}).click();
   await side.getByRole('status').filter({hasText:'precisão de 12 m'}).waitFor();
-  assert.equal(await clock.inputValue(),'11:00');
+  assert.equal(await dialog.count(),1);
   await page.getByText('Telefone copiado.',{exact:true}).waitFor({state:'hidden'});
   await capture('01-ficha-presenca');
-  await dialog.getByRole('button',{name:'Cobertura',exact:true}).click();
+  await dialog.getByRole('button',{name:'Voltar',exact:true}).click();
+  assert.equal(await clock.inputValue(),'11:00');
+  assert.equal(reads('nv_attendance_post'),1);
   await coverage.getByRole('button',{name:/Bruno Reis, 07:00–10:00/}).click();
   assert.equal(await doctor.inputValue(),'bruno');
-  await dialog.getByText('Telefone de contato não cadastrado.',{exact:true}).waitFor();
+  await dialog.locator('#shift-entry-form').getByText('Telefone de contato não cadastrado.',{exact:true}).waitFor();
   assert.equal(await contact.count(),0);
   await dialog.getByRole('button',{name:'Check-in / Check-out',exact:true}).click();
   await side.getByText('Nenhum registro de presença para este trecho.',{exact:true}).waitFor();
-  await side.getByText('Presença no posto',{exact:true}).click();
+
   await side.getByRole('button',{name:/Ana Ribeiro/}).click();
   await side.getByText('Presença completa',{exact:true}).waitFor();
-  assert.equal(reads('nv_attendance_post'),1);
+  assert.equal(reads('nv_attendance_post'),2);
   assert.equal(externalReads,0);
   for (const viewport of [390,360]) {
     await page.setViewportSize({width:viewport,height:844});
@@ -55,8 +61,11 @@ export async function runAttendanceChecks({ page,context,pageUrl,org,unit,day,lo
     const geometry=await dialog.evaluate(el=>({ scroll:el.scrollWidth,visible:el.clientWidth }));
     assert.ok(geometry.scroll<=geometry.visible+1,`largura da ficha em ${viewport}px: ${JSON.stringify(geometry)}`);
   }
+  await dialog.getByRole('button',{name:'Voltar',exact:true}).click();
   await dialog.getByRole('button',{name:'Cancelar',exact:true}).click();
   await page.getByRole('button',{name:'Descartar e bloquear',exact:true}).click();
+  await dialog.getByRole('button',{name:'Fechar detalhes',exact:true}).click();
+  await dialog.waitFor({state:'detached'});
   checks.push('Ficha titular por segmento, mapa sem requisições externas, WhatsApp válido/vazio, cópia, rascunho preservado e painel mobile.');
   await page.setViewportSize({width:1440,height:1000});
 

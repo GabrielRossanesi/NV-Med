@@ -23,7 +23,7 @@ export default function AttendanceMap({ centers, pins = [], onMove, streetMap = 
   const [zoomChange, setZoomChange] = useState(0);
   const [tilesVisible, setTilesVisible] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const origin = centers[0];
+  const origin = centers[0] ?? pins[0];
   if (!origin) return null;
   const metersPerDegree = earthCircumference / 360;
   const lonFactor = Math.max(.01, Math.cos(radians(origin.latitude)));
@@ -89,7 +89,7 @@ export default function AttendanceMap({ centers, pins = [], onMove, streetMap = 
         className="absolute bottom-0 right-0 bg-surface px-2 text-xs text-text-secondary underline">© OpenStreetMap</a>}
     </div>
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span className="font-medium text-accent">■ Unidade e perímetro</span>
+      {centers.length > 0 && <span className="font-medium text-accent">■ Unidade e perímetro</span>}
       {pins.map((pin, index) => <button key={index} type="button" aria-pressed={index === selected} onClick={() => setSelected(index)}
         className="inline-flex min-h-10 items-center gap-1.5 font-semibold text-primary hover:underline">
         <span aria-hidden="true" className={`size-2 rounded-full ${pin.kind === 'in' ? 'bg-green-600' : 'bg-amber-500'}`}/>{pin.label}</button>)}

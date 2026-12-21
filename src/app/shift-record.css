@@ -3,8 +3,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: .75rem;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 1rem;
 }
 .nv-record-meta {
   grid-column: 1 / -1;
@@ -36,7 +34,7 @@
   gap: 1rem;
   grid-template-columns: minmax(0,1fr);
 }
-.nv-record-meter, .nv-record-doctor, .nv-record-sections {
+.nv-record-meter, .nv-record-doctor {
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 1rem;
@@ -102,14 +100,7 @@
   color: var(--clinician);
   background: color-mix(in srgb, currentColor 13%, var(--card-bg));
 }
-.nv-record-payment {
-  padding: .75rem;
-  border-radius: .75rem;
-  background: color-mix(in srgb, var(--surface-muted) 58%, var(--card-bg));
-}
-.nv-record-payment > p { margin-top: .25rem; line-height: 1.55; }
-.nv-record-payment > div:not(:first-child):not(:empty) { margin-top: .625rem; }
-.nv-record-payment > div > button { padding-inline: .75rem; font-size: .8125rem; }
+.nv-record-payment { color: var(--text-secondary); }
 .nv-record-actions {
   border-top: 1px solid var(--border);
   display: grid;
@@ -133,42 +124,29 @@
 .nv-record-actions button:not(.text-danger) { color: var(--primary); }
 .nv-record-actions button:only-child { grid-column: 1 / -1; }
 .nv-record-actions button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
-.nv-record-actions svg, .nv-record-sections summary svg { flex-shrink: 0; }
-.nv-record-sections > details + details { border-top: 1px solid var(--border); }
-.nv-record-sections .nv-disclosure > summary {
-  border-radius: .875rem;
-  font-size: .875rem;
-  min-height: 3.25rem;
-  padding: .75rem 1rem;
-  color: var(--text-secondary);
-}
-.nv-record-sections .nv-disclosure[open] > summary {
-  background: var(--state-hover);
-  border-radius: .875rem .875rem 0 0;
-  color: var(--primary);
-}
-.nv-record-sections summary svg:first-child { color: var(--primary); }
-.nv-record-sections summary svg:last-child { transition: rotate var(--nv-control) var(--nv-ease); }
-.nv-record-sections > details > div { overflow-wrap: anywhere; }
+.nv-record-actions svg { flex-shrink: 0; }
 @media (min-width: 40rem) {
   .nv-record-heading { grid-template-columns: auto minmax(0,1fr) auto; }
   .nv-record-meta { grid-column: 2 / -1; }
 }
 @media (min-width: 64rem) {
-  .nv-record-layout { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); column-gap: 1.5rem; grid-template-rows: auto 1fr; }
-  .nv-record-roster { grid-column: 2; grid-row: 1 / 3; }
-  .nv-record-sections { grid-column: 1; }
-  .nv-record-layout[data-single=true]:not(:has(.nv-record-payment)) {
-    & .nv-record-roster { grid-row: 1; }
-    & .nv-record-sections {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-    }
-    & .nv-record-sections > details:nth-child(2) { border-top: 0; }
-    & .nv-record-sections > details:nth-child(even) { border-inline-start: 1px solid var(--border); }
+  .nv-record-meter {
+    grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr);
+    column-gap: 2rem;
+    row-gap: .625rem;
   }
+  .nv-record-meter > div:last-child { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+  .nv-record-roster ul:has(article) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; }
+  .nv-record-roster ul:has(article) > li { margin: 0; }
+  .nv-record-roster li:has(> [data-coverage-key]),
+  [data-single-doctor=true] .nv-record-roster li { grid-column: 1 / -1; }
+  [data-single-doctor=true] .nv-record-doctor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: .625rem 1.5rem;
+  }
+  .nv-record-doctor > :not(.nv-record-actions) { grid-column: 1; }
+  [data-single-doctor=true] .nv-record-actions { grid-column: 2; grid-row: 1 / span 4; border: 0; margin: 0; padding: 0; }
 }
 @media (max-width: 39.999rem) {
   .nv-record-heading { gap: .625rem; }
@@ -178,6 +156,62 @@
   .nv-record-meter dd { font-size: 1rem; }
   .nv-record-meta { gap: .5rem; font-size: .75rem; }
   .nv-record-actions button { padding-inline: 0; font-size: .75rem; gap: .375rem; }
-  .nv-record-payment > div > button { flex: 1 1 auto; }
-  .nv-record-sections .nv-disclosure > summary { padding-inline: .75rem; }
 }
+
+/* Each step replaces the visible panel, keeping drafts in the same native dialog. */
+.nv-dialog-root:has(+ .nv-dialog-steps:not(:empty)),
+.nv-dialog-step:not(:last-child) { display: none; }
+.nv-dialog-step, .nv-record-page { animation: nv-record-enter 160ms ease-out; }
+@keyframes nv-record-enter { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) {
+  .nv-dialog-step, .nv-record-page { animation: none; }
+}
+.nv-dialog-root button:enabled, .nv-dialog-step button:enabled { cursor: pointer; }
+.nv-record-tools, .nv-record-tabs { display: flex; gap: .25rem; }
+.nv-record-tools button, .nv-record-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  gap: .5rem;
+  padding-inline: .875rem;
+  border-radius: .625rem;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text-secondary);
+  transition: color var(--nv-control), background-color var(--nv-control);
+}
+.nv-record-tools button:hover, .nv-record-tabs button:hover { background: var(--state-hover); }
+.nv-record-tabs {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: .5rem;
+}
+.nv-record-tabs button[aria-selected=true] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.nv-record-page { min-width: 0; overflow-wrap: anywhere; }
+.nv-record-page:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.nv-record-page [aria-label="Dados financeiros registrados"] dt { font-size: .75rem; }
+.nv-record-page [aria-label="Dados financeiros registrados"] dd { font-weight: 600; }
+@media (max-width: 39.999rem) {
+  .nv-record-tabs button, .nv-record-tools button { font-size: .75rem; padding-inline: .375rem; gap: .375rem; }
+  .nv-record-tabs button { flex: 1 1 auto; }
+  .nv-record-tabs svg { display: none; }
+  .nv-record-tools:empty { display: none; }
+  .nv-record-tools { flex-wrap: wrap; }
+  .nv-record-tools button { min-height: 2.75rem; }
+}
+
+.nv-payment-state {
+  display: inline-block;
+  color: var(--warning);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  padding: .25rem .5rem;
+  border-radius: .5rem;
+  font-size: .75rem;
+}
+.nv-payment-state[data-state=paid] { color: var(--success); }
+.nv-payment-state[data-state=overdue] { color: var(--danger); }
+.nv-payment-state[data-state=partial] { color: var(--info); }

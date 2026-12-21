@@ -3,12 +3,14 @@ BEGIN;
 INSERT INTO auth.users(id,email) VALUES
  ('66000000-0000-4000-8000-000000000001','settle-admin@example.invalid'),
  ('66000000-0000-4000-8000-000000000002','settle-doctor@example.invalid'),
+ ('66000000-0000-4000-8000-000000000004','settle-scheduler@example.invalid'),
  ('66000000-0000-4000-8000-000000000003','settle-other@example.invalid');
 INSERT INTO public.organizations(id,name,settings) VALUES
  ('settle-org','Empresa sintética','{"specialties":["Cirurgia"]}'),
  ('settle-other','Outra empresa','{"specialties":["Cirurgia"]}');
 INSERT INTO public.user_accounts(id,auth_user_id,name,email,type,organization_id,role) VALUES
  ('settle-admin','66000000-0000-4000-8000-000000000001','Direção','settle-admin@example.invalid','tenant_user','settle-org','Diretor'),
+ ('settle-scheduler','66000000-0000-4000-8000-000000000004','Escalista','settle-scheduler@example.invalid','tenant_user','settle-org','Escalista'),
  ('settle-other-user','66000000-0000-4000-8000-000000000003','Outra direção','settle-other@example.invalid','tenant_user','settle-other','Diretor');
 INSERT INTO public.units(id,organization_id,name,type,time_zone)
 VALUES ('settle-unit','settle-org','Hospital','hospital','America/Manaus');
@@ -92,8 +94,18 @@ DO $$ DECLARE info jsonb; pay jsonb; BEGIN
  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  PERFORM public.nv_settle_shifts(jsonb_build_array(pay||jsonb_build_object('id',gen_random_uuid(),'version',info->>'version','amount',500)));
  IF (SELECT settlement->>'state' FROM public.nv_staff_shifts WHERE id='settlement-fixture') IS DISTINCT FROM 'paid' THEN RAISE EXCEPTION 'FAIL paid'; END IF;
+ BEGIN
+  PERFORM public.nv_settle_shifts(jsonb_build_array(jsonb_build_object('target','settlement-fixture',
+    'reverse_id',pay->>'id','id',gen_random_uuid(),'paid_on',current_date-1,'note','   ')));
+  RAISE EXCEPTION 'FAIL reversal without reason';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  PERFORM public.nv_settle_shifts(jsonb_build_array(jsonb_build_object('target','settlement-fixture','reverse_id',pay->>'id','id',gen_random_uuid(),'paid_on',current_date-1,'note','Teste de estorno')));
  IF (SELECT settlement->>'state' FROM public.nv_staff_shifts WHERE id='settlement-fixture') IS DISTINCT FROM 'partial' THEN RAISE EXCEPTION 'FAIL reversal'; END IF;
+ IF NOT EXISTS (SELECT FROM jsonb_array_elements(public.nv_shift_payment_history('settlement-fixture')) h
+   WHERE h->>'actor_id'='66000000-0000-4000-8000-000000000001' AND (h->>'changed_at')::timestamptz IS NOT NULL
+     AND (h#>>'{previous,paid_amount}')::numeric=900 AND (h#>>'{next,paid_amount}')::numeric=500) THEN
+   RAISE EXCEPTION 'FAIL reversal audit trail';
+ END IF;
 END $$;
 DO $$ DECLARE payments jsonb; info jsonb; result jsonb; BEGIN
  IF (SELECT settlement->>'state' FROM public.nv_staff_shifts WHERE id='ended-cash') IS DISTINCT FROM 'pending' THEN
@@ -135,6 +147,25 @@ DO $$ DECLARE actor text; BEGIN
    RAISE EXCEPTION 'FAIL access';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  END LOOP;
+END $$;
+-- An active scheduler can see this shift, but cannot read or change its payments.
+DO $$ BEGIN
+ PERFORM set_config('request.jwt.claims','{"sub":"66000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+ IF NOT EXISTS (SELECT FROM public.nv_staff_shifts WHERE id='settlement-fixture' AND settlement IS NULL
+     AND payment_amount IS NULL AND payment_frequency IS NULL AND payment_status IS NULL AND paid_amount IS NULL)
+   OR public.nv_shift_payment_movements('settlement-fixture')<>'[]' THEN RAISE EXCEPTION 'FAIL finance mask'; END IF;
+ BEGIN
+  PERFORM public.nv_shift_payment_history('settlement-fixture');
+  RAISE EXCEPTION 'FAIL scheduler payment history';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.nv_settle_shifts('[{"target":"settlement-fixture","amount":10,"method":"pix"}]');
+  RAISE EXCEPTION 'FAIL scheduler payment';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM public.nv_settle_shifts('[{"target":"settlement-fixture","reverse_id":"66000000-0000-4000-8000-000000000010"}]');
+  RAISE EXCEPTION 'FAIL scheduler reversal';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 -- The disposable cluster retains one unused approved assignment for the parallel test.
 COMMIT;

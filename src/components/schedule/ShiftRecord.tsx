@@ -1,9 +1,13 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import Dialog from '../Dialog';
+import Link from 'next/link';
+import { ShiftDoctorPhone } from '../DoctorPhoneContact';
+import { ShiftFinancialDetails } from './ShiftFinancialDetails';
 import {
-  AlertTriangle, CalendarDays, ChevronDown, ClipboardList, Clock3, Eye, Hospital, ListChecks,
-  MapPinCheck, Moon, Pencil, Sun, Wallet,
+  AlertTriangle, CalendarDays, ClipboardList, LayoutGrid, Clock3, Eye, Hospital,
+  MapPinCheck, History, Moon, Pencil, Sun, Wallet,
 } from 'lucide-react';
-import type { CoveragePeriodKind, Shift } from '@/types';
+import type { CoveragePeriodKind, Doctor, Shift } from '@/types';
 import { coverageDuration, coverageMinutes, type CoverageSpan } from '@/lib/fractionalCoverage';
 import { getDoctorInitial } from '@/lib/doctorName';
 import { coveragePeriodLabel } from '@/lib/scheduling';
@@ -39,9 +43,9 @@ export function ShiftRecordHeader({ unit, sector, plan, kind, span, canEdit, onE
   </div>;
 }
 
-export function ShiftDoctorCard({ shift, name, span, warning, canSeeFinancial, children }: {
+export function ShiftDoctorCard({ shift, name, span, warning, canSeeFinancial, contact, children }: {
   shift: Shift; name: string; span: CoverageSpan; warning?: { warning: boolean; blocked: boolean };
-  canSeeFinancial: boolean; children: ReactNode;
+  canSeeFinancial: boolean; contact?: boolean; children: ReactNode;
 }) {
   const financial = canSeeFinancial && shift.employmentType === 'pj';
   return <article className="nv-shift-doctor nv-record-doctor">
@@ -58,31 +62,77 @@ export function ShiftDoctorCard({ shift, name, span, warning, canSeeFinancial, c
     {warning?.warning && <p className={`flex items-center gap-1.5 text-xs font-medium ${warning.blocked ? 'text-danger' : 'text-warning'}`}>
       <AlertTriangle size={14} aria-hidden="true"/>Pendência documental
     </p>}
-    {financial && <div className="nv-record-payment">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <strong className="text-base tabular-nums">{shift.paymentAmount == null ? 'Sem valor definido' : formatShiftMoney(Math.round(shift.paymentAmount * 100))}</strong>
-        <PaymentLabel shift={shift}/>
-      </div>
-      <ShiftSettlement shifts={[shift]} doctor={name} history/>
-    </div>}
+    {financial && <div className="nv-record-payment"><PaymentLabel shift={shift}/></div>}
+    {contact && shift.doctorId && <ShiftDoctorPhone organization={shift.organizationId} doctor={shift.doctorId}/>}
     <div className="nv-record-actions">{children}</div>
   </article>;
 }
 
-const sectionIcons = {
-  'Dados operacionais': ClipboardList,
-  'Dados financeiros complementares': Wallet,
-  'Check-in / Check-out': MapPinCheck,
-  'Intervalos e aprovações': ListChecks,
-};
-
-export function ShiftRecordSection({ title, children, open, onToggle }: {
-  title: keyof typeof sectionIcons; children: ReactNode; open?: boolean; onToggle?: (open: boolean) => void;
+export function ShiftWorkspace({ active, origin, onClose, onHistory, onAttendance, children }: {
+  active: boolean; origin?: HTMLButtonElement | null; onClose(): void; onHistory?: () => void;
+  onAttendance?: () => void; children: ReactNode;
 }) {
-  const Icon = sectionIcons[title];
-  return <details className="nv-disclosure" open={open}
-    onToggle={onToggle ? event => onToggle(event.currentTarget.open) : undefined}>
-    <summary><Icon size={17} aria-hidden="true"/>{title}<ChevronDown size={16} aria-hidden="true"/></summary>
-    <div className="space-y-3 px-3 py-3 sm:px-4">{children}</div>
-  </details>;
+  if (!active) return <>{children}</>;
+  return <Dialog flow title="Ficha do plantão" dayOrigin={origin} size="xl" stackHeaderOnMobile onClose={onClose}
+    headerActions={<div className="nv-record-tools">
+      {onAttendance && <button type="button" onClick={onAttendance}><MapPinCheck size={16}/>Check-in / Check-out</button>}
+      {onHistory && <button type="button" onClick={onHistory}><History size={16}/>Histórico</button>}
+    </div>}>
+    {children}
+  </Dialog>;
+}
+
+export function ShiftRecordTabs({ children, financial, operational }: {
+  children: ReactNode; financial?: ReactNode; operational: ReactNode;
+}) {
+  const [tab, select] = useState('overview');
+  const id = useId();
+  const tabs = [
+    { key: 'overview', label: 'Visão geral', Icon: LayoutGrid, content: children },
+    ...(financial ? [{ key: 'finance', label: 'Financeiro', Icon: Wallet, content: financial }] : []),
+    { key: 'operations', label: 'Dados operacionais', Icon: ClipboardList, content: operational },
+  ];
+  const active = tabs.find(item => item.key === tab) || tabs[0];
+  return <>
+    <div className="nv-record-tabs" role="tablist" aria-label="Ficha do plantão">
+      {tabs.map(({ key, label, Icon }, index) => <button type="button" key={key} role="tab"
+        id={id + key} aria-selected={active.key === key} tabIndex={key === active.key ? 0 : -1}
+        aria-controls={id + '-panel'} onClick={() => select(key)} onKeyDown={event => {
+          const last = tabs.length - 1;
+          const next = ({ ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1,
+            Home: 0, End: last } as Record<string, number>)[event.key];
+          if (next == null) return;
+          event.preventDefault();
+          select(tabs[next].key);
+          document.getElementById(id + tabs[next].key)?.focus();
+        }}><Icon size={16} aria-hidden="true"/>{label}</button>)}
+    </div>
+    <div key={active.key} className="nv-record-page" role="tabpanel" tabIndex={0} aria-labelledby={id + active.key} id={id + '-panel'}>
+      {active.content}
+    </div>
+  </>;
+}
+
+export function ShiftRecordFinance({ roster, doctors }: { roster: Shift[]; doctors: Doctor[] }) {
+  const payable = roster.filter(item => item.doctorId && item.employmentType === 'pj' && item.status !== 'cancelled');
+  if (!payable.length) return <p className="py-4 text-sm text-text-secondary">Nenhum trecho com repasse PJ neste plantão.</p>;
+  const total = payable.every(item => item.paymentAmount != null)
+    ? payable.reduce((sum, item) => sum + Math.round(item.paymentAmount! * 100), 0) : null;
+  return <section aria-label="Repasses por trecho">
+    <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2">
+      <h3 className="font-semibold">Total previsto em repasses PJ</h3>
+      <strong className="text-lg tabular-nums">{total == null ? 'Valor a definir' : formatShiftMoney(total)}</strong>
+    </div>
+    <div className="divide-y divide-border">{payable.map(item => {
+      const name = doctors.find(value => value.id === item.doctorId)?.name || 'Médico escalado';
+      return <article key={item.id} className="space-y-4 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="wrap-anywhere font-semibold">{name} <span className="text-sm font-medium text-text-secondary">· {item.startTime}–{item.endTime}</span></h4>
+          <Link className="inline-flex min-h-11 items-center text-xs font-semibold text-primary hover:underline" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: item.id })}>Ver histórico e ajustes</Link>
+        </div>
+        <ShiftFinancialDetails shift={item} record/>
+        <ShiftSettlement shifts={[item]} doctor={name} history record/>
+      </article>;
+    })}</div>
+  </section>;
 }

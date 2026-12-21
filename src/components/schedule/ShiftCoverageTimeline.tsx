@@ -72,7 +72,7 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
   </div>;
 }
 
-export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, renderDoctor, children, restriction, canEdit, canAdd, onSelect, busy }: {
+export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, renderDoctor, restriction, canEdit, canAdd, onSelect, busy }: {
   vacancyContext: VacancyContext;
   result: ReturnType<typeof editCoverageSegment>;
   doctors: Doctor[];
@@ -82,7 +82,6 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
   selectedId?: string;
   onClose?: () => void;
   renderDoctor?: (segment: CoverageDraftSegment) => React.ReactNode;
-  children?: React.ReactNode;
   restriction: (shift?: Shift) => string | undefined;
   canEdit: boolean;
   canAdd: boolean;
@@ -191,13 +190,12 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
     {result ? <fieldset disabled={busy} className="min-w-0 space-y-3">{meter}{entries}</fieldset> : invalid}
   </section>;
 
-  return <section id="shift-roster" className="nv-record-layout" data-single={timeline.length === 1} aria-label="Cobertura do posto">
+  return <section id="shift-roster" className="nv-record-layout" data-single-doctor={timeline.filter(segment => segment.shift?.doctorId).length === 1} aria-label="Cobertura do posto">
     <fieldset disabled={busy} className="nv-record-meter">
       {header}
       {result ? meter : invalid}
     </fieldset>
     {result && <fieldset disabled={busy} className="nv-record-roster min-w-0 space-y-3">{entries}</fieldset>}
-    <div className="nv-record-sections">{children}</div>
   </section>;
 }
 

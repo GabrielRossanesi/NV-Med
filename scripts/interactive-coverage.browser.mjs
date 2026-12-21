@@ -109,13 +109,25 @@ const server = http.createServer(async (request, response) => {
     if (selectionOnly && name === 'nv_report_catalog') return send({
       units:[unit], sectors:[{...sector,unitId:unit.id}], doctors, specialties:['Cirurgia'],
     });
+    if (settlementOnly && name === 'nv_schedule_history') return send({items:[],actors:[],has_more:false});
+    if (settlementOnly && name === 'nv_shift_payment_movements') return send(writes.filter(m=>m.target===args.target));
+    if (settlementOnly && name === 'nv_attendance_post') return send(rows.filter(row=>row.status!=='cancelled').map(row=>({
+      id:row.id,doctor_id:row.doctor_id,doctor:doctors.find(item=>item.id===row.doctor_id)?.name,
+      details:summary(row,row.doctor_id==='ana'?fixtureEvents:[]),
+    })));
     if (settlementOnly && name === 'nv_settle_shifts') {
       const [payment] = args.entries;
-      writes.push(payment);
       const item = rows.find(row => row.id === payment.target);
-      item.paid_amount = payment.amount;
-      item.payment_status = 'paid';
-      item.settlement = {...item.settlement, state:'partial',paid:payment.amount,balance:1200-payment.amount,version:'v2'};
+      const reversing = payment.reverse_id && writes.find(m=>m.id===payment.reverse_id);
+      assert.ok(!reversing || payment.note.trim().length>=3);
+      const amount = reversing ? -reversing.amount : payment.amount;
+      writes.push({...payment,amount,reversal_of:payment.reverse_id});
+      const paid = (item.paid_amount || 0) + amount;
+      item.paid_amount = paid || null;
+      item.paid_at = paid ? payment.paid_on + 'T15:00:00Z' : null;
+      item.payment_status = paid ? 'paid' : 'pending';
+      item.settlement = {...item.settlement, state:paid===item.payment_amount?'paid':paid?'partial':'scheduled',
+        released:paid<item.payment_amount,paid,balance:item.payment_amount-paid,version:'v'+(writes.length+1)};
       return send([item]);
     }
     if (pricingOnly) {
@@ -153,7 +165,7 @@ const server = http.createServer(async (request, response) => {
         return send(null);
       }
     }
-    if (name === 'nv_presence_doctor_phone') return send(attendanceOnly && args.doctor === 'ana' ? '+55 (11) 98765-4321' : null);
+    if (name === 'nv_presence_doctor_phone') return send((attendanceOnly || settlementOnly) && args.doctor === 'ana' ? '+55 (11) 98765-4321' : null);
     if (name === 'nv_eligible_shift_doctors') return send(doctors.filter(x => x.id !== 'ana' || args.candidate.start_time !== excludedClock).map(x => x.id));
     if (name === 'nv_session_ready') return send(true);
     if (name === 'nv_can_action') return send(true);
@@ -293,6 +305,8 @@ try {
     assert.ok(await trigger.evaluate(node => document.activeElement === node));
     await selected.locator('[data-schedule-tone=day]').click();
     await page.getByRole('dialog',{name:/Ficha do plantão/}).getByText(/Ana Ribeiro/).first().waitFor();
+    await page.getByRole('tab',{name:'Visão geral'}).waitFor();
+    await capture('ficha-grade');
     await close();
     await grid.locator('[data-schedule-tone=planned]').first().click();
     await page.getByText(/Cobertura total do dia/).first().waitFor();
@@ -325,6 +339,8 @@ try {
       await snapshot('week-' + width);
       await grid.locator('[data-schedule-tone=day]').click();
       await page.getByRole('dialog',{name:/Ficha do plantão/}).waitFor();
+      await page.getByRole('tab',{name:'Visão geral'}).waitFor();
+      await capture('ficha-grade-'+width);
       await close();
       await switchView('Dia');
       await grid.evaluate(node => node.scrollIntoView({block:'center'}));
@@ -511,28 +527,57 @@ try {
     const roster = page.locator('#shift-roster');
     await roster.getByText('75% coberto').waitFor();
     const doctorCard = roster.getByRole('article').filter({hasText:'Ana Ribeiro'});
-    const details = roster.locator('.nv-record-sections > details');
-    assert.equal(await details.count(),4);
-    assert.equal(await roster.locator('details[open]').count(),0);
+    const dialog = page.locator('dialog[open]');
+    const tab = name=>dialog.getByRole('tab',{name,exact:true});
+    const action = name=>dialog.getByRole('button',{name,exact:true});
+    const oneDialog = async () => {
+      assert.equal(await dialog.count(),1);
+      assert.ok(await dialog.evaluate(el=>[el,...el.querySelectorAll('*')].filter(n=>n.clientWidth && n.scrollWidth>n.clientWidth+1 && getComputedStyle(n).overflowX==='visible').length===0));
+    };
+    assert.equal(await dialog.getByRole('tab').count(),3);
+    assert.equal(await roster.locator('details').count(),0);
+    await oneDialog();
     const lengths = await bar.getByRole('button').evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
     assert.equal(lengths.length,2);
     assert.ok(Math.abs(lengths[1] - 3 * lengths[0]) < 1);
-    const operational = roster.locator('summary').filter({hasText:'Dados operacionais'});
-    await operational.press('Enter');
-    await roster.locator('details[open]').getByText(/Cirurgia/).first().waitFor();
-    await operational.press('Space');
-    const attendance = roster.locator('summary').filter({hasText:'Check-in / Check-out'});
-    await attendance.click();
-    await roster.getByRole('button',{name:'Fechar painel de presença'}).click();
-    await roster.getByRole('button',{name:'Fechar painel de presença'}).waitFor({state:'hidden'});
-    const approval = roster.locator('summary').filter({hasText:'Intervalos e aprovações'});
-    await approval.click();
-    await roster.locator('details[open]').getByText(/10:00–19:00/).waitFor();
-    await approval.click();
-    assert.equal(await roster.locator('details[open]').count(),0);
-    checks.push('Proporção dos trechos e abertura e fechamento das seções pelo teclado');
+    await tab('Visão geral').press('End');
+    await dialog.getByText('Intervalos e aprovações',{exact:true}).waitFor();
+    await dialog.getByText(/10:00–19:00/).last().waitFor();
+    await tab('Dados operacionais').press('Home');
+    assert.equal(await doctorCard.getByRole('link',{name:'Enviar WhatsApp'}).getAttribute('href'),'https://wa.me/5511987654321');
+    await action('Dados do profissional').click();
+    await oneDialog();
+    await action('Voltar').click();
+    await action('Check-in / Check-out').click();
+    await dialog.getByRole('button',{name:'Aproximar mapa'}).click();
+    await action('Regularizar presença').click();
+    await action('Salvar regularização').waitFor();
+    await action('Cancelar').click();
+    await dialog.getByText(/Dentro do perímetro/).first().waitFor();
+    await oneDialog();
+    await capture('presence');
+    await action('Voltar').click();
+    await action('Histórico').click();
+    await action('Consultar histórico financeiro').click();
+    await dialog.getByText('Nenhuma alteração financeira registrada.').waitFor();
+    await oneDialog();
+    await action('Voltar').click();
+    checks.push('Proporção, abas por teclado, profissional, contato, GPS e histórico no mesmo diálogo');
     await capture('desktop');
-    await roster.getByRole('button',{name:'Confirmar pagamento'}).click();
+    await tab('Financeiro').click();
+    await capture('finance');
+    for (const width of [768,390,360]) {
+      await page.setViewportSize({width,height:844});
+      await oneDialog();
+      await capture('finance-'+width);
+      await tab('Dados operacionais').click();
+      await oneDialog();
+      await capture('operations-'+width);
+      await tab('Financeiro').click();
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await action('Marcar como pago').click();
+    await oneDialog();
     const paidOn = page.getByLabel('Data do pagamento',{exact:true});
     const iso = await page.locator('[name=cashDate]').inputValue();
     assert.equal(await paidOn.inputValue(),iso.split('-').reverse().join('/'));
@@ -547,15 +592,27 @@ try {
     await page.locator('[name=cashAmount]').fill('800');
     await page.locator('[name=cashMethod]').selectOption('pix');
     await page.locator('form').getByRole('button',{name:'Confirmar pagamento'}).click();
-    await doctorCard.getByText('Parcialmente pago',{exact:true}).waitFor();
-    const finance = roster.locator('summary').filter({hasText:'Dados financeiros complementares'});
-    await finance.click();
-    await roster.getByLabel('Dados financeiros registrados').getByText('Parcialmente pago',{exact:true}).waitFor();
-    await finance.click();
+    const registered = dialog.getByLabel('Dados financeiros registrados');
+    await registered.getByText('Parcialmente pago',{exact:true}).waitFor();
     assert.equal(writes.length,1);
     assert.equal(writes[0].amount,800);
-    assert.match(await doctorCard.innerText(),/400,00/);
-    checks.push('Visão financeira e baixa parcial atualizada na ficha');
+    assert.match(await registered.innerText(),/400,00/);
+    await tab('Visão geral').click();
+    await doctorCard.getByText('Parcialmente pago',{exact:true}).waitFor();
+    await tab('Financeiro').click();
+    await action('Marcar como pendente').click();
+    await action('Estornar').click();
+    await oneDialog();
+    await action('Confirmar estorno').click();
+    assert.equal(writes.length,1);
+    await dialog.getByLabel('Justificativa',{exact:true}).fill('Correção de teste');
+    await action('Confirmar estorno').click();
+    await registered.getByText('Aguardando pagamento',{exact:true}).waitFor({state:'attached'});
+    if (await action('Voltar').count()) await action('Voltar').click();
+    assert.equal(writes.length,2);
+    assert.equal(writes[1].reverse_id,writes[0].id);
+    await tab('Visão geral').click();
+    checks.push('Pagamento antecipado, baixa parcial, saldo e estorno justificado');
     for (const dark of [false,true]) for (const width of [1440,768,390,360]) {
       await page.setViewportSize({width,height:844});
       await page.evaluate(dark=>document.documentElement.classList.toggle('dark',dark),dark);
@@ -581,10 +638,21 @@ try {
     await roster.getByText('100% coberto').waitFor();
     await page.waitForTimeout(320);
     await capture('two-doctors');
+    await page.setViewportSize({width:1440,height:900});
+    await capture('two-desktop');
+    await page.setViewportSize({width:360,height:844});
+    await action('Check-in / Check-out').click();
+    await dialog.getByRole('button',{name:/Bruno Reis/}).click();
+    await dialog.getByText(/Sem coordenadas registradas/).waitFor();
+    assert.equal(await action('Aproximar mapa').count(),0);
+    await capture('empty-presence');
+    await action('Voltar').click();
+    checks.push('Presença por trecho sem registros, sem coordenadas e sem mapa fictício');
     const second = roster.getByRole('article').filter({hasText:'Bruno Reis'});
     const clt = second.getByText('CLT',{exact:true});
     assert.ok(await clt.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor));
     await second.getByRole('button',{name:'Substituir médico'}).click();
+    await oneDialog();
     await selectDoctor('Médico','clara');
     assert.equal(await form.getByLabel('Fim do médico',{exact:true}).inputValue(),'10:00');
     await commitEditor();
@@ -597,6 +665,112 @@ try {
     assert.equal(await form.getByLabel('Início do intervalo',{exact:true}).inputValue(),'07:00');
     assert.equal(await form.getByLabel('Fim do intervalo',{exact:true}).inputValue(),'10:00');
     checks.push('O trecho de vaga e Adicionar médico abrem o mesmo intervalo');
+    await selectDoctor('Médico','bruno');
+    await action('Cancelar').click();
+    await action('Retomar para salvar').waitFor();
+    await oneDialog();
+    await action('Retomar para salvar').click();
+    assert.equal(await doctorField.inputValue(),'bruno');
+    await action('Cancelar').click();
+    await action('Descartar e bloquear').click();
+    await form.waitFor({state:'detached'});
+    await action('Fechar detalhes').click();
+    await dialog.waitFor({state:'detached'});
+    checks.push('Proteção de rascunho na mesma ficha, retomada e descarte sem salvar');
+
+    await page.setViewportSize({width:1440,height:900});
+    seed([part('split','07:00','19:00','ana')]);
+    await load(); await openRow();
+    await action('Adicionar médico').click();
+    await selectDoctor('Médico do segundo intervalo','bruno');
+    await button('Aplicar divisão').click();
+    await oneDialog();
+    await commitEditor();
+    assert.deepEqual(rows.filter(row=>row.status!=='cancelled').map(row=>[row.start_time,row.end_time,row.doctor_id]),
+      [['07:00','13:00','ana'],['13:00','19:00','bruno']]);
+    await roster.getByText('100% coberto').waitFor();
+    await action('Fechar detalhes').click();
+    await dialog.waitFor({state:'detached'});
+    checks.push('Fracionamento de plantão integral em duas alocações de seis horas');
+
+    seed([part('whole','07:00','19:00','ana',{employment_type:'pj',payment_frequency:'monthly',payment_amount:1500,
+      settlement:{version:'full',state:'scheduled',balance:1500,paid:0,advance:false,released:true}})]);
+    await load(); await openRow();
+    await roster.getByText('100% coberto').waitFor();
+    await action('Editar plantão').click();
+    await form.waitFor();
+    await oneDialog();
+    await capture('edit');
+    await action('Cancelar').click();
+    await tab('Financeiro').click();
+    await registered.getByText('Mensal',{exact:true}).waitFor();
+    await action('Marcar como pago').click();
+    await page.locator('[name=cashMethod]').selectOption('pix');
+    await action('Confirmar pagamento').click();
+    await registered.getByText('Pago',{exact:true}).waitFor();
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].amount,1500);
+    await registered.getByText(writes[0].paid_on.split('-').reverse().join('/'),{exact:true}).waitFor();
+    assert.equal(await action('Marcar como pago').count(),0);
+    await action('Movimentações').click();
+    await action('Estornar').waitFor();
+    await oneDialog();
+    await page.keyboard.press('Escape');
+    await tab('Financeiro').waitFor();
+    await action('Fechar detalhes').click();
+    await dialog.waitFor({state:'detached'});
+    checks.push('Plantão integral, edição, mensal quitado, movimentações e retorno por Escape');
+
+    seed([part('cash','07:00','13:00','ana',{employment_type:'pj',payment_amount:600,
+      settlement:{version:'cash',state:'scheduled',balance:600,paid:0,advance:false,released:true}}),
+      part('month','13:00','19:00','bruno',{employment_type:'pj',payment_amount:900,payment_frequency:'monthly',
+        settlement:{version:'month',state:'pending',balance:900,paid:0,advance:false,released:false,reason:'Aguarda vencimento'}})]);
+    await load(); await openRow();
+    await tab('Financeiro').click();
+    const monthly = dialog.getByRole('article').filter({hasText:'Bruno Reis'});
+    await monthly.getByText('Mensal',{exact:true}).waitFor();
+    assert.equal(await monthly.getByRole('button',{name:'Marcar como pago'}).count(),0);
+    assert.match(await dialog.getByLabel('Repasses por trecho').innerText(),/1.500,00/);
+    await action('Marcar como pago').click();
+    await page.locator('[name=cashMethod]').selectOption('pix');
+    await action('Confirmar pagamento').click();
+    await registered.getByText('Pago',{exact:true}).waitFor();
+    assert.equal(writes[0].target,'cash');
+    assert.equal(writes[0].amount,600);
+    assert.equal(rows.find(row=>row.id==='month').settlement.balance,900);
+    assert.equal(await monthly.getByRole('button',{name:'Marcar como pendente'}).count(),0);
+    await dialog.getByText('Baixa registrada.',{exact:true}).waitFor({state:'hidden'});
+    await capture('split-finance');
+    await action('Fechar detalhes').click();
+    await dialog.waitFor({state:'detached'});
+    checks.push('Pagamento à vista em um trecho mantém o saldo mensal bloqueado do outro médico');
+
+    seed([part('open','07:00','19:00',null,{employment_type:null})]);
+    await load(); await openRow(0,true);
+    await roster.getByText('0% coberto',{exact:true}).waitFor();
+    await action('Check-in / Check-out').click();
+    await dialog.getByText(/Sem médico escalado para registrar presença/).waitFor();
+    await action('Voltar').click();
+    await tab('Financeiro').click();
+    await dialog.getByText(/Nenhum trecho com repasse/).waitFor();
+    await action('Fechar detalhes').click();
+    await dialog.waitFor({state:'detached'});
+    checks.push('Posto inteiramente descoberto e estados vazios');
+
+    staff.role='Escalista';
+    seed([part('restricted','07:00','19:00','ana',{employment_type:'pj',payment_amount:2000,
+      settlement:{version:'x',state:'scheduled',balance:2000,paid:0,released:true}})]);
+    await load(); await openRow();
+    assert.equal(await tab('Financeiro').count(),0);
+    assert.equal(await action('Marcar como pago').count(),0);
+    assert.equal(await action('Movimentações').count(),0);
+    assert.equal(await action('Check-in / Check-out').count(),0);
+    assert.equal(await dialog.getByRole('link',{name:'Enviar WhatsApp'}).count(),0);
+    assert.doesNotMatch(await roster.innerText(),/R\$|Aguardando pagamento|À vista/);
+    await tab('Dados operacionais').click();
+    await oneDialog();
+    await capture('restricted');
+    checks.push('Escalista sem valores, ações financeiras, presença administrativa ou telefone');
 
   } else if (pricingOnly) {
     rateRows[0].duration_minutes = 720;
@@ -896,7 +1070,7 @@ try {
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);
 } catch (error) {
-  if ((gridOnly || selectionOnly || settlementOnly || pricingOnly) && page) {
+  if ((gridOnly || selectionOnly || settlementOnly || pricingOnly || attendanceOnly) && page) {
     await writeFile(path.join(output,'browser-error.txt'),await page.locator('body').ariaSnapshot());
   }
   throw error;

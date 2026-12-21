@@ -3,6 +3,7 @@ import { DateRangePicker } from '@/components/selection/DatePicker';
 import { SingleSelect } from '@/components/selection/Select';
 import { useEffect, useState } from 'react';
 import Dialog from '@/components/Dialog';
+import { ShiftPaymentHistory } from './ShiftFinancialDetails';
 import { scheduleHistory } from '@/services/masterScheduleService';
 import { scheduleAuditLabels, scheduleOriginLabels, type ScheduleAuditEntry, type ScheduleHistoryPage } from '@/lib/scheduleAudit';
 import type { Sector, Shift, Unit } from '@/types';
@@ -52,7 +53,8 @@ export function ScheduleHistoryEvent({ entry, units, sectors }: { entry: Schedul
     </dl></details>
   </li>;
 }
-export default function ScheduleHistory({ organization, unitId, sectorIds, shiftId, units, sectors, shifts, onClose }: {
+export default function ScheduleHistory({ organization, unitId, sectorIds, shiftId, units, sectors, shifts, onClose, intervals, canSeeFinancial, onInterval }: {
+  intervals?: Shift[]; canSeeFinancial?: boolean; onInterval?: (id: string) => void;
   organization: string; unitId: string; sectorIds: string[]; shiftId?: string; units: Unit[]; sectors: Sector[]; shifts: Shift[]; onClose: () => void;
 }) {
   const [unit, setUnit] = useState(unitId);
@@ -78,7 +80,14 @@ export default function ScheduleHistory({ organization, unitId, sectorIds, shift
     finally { setBusy(false); }
   }
   return <Dialog title="Histórico administrativo de escalas" size="lg" onClose={onClose}>
-    <div className="space-y-5"><p className="text-xs text-text-muted">Horários de Brasília. Observações privadas e valores financeiros não são incluídos nesta linha do tempo.</p>
+    <div className="space-y-5">
+      {intervals && intervals.length > 1 && <label className="nv-label">Trecho do plantão
+        <SingleSelect className="nv-input" value={shiftId} onChange={event => onInterval?.(event.target.value)}>
+          {intervals.map(item => <option key={item.id} value={item.id}>{item.startTime}–{item.endTime}{item.status === 'cancelled' ? ' · Cancelado' : ''}</option>)}
+        </SingleSelect>
+      </label>}
+      {intervals && shiftId && canSeeFinancial && <ShiftPaymentHistory shiftId={shiftId} key={shiftId}/>}
+      <p className="text-xs text-text-muted">Horários de Brasília. Observações privadas e valores financeiros não são incluídos nesta linha do tempo.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <DateRangePicker labels={['De', 'Até']} shortcuts from={from} to={until}
           onChange={(start, end) => { setFrom(start); setUntil(end); }}/>
@@ -86,7 +95,7 @@ export default function ScheduleHistory({ organization, unitId, sectorIds, shift
         <label className="nv-label">Unidade<SingleSelect className="nv-input" value={unit} onChange={event => { setUnit(event.target.value); setSectors(null); if (!shiftId) setShift(''); }}><option value="">Todas autorizadas</option>{units.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label>
         <label className="nv-label">Setor<SingleSelect className="nv-input" value={selectedSectors === null ? 'all' : selectedSectors.length === 1 ? selectedSectors[0] : 'selected'} onChange={event => { setSectors(event.target.value === 'all' ? null : event.target.value === 'selected' ? sectorIds : [event.target.value]); if (!shiftId) setShift(''); }}><option value="all">Todos autorizados</option>{(!unit || unit === unitId) && <option value="selected">Setores selecionados na escala</option>}{sectors.filter(item => !unit || item.unitId === unit).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SingleSelect></label>
         <label className="nv-label">Operação<SingleSelect className="nv-input" value={action} onChange={event => setAction(event.target.value)}><option value="">Todas</option>{Object.entries(scheduleAuditLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</SingleSelect></label>
-        <label className="nv-label sm:col-span-2 lg:col-span-3">Plantão<SingleSelect disabled={Boolean(shiftId)} className="nv-input" value={shiftId || shift} onChange={event => setShift(event.target.value)}>{!shiftId && <option value="">Todos</option>}{shifts.filter(item => item.id === shiftId || (!unit || item.unitId === unit) && (!selectedSectors || selectedSectors.includes(item.sectorId || ''))).map(item => <option key={item.id} value={item.id}>{item.date} · {item.startTime}–{item.endTime} · {sectors.find(sector => sector.id === item.sectorId)?.name || item.sector || 'Plantão'}</option>)}</SingleSelect></label>
+        {!intervals && <label className="nv-label sm:col-span-2 lg:col-span-3">Plantão<SingleSelect disabled={Boolean(shiftId)} className="nv-input" value={shiftId || shift} onChange={event => setShift(event.target.value)}>{!shiftId && <option value="">Todos</option>}{shifts.filter(item => item.id === shiftId || (!unit || item.unitId === unit) && (!selectedSectors || selectedSectors.includes(item.sectorId || ''))).map(item => <option key={item.id} value={item.id}>{item.date} · {item.startTime}–{item.endTime} · {sectors.find(sector => sector.id === item.sectorId)?.name || item.sector || 'Plantão'}</option>)}</SingleSelect></label>}
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}{!data && !error && <p role="status" className="text-sm text-text-muted">Consultando histórico…</p>}
       <ol className="divide-y divide-border">{data?.items.map(entry => <ScheduleHistoryEvent key={entry.id} entry={entry} units={units} sectors={sectors}/>)}</ol>

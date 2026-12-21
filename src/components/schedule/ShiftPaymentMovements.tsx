@@ -6,6 +6,7 @@ import { saoPauloDate } from '@/lib/financeState';
 import { listShiftPaymentMovements, paymentMethods, reverseShiftPayment, signedPaymentReceipt, type ShiftPaymentMovement } from '@/lib/shiftCashPayment';
 import { notify } from '@/lib/notifications';
 import Dialog from '@/components/Dialog';
+import AsyncButton from '@/components/AsyncButton';
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -42,7 +43,7 @@ export default function ShiftPaymentMovements({ shiftId, canReverse, onChanged }
 
   async function reverse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!target || busy) return;
+    if (!canReverse || !target || busy) return;
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError('');
@@ -81,14 +82,14 @@ export default function ShiftPaymentMovements({ shiftId, canReverse, onChanged }
       </ul>
     </section>}
     {!target && error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {target && <Dialog variant="confirmation" confirmationTone="danger" title="Estornar pagamento" onClose={() => { if (!busy) setTarget(undefined); }} closeDisabled={busy}>
+    {target && canReverse && <Dialog variant="confirmation" confirmationTone="danger" title="Estornar pagamento" onClose={() => { if (!busy) setTarget(undefined); }} closeDisabled={busy}>
       <form className="space-y-4" onSubmit={reverse}>
         <p className="text-sm">Valor do estorno {currency.format(target.amount)}</p>
         <DatePicker label="Data do estorno" today={saoPauloDate()} name="date"
           min={target.paid_on} max={saoPauloDate()} defaultValue={saoPauloDate()} required/>
         <label className="nv-label">Justificativa<textarea className="nv-input" name="reason" minLength={3} maxLength={1000} required/></label>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button className="nv-button" disabled={busy}>Confirmar estorno</button>
+        <AsyncButton type="submit" className="nv-button" busy={busy} disabled={busy}>Confirmar estorno</AsyncButton>
       </form>
     </Dialog>}
   </>;

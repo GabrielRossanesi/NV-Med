@@ -33,7 +33,7 @@ import ShiftSelectionPanel from '@/components/schedule/ShiftSelectionPanel';
 import PresencePanel from '@/components/schedule/PresencePanel';
 import { ShiftDoctorPhone } from '@/components/DoctorPhoneContact';
 import { ShiftAgreementFields, ShiftFinancialDetails, ShiftPaymentHistory, useShiftRates } from '@/components/schedule/ShiftFinancialDetails';
-import { ShiftDoctorCard, ShiftRecordHeader, ShiftRecordSection } from '@/components/schedule/ShiftRecord';
+import { ShiftDoctorCard, ShiftRecordHeader, ShiftWorkspace, ShiftRecordTabs, ShiftRecordFinance } from '@/components/schedule/ShiftRecord';
 import { PaymentLabel } from '@/components/schedule/ShiftSettlement';
 import { financeStateLabels } from '@/lib/financeState';
 
@@ -220,8 +220,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const [checkingCoverage, setCheckingCoverage] = useState(false);
   const [coverageRoot, setCoverageRoot] = useState<Shift>();
   const [coveragePanelOpen, setCoveragePanelOpen] = useState(false);
-  const [presencePanel, setPresencePanel] = useState<'open' | 'hidden'>();
-  const presenceToggle = useRef<HTMLButtonElement>(null);
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
   const [previousGapPreview, setPreviousGapPreview] = useState(false);
   const [requestRetroReason, setRequestRetroReason] = useState(false);
   const coverageToggle = useRef<HTMLButtonElement>(null);
@@ -254,6 +253,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const [confirmAdministrative, setConfirmAdministrative] = useState<Shift | null>(null);
   const [retroReason, setRetroReason] = useState('');
   const [recordOrigin, setRecordOrigin] = useState<HTMLButtonElement | null>(null);
+  const [professionalId, setProfessionalId] = useState('');
   const [removing, setRemoving] = useState<Shift>();
   const [editorTitle, setEditorTitle] = useState('');
   const [financialView, setFinancialView] = useState(false);
@@ -437,6 +437,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setCoverageKind(shift ? coverageKindForShift(shift, periods) : period?.kind || 'day');
     if (!form && shift) setRecordOrigin(document.activeElement instanceof HTMLButtonElement ? document.activeElement : null);
     setRemoving(undefined);
+    setProfessionalId('');
     setOpenedShift(shift);
     setCoverageRoot(shift);
     setCoverageSession(undefined);
@@ -446,7 +447,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setCoveragePlan(null);
     setCoverageEdits([]);
     setCoveragePanelOpen(false);
-    setPresencePanel(undefined);
+    setAttendanceOpen(false);
     setPreviousGapPreview(false);
     setRequestRetroReason(false);
     setDraftShiftId(shift ? '' : crypto.randomUUID());
@@ -873,7 +874,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     const original = segment.shift && (siblings.find(item => item.id === segment.shift?.id) || (coverageRoot?.id === segment.shift.id ? coverageRoot : undefined));
     const initial = coverageSegmentForm(segment, { ...source, ...vacancyDefaults }, coverageZone, segment.shift?.id || crypto.randomUUID());
     const editor = selected?.editor || { key: segment.key, initial, original, vacancy: !initial.doctorId ? { start: segment.start, end: segment.end } : undefined };
-    setPresencePanel(undefined);
+    setAttendanceOpen(false);
     setCoverageEditor({ ...editor, key: segment.key });
     setOpenedShift(editor.original);
     setForm(selected?.form || initial);
@@ -1025,6 +1026,11 @@ function Schedule({ params }: { params: URLSearchParams }) {
   const simpleEditor = Boolean(coverageEditor && editorTitle && ['Adicionar médico','Editar horário','Substituir médico'].includes(editorTitle));
   const record = coverageRoot && (shifts.find(item => item.id === coverageRoot.id) || coverageRoot);
   const roster = record?.coveragePost ? siblings : record ? [record] : [];
+  const professional = professionalId && roster.some(item => item.doctorId === professionalId)
+    ? doctors.find(doctor => doctor.id === professionalId) : undefined;
+  const canReadHistory = canPerformAction(store.currentUser, 'escala', 'history');
+  const canReadAttendance = canPerformAction(store.currentUser, 'escala', 'approve');
+  const canContact = canPerformAction(store.currentUser, 'medicos', 'approve');
   const recordPlan = record?.coveragePost || (record && { ...record, capacity: 1 });
   const recordCoverage = recordPlan && editCoverageSegment(recordPlan, coverageZone, roster);
   const recordKind = record && coverageKindForShift(record, formPeriods);
@@ -1065,7 +1071,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   useScheduleDraft('week-copy', weekPreview ? JSON.stringify(weekPreview.clones.map(shift => shift.id)) : null, store.saving, () => setWeekPreview(null));
   const editorKey = coverageEditor?.key;
   useEffect(() => { if (editorKey) coverageEditorHeading.current?.focus(); }, [editorKey]);
-  useScheduleDraft('shift', form ? coverageSession?.fingerprint || ordinaryFingerprint : null, store.saving || checkingCoverage, () => { setForm(null); setRecurringPreview(null); });
+  useScheduleDraft('shift', form && (!record || editorTitle) ? coverageSession?.fingerprint || ordinaryFingerprint : null, store.saving || checkingCoverage, () => { setForm(null); setRecurringPreview(null); });
   useScheduleDraft('coverage', form && coverageSession ? 'coverage' : null, store.saving || checkingCoverage,
     () => { setSegmentDrafts({}); setCoverageEdits([]); setForm(null); }, hasCoverageChanges);
   const calendarView = view === 'week' || view === 'month' || view === 'day';
@@ -1263,16 +1269,6 @@ function Schedule({ params }: { params: URLSearchParams }) {
       </div>
     </details>
     </>}
-    {historyTarget && canPerformAction(store.currentUser, 'escala', 'history') && <ScheduleHistory organization={orgId} unitId={unitId} sectorIds={sectorIds} shiftId={historyTarget.shiftId} units={units} sectors={sectors} shifts={shifts} onClose={() => setHistoryTarget(null)}/>}
-    {selectionShift && <Dialog title="Candidaturas e histórico do plantão" hasUnsavedChanges={editGuard.hasDirty} onClose={() => editGuard.transition(() => setSelectionShift(null))}>
-      <ShiftSelectionPanel organization={orgId} shiftId={selectionShift.id} onChanged={() => {
-        setOpportunityRevision(value => value + 1);
-        void store.refreshWorkspace().catch(() => {
-          setPageError('Decisão registrada. Recarregue a página para atualizar a escala.');
-        });
-      }}/>
-      <PresencePanel shiftId={selectionShift.id}/>
-    </Dialog>}
     {deleteRequest && <ScheduleDeleteDialog vacancyContext={filterContext} key={`${deleteRequest.scope}-${deleteRequest.shiftId}-${deleteRequest.from}-${deleteRequest.sectorId}`} initial={deleteRequest} organizationId={orgId} shifts={shifts} sectors={sectors} units={units} doctors={doctors} canSeeFinancial={canSeeFinancial} canEditFinancial={canEditFinancial} onClose={() => setDeleteRequest(null)} onConfirm={confirmDelete}/>}
     {weekPreview && <Dialog title="Prévia da semana" onClose={() => !store.saving && setWeekPreview(null)}><div className="space-y-4">
       <p className="text-xs text-text-muted">Somente postos regulares serão copiados. Novos plantões PJ manterão os valores do plantão de origem.</p><p className="text-sm text-text-secondary">Destino: <strong className="text-text-primary">{weekPreview.range}</strong></p>
@@ -1283,21 +1279,49 @@ function Schedule({ params }: { params: URLSearchParams }) {
     {pageError && <p role="alert" className="text-xs text-danger">{pageError}</p>}
       <div className="flex justify-end gap-2"><button type="button" className="nv-button-secondary" onClick={() => setWeekPreview(null)} disabled={store.saving}>Cancelar</button><button type="button" className="nv-button" onClick={() => void confirmWeekPreview()} disabled={Boolean(weekPreview.blocked || weekPreview.duplicates || weekPreview.conflicts || store.saving || !canCreateSchedule)}>{store.saving ? 'Copiando…' : 'Copiar postos'}</button></div>
     </div></Dialog>}
-    {confirmAdministrative && <ShiftApprovalDialog shift={confirmAdministrative} onClose={() => setConfirmAdministrative(null)}
-      onSaved={async () => {
-        setConfirmAdministrative(null);
-        try { await refreshMasterShifts(); }
-        catch { notify.warning('Atualize a página para consultar a aprovação.'); }
-      }}/>}
-    {form && record && recordPlan && recordKind && <Dialog title="Ficha do plantão" dayOrigin={recordOrigin} size="xl" onClose={() => setForm(null)}
-      headerActions={canPerformAction(store.currentUser, 'escala', 'history') && <button type="button" className="nv-button-secondary" onClick={() => setHistoryTarget({ shiftId: record.id })}>
-        <History size={15} aria-hidden="true"/>Histórico</button>}>
+    <ShiftWorkspace active={Boolean(form && record)} origin={recordOrigin} onClose={() => setForm(null)}
+      onAttendance={canReadAttendance ? () => setAttendanceOpen(true) : undefined}
+      onHistory={record && canReadHistory ? () => setHistoryTarget({ shiftId: record.id }) : undefined}>
+    {form && record && recordPlan && recordKind && <>
       <div className="nv-record min-w-0 space-y-4">
         <ShiftRecordHeader unit={units.find(unit => unit.id === record.unitId)?.name}
           sector={sectors.find(sector => sector.id === record.sectorId)?.name || record.sector || record.specialty}
           plan={recordPlan} kind={recordKind} span={recordCoverage?.span} canEdit={canSaveShift}
           onEdit={() => setEditorTitle(canSaveShift ? 'Editar plantão' : 'Detalhes do plantão')}/>
         {record.status === 'cancelled' && <p className="text-danger">Intervalo cancelado</p>}
+        <ShiftRecordTabs financial={canSeeFinancial && <ShiftRecordFinance roster={roster} doctors={doctors}/>}
+          operational={<div className="space-y-5 text-sm">
+            <section className="space-y-2">
+              <h3 className="font-semibold">Dados do plantão</h3>
+              <p>{[record.specialty, typeLabels[record.type], recordPlan.capacity && `Capacidade prevista · ${recordPlan.capacity}`].filter(Boolean).join(' · ')}</p>
+              {record.coverageReason && <p className="whitespace-pre-wrap wrap-anywhere">{record.coverageReason}</p>}
+            </section>
+            <section className="space-y-3">
+              <h3 className="font-semibold">Intervalos e aprovações</h3>
+              {roster.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="wrap-anywhere">
+                  {item.doctorId && <strong>{doctors.find(doctor => doctor.id === item.doctorId)?.name || 'Médico escalado'} · </strong>}
+                  {item.startTime}–{item.endTime} · {item.status === 'cancelled' ? statusLabels.cancelled
+                    : !item.doctorId ? scheduleVacancy(item, filterContext).label
+                    : item.approvalSource ? shiftApprovalLabels[item.approvalSource] : statusLabels[item.status]}
+                </span>
+                {item.doctorId && item.approvalSource === 'pending' && item.status !== 'cancelled' && canEditSchedule && canPerformAction(store.currentUser,'escala','approve_shift') &&
+                  <button type="button" className="nv-button-secondary" onClick={() => setConfirmAdministrative(item)}>Aprovar pelo administrativo</button>}
+              </div>)}
+              {roster.some(item => item.status !== 'cancelled' && item.approvalSource === 'automatic') &&
+                <p className="text-xs text-text-secondary">{automaticShiftApprovalMessage}</p>}
+            </section>
+            <section className="space-y-2">
+              <h3 className="font-semibold">Observações</h3>
+              {roster.some(item => item.notes) ? roster.filter(item => item.notes).map(item =>
+                <p key={item.id} className="whitespace-pre-wrap wrap-anywhere">{roster.length > 1 && <strong>{item.startTime}–{item.endTime} · </strong>}{item.notes}</p>)
+                : <p className="text-text-secondary">Sem observações registradas.</p>}
+            </section>
+            <div className="flex flex-wrap gap-2">
+              {canApproveSchedule && <button className="nv-button-secondary" type="button" onClick={() => setSelectionShift(record)}>Candidaturas e trocas</button>}
+              <button className="nv-button-secondary" type="button" onClick={() => setEditorTitle('Dados complementares')}>Configurações do plantão</button>
+            </div>
+          </div>}>
         <ShiftCoverageTimeline vacancyContext={filterContext} result={recordCoverage || null} doctors={doctors} timeZone={coverageZone}
           kind={recordKind} restriction={coverageRestriction} canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving}
           onSelect={editAllocation} renderDoctor={segment => {
@@ -1305,7 +1329,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
             const doctor = doctors.find(value => value.id === item.doctorId);
             const reason = coverageRestriction(item);
             return <ShiftDoctorCard shift={item} name={doctor?.name || 'Médico escalado'} span={segment}
-              warning={doctorDocumentState.get(item.doctorId!)} canSeeFinancial={canSeeFinancial}>
+              warning={doctorDocumentState.get(item.doctorId!)} canSeeFinancial={canSeeFinancial} contact={canContact}>
               {!reason && <>
                 <button type="button" onClick={() => editAllocation(segment)}>
                   <Clock3 size={15} aria-hidden="true"/>Editar horário
@@ -1317,37 +1341,28 @@ function Schedule({ params }: { params: URLSearchParams }) {
                   <Trash2 size={15} aria-hidden="true"/>Remover médico
                 </button>}
               </>}
+              {doctor && canViewPermission(store.currentUser, 'medicos') && <button type="button" onClick={() => setProfessionalId(doctor.id)}>
+                <ContactRound size={15} aria-hidden="true"/>Dados do profissional
+              </button>}
               <button type="button" onClick={() => { openShift(item); setEditorTitle('Dados do médico escalado'); }}>
-                <ContactRound size={15} aria-hidden="true"/>Dados complementares
+                <List size={15} aria-hidden="true"/>Dados complementares
               </button>
             </ShiftDoctorCard>;
-          }}>
-          <ShiftRecordSection title="Dados operacionais">
-            <p className="text-sm">{record.specialty} · {typeLabels[record.type]}</p>
-            {record.notes && <p className="whitespace-pre-wrap text-sm">{record.notes}</p>}
-            {record.coverageReason && <p className="text-sm">{record.coverageReason}</p>}
-          </ShiftRecordSection>
-          {canSeeFinancial && <ShiftRecordSection title="Dados financeiros complementares">
-            {roster.filter(item => item.doctorId && item.employmentType === 'pj' && item.status !== 'cancelled').map(item => <div key={item.id} className="space-y-2">
-              <strong className="text-sm">{doctors.find(value => value.id === item.doctorId)?.name}</strong>
-              <ShiftFinancialDetails shift={item}/>
-              <Link className="nv-button-secondary" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: item.id })}>Ver histórico e ajustes</Link>
-            </div>)}
-          </ShiftRecordSection>}
-          {canPerformAction(store.currentUser,'escala','approve') && <ShiftRecordSection title="Check-in / Check-out" open={presencePanel === 'open'}
-            onToggle={open => { if (!editorTitle) setPresencePanel(open ? 'open' : 'hidden'); }}>
-            {presencePanel === 'open' && <ShiftAttendancePanel active target={record.id} selectedId={record.id} onClose={() => setPresencePanel('hidden')}/>}
-          </ShiftRecordSection>}
-          <ShiftRecordSection title="Intervalos e aprovações">
-            {roster.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span>{item.startTime}–{item.endTime} · {item.doctorId && item.approvalSource ? shiftApprovalLabels[item.approvalSource] : statusLabels[item.status]}</span>
-              {item.doctorId && item.approvalSource === 'pending' && item.status !== 'cancelled' && canEditSchedule && canPerformAction(store.currentUser,'escala','approve_shift') &&
-                <button type="button" className="nv-button-secondary" onClick={() => setConfirmAdministrative(item)}>Aprovar pelo administrativo</button>}
-            </div>)}
-          </ShiftRecordSection>
-        </ShiftCoverageTimeline>
+          }}/>
+        </ShiftRecordTabs>
       </div>
-    </Dialog>}
+      {professional && canViewPermission(store.currentUser,'medicos') && <Dialog title="Dados do profissional" onClose={() => setProfessionalId('')}>
+        <div className="space-y-3 text-sm">
+          <h3 className="text-lg font-semibold">{professional.name}</h3>
+          <p>{[professional.specialty, professional.crm && 'CRM ' + professional.crm + (professional.crmUf ? ' / ' + professional.crmUf : ''), professional.rqe && 'RQE ' + professional.rqe].filter(Boolean).join(' · ') || 'Dados profissionais não informados.'}</p>
+          {canContact && <ShiftDoctorPhone organization={record.organizationId} doctor={professional.id}/>}
+          <Link href={'/medicos/' + encodeURIComponent(professional.id)} className="nv-button-secondary" target="_blank" rel="noopener noreferrer">Abrir cadastro completo</Link>
+        </div>
+      </Dialog>}
+      {attendanceOpen && canReadAttendance && <Dialog title="Check-in / Check-out" onClose={() => setAttendanceOpen(false)}>
+        <ShiftAttendancePanel key={record.id} target={record.id} selectedId={openedShift?.id || record.id}/>
+      </Dialog>}
+    </>}
     {form && removing && record && recordPlan && <Dialog title="Remover médico?" variant="confirmation" confirmationTone="danger"
       onClose={() => setRemoving(undefined)} closeDisabled={store.saving} footer={<div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="nv-button-secondary" disabled={store.saving} onClick={() => setRemoving(undefined)}>Cancelar</button>
@@ -1361,31 +1376,22 @@ function Schedule({ params }: { params: URLSearchParams }) {
     </Dialog>}
     {form && (!record || editorTitle) && <Dialog title={formTitle} hasUnsavedChanges={editGuard.hasDirty} closeDisabled={store.saving || checkingCoverage} stackHeaderOnMobile
       headerActions={!simpleEditor && <div className="flex flex-wrap gap-1 sm:justify-end">
-        {canViewCoverage && <button type="button" ref={coverageToggle} aria-expanded={coveragePanelOpen && presencePanel !== 'open'}
-          aria-controls={coveragePanelOpen && presencePanel !== 'open' ? 'shift-coverage-panel' : undefined} onClick={() => {
-            if (presencePanel === 'open') { setPresencePanel('hidden'); setCoveragePanelOpen(true); }
-            else setCoveragePanelOpen(!coveragePanelOpen);
-          }}
+        {canViewCoverage && <button type="button" ref={coverageToggle} aria-expanded={coveragePanelOpen}
+          aria-controls={coveragePanelOpen ? 'shift-coverage-panel' : undefined} onClick={() => setCoveragePanelOpen(!coveragePanelOpen)}
           className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">Cobertura</button>}
-        {coverageRoot && canPerformAction(store.currentUser,'escala','approve') && <button type="button" ref={presenceToggle}
-          aria-expanded={presencePanel === 'open'} aria-controls={presencePanel === 'open' ? 'shift-attendance-panel' : undefined}
-          onClick={() => setPresencePanel(presencePanel === 'open' ? 'hidden' : 'open')}
+        {coverageRoot && canReadAttendance && <button type="button" onClick={() => setAttendanceOpen(true)}
           className="min-h-10 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">Check-in / Check-out</button>}
         {openedShift && canPerformAction(store.currentUser, 'escala', 'history') && <button type="button" onClick={() => setHistoryTarget({ shiftId: openedShift.id })}
           className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-primary hover:bg-state-hover">
           <History size={15} aria-hidden="true" className="hidden sm:block"/>Ver histórico</button>}
       </div>}
-      aside={!simpleEditor && (presencePanel === 'open' || canViewCoverage && coveragePanelOpen && plan && formKind) ? <div className="min-w-0">
-        {presencePanel && coverageRoot && canPerformAction(store.currentUser,'escala','approve') && <div hidden={presencePanel !== 'open'}>
-          <ShiftAttendancePanel active={presencePanel === 'open'} target={coverageRoot.id} selectedId={openedShift?.doctorId === form.doctorId ? openedShift?.id : undefined}
-            onClose={() => { setPresencePanel('hidden'); presenceToggle.current?.focus(); }}/>
-        </div>}
-        {canViewCoverage && coveragePanelOpen && plan && formKind && <div hidden={presencePanel === 'open'}><ShiftCoverageTimeline vacancyContext={filterContext}
+      aside={!simpleEditor && canViewCoverage && coveragePanelOpen && plan && formKind ? <div className="min-w-0">
+        <ShiftCoverageTimeline vacancyContext={filterContext}
           result={panelCoverage || null} doctors={doctors} timeZone={coverageZone} kind={formKind}
           selectedKey={coverageEditor?.key} selectedId={activeId}
           onClose={() => { setCoveragePanelOpen(false); coverageToggle.current?.focus(); }}
           canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving || checkingCoverage}
-          restriction={coverageRestriction} onSelect={selectCoverage}/></div>}
+          restriction={coverageRestriction} onSelect={selectCoverage}/>
       </div> : undefined}
       onClose={() => !store.saving && !checkingCoverage && editGuard.transition(returnToRecord)}
       footer={<div className="flex flex-wrap justify-end gap-2">
@@ -1563,11 +1569,10 @@ function Schedule({ params }: { params: URLSearchParams }) {
               {openedShift.employmentType === 'pj' && (openedShift.doctorId || openedShift.paymentAgreement) && <Link className="nv-button-secondary" href={'/financeiro?' + new URLSearchParams({ period: 'all', shiftId: openedShift.id })}>Abrir ficha no financeiro</Link>}
             </>}
           </ShiftFormSection>}
-          {!simpleEditor && openedShift && canApproveSchedule && <ShiftFormSection title="Candidaturas e trocas">
+          {!simpleEditor && openedShift && canApproveSchedule &&
             <button type="button" className="min-h-10 text-sm font-medium text-primary underline"
-              onClick={() => editGuard.transition(() => { setSelectionShift(openedShift || form); setForm(null); })}>Ver candidaturas e trocas</button>
-          </ShiftFormSection>}
-          {!simpleEditor && openedShift && <ShiftFormSection title="Intervalos e aprovações">
+              onClick={() => editGuard.transition(() => setSelectionShift(openedShift))}>Ver candidaturas e trocas</button>}
+          {!simpleEditor && openedShift && <section aria-label="Intervalos e aprovações" className="space-y-2 border-t border-border py-3">
             {!openedShift.coveragePost && <p className="text-sm text-text-secondary">{openedShift.status === 'open' ? scheduleVacancy(openedShift, filterContext).label : statusLabels[openedShift.status]}</p>}
             {openedShift.doctorId && openedShift.approvalSource && <p className="text-sm text-text-secondary">{shiftApprovalLabels[openedShift.approvalSource]}</p>}
             {openedShift.approvalSource === 'automatic' && <p className="text-xs text-text-secondary">{automaticShiftApprovalMessage}</p>}
@@ -1585,7 +1590,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
             {openedShift.doctorId && openedShift.approvalSource === 'pending' && openedShift.status !== 'cancelled'
               && canEditSchedule && canPerformAction(store.currentUser, 'escala', 'approve_shift') && <button type="button"
               className="min-h-10 text-sm font-medium text-primary underline" onClick={() => setConfirmAdministrative(openedShift)}>Aprovar pelo administrativo</button>}
-          </ShiftFormSection>}
+          </section>}
         </div>
         {requestRetroReason && endedShift && canSaveShift && <label className="nv-label">Justificativa da edição retroativa
           <span className="mt-1 block text-xs font-normal text-text-secondary">O plantão já terminou. A justificativa será registrada no histórico.</span>
@@ -1620,6 +1625,25 @@ function Schedule({ params }: { params: URLSearchParams }) {
         {recurringError && <p role="alert" className="text-sm text-danger">{recurringError}</p>}
       </div>
     </Dialog>}
+    {historyTarget && canReadHistory && <ScheduleHistory
+      key={historyTarget.shiftId} intervals={form && record ? roster : undefined} canSeeFinancial={canSeeFinancial}
+      onInterval={shiftId => setHistoryTarget({ shiftId })} organization={orgId} unitId={unitId} sectorIds={sectorIds} shiftId={historyTarget.shiftId} units={units} sectors={sectors} shifts={shifts} onClose={() => setHistoryTarget(null)}/>}
+    {selectionShift && <Dialog title="Candidaturas e histórico do plantão" hasUnsavedChanges={editGuard.hasDirty} onClose={() => editGuard.transition(() => setSelectionShift(null))}>
+      <ShiftSelectionPanel organization={orgId} shiftId={selectionShift.id} onChanged={() => {
+        setOpportunityRevision(value => value + 1);
+        void store.refreshWorkspace().catch(() => {
+          setPageError('Decisão registrada. Recarregue a página para atualizar a escala.');
+        });
+      }}/>
+      <PresencePanel shiftId={selectionShift.id}/>
+    </Dialog>}
+    {confirmAdministrative && <ShiftApprovalDialog shift={confirmAdministrative} onClose={() => setConfirmAdministrative(null)}
+      onSaved={async () => {
+        setConfirmAdministrative(null);
+        try { await refreshMasterShifts(); }
+        catch { notify.warning('Atualize a página para consultar a aprovação.'); }
+      }}/>}
+    </ShiftWorkspace>
 
   </div>;
 }

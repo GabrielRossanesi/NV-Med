@@ -30,7 +30,7 @@ export function PaymentLabel({ shift }: { shift: Shift }) {
   </span>;
 }
 
-type Action = 'confirm' | 'advance' | 'history';
+type Action = 'confirm' | 'advance' | 'history' | 'reverse';
 
 function SettlementDialog({ shifts, doctor, action, close }: {
   shifts: Shift[]; doctor: string; action: Action; close: () => void;
@@ -115,8 +115,8 @@ export async function refreshSettlement() {
   catch { notify.warning('Atualize a página para consultar o pagamento.', { withinDialog: true }); }
 }
 
-export default function ShiftSettlement({ shifts, doctor, history = false, batch = false }: {
-  shifts: Shift[]; doctor: string; history?: boolean; batch?: boolean;
+export default function ShiftSettlement({ shifts, doctor, history = false, batch = false, record = false }: {
+  shifts: Shift[]; doctor: string; history?: boolean; batch?: boolean; record?: boolean;
 }) {
   const user = useStore(state => state.currentUser);
   const [action, setAction] = useState<Action>();
@@ -127,26 +127,36 @@ export default function ShiftSettlement({ shifts, doctor, history = false, batch
   const reverse = edit && canPerformAction(user, 'configuracoes', 'edit') && canPerformAction(user, 'financeiro', 'shift_reverse');
   const confirm = edit && canPerformAction(user, 'financeiro', 'shift_confirm');
   const close = () => setAction(undefined);
+  const advance = canPerformAction(user, 'financeiro', 'shift_advance') && ['Diretor','Coordenador de Escalas'].includes(user.role);
+  const undo = record && reverse && Boolean(info && info.paid > 0);
+  const canConfirm = confirm && (!batch || canPerformAction(user, 'financeiro', 'shift_batch'));
   return <>
-    {!batch && info && <p className="text-xs tabular-nums text-text-secondary">
-      {info.paid > 0 && <>Pago {currency.format(info.paid)} · </>}
-      {shift.paymentAmount != null && <>Saldo {currency.format(paymentBalance(shift))} </>}
-      {info.released ? '· Liberado para pagamento' : info.reason}
+    {!batch && info && <p className="text-xs tabular-nums text-text-secondary empty:hidden">
+      {!record && info.paid > 0 && <>Pago {currency.format(info.paid)} · </>}
+      {!record && shift.paymentAmount != null && <>Saldo {currency.format(paymentBalance(shift))} </>}
+      {record ? [info.advance && 'Antecipação autorizada', info.released ? 'Liberado para pagamento' : info.reason].filter(Boolean).join(' · ')
+        : info.released ? '· Liberado para pagamento' : info.reason}
     </p>}
     <div className="flex flex-wrap gap-2 empty:hidden">
-      {info?.released && confirm && (!batch || canPerformAction(user, 'financeiro', 'shift_batch')) &&
+      {info?.released && canConfirm &&
         <button type="button" className="nv-button" onClick={() => setAction('confirm')}>
-          {batch ? 'Pagar em lote (' + shifts.length + ')' : 'Confirmar pagamento'}
+          {batch ? 'Pagar em lote (' + shifts.length + ')' : record ? 'Marcar como pago' : 'Confirmar pagamento'}
         </button>}
-      {!batch && info?.canAdvance && ['Diretor','Coordenador de Escalas'].includes(user.role) &&
-        canPerformAction(user, 'financeiro', 'shift_advance') &&
+      {!batch && info?.canAdvance && advance &&
         <button type="button" className="nv-button-secondary" onClick={() => setAction('advance')}>Autorizar pagamento antecipado</button>}
+      {undo && <button type="button" className="nv-button-secondary" onClick={() => setAction('reverse')}>Marcar como pendente</button>}
       {history && <button type="button" className="nv-button-secondary" onClick={() => setAction('history')}>
-        {info?.receipt ? 'Consultar comprovante' : 'Movimentações'}
+        {!record && info?.receipt ? 'Consultar comprovante' : 'Movimentações'}
       </button>}
     </div>
-    {action === 'history' ? <Dialog title="Movimentações" onClose={close}>
-      <ShiftPaymentMovements key={info?.version} shiftId={shift.id} canReverse={reverse} onChanged={refreshSettlement}/>
-    </Dialog> : action && <SettlementDialog shifts={shifts} doctor={doctor} action={action} close={close}/>}
+    {(action === 'history' || (action === 'reverse' && undo)) && <Dialog title={action === 'reverse' ? 'Marcar como pendente' : 'Movimentações'} onClose={close}>
+      {record && <p className="mb-3 text-sm font-medium">{doctor} · {shift.startTime}–{shift.endTime}</p>}
+      {action === 'reverse' && <p className="mb-3 text-sm text-text-secondary">Escolha o pagamento a estornar. O saldo volta a ficar pendente pelo valor do estorno. Outros pagamentos permanecem no histórico.</p>}
+      <ShiftPaymentMovements key={info?.version} shiftId={shift.id} canReverse={reverse} onChanged={async () => {
+        await refreshSettlement();
+        if (action === 'reverse') close();
+      }}/>
+    </Dialog>}
+    {((action === 'advance' && advance) || (action === 'confirm' && canConfirm)) && <SettlementDialog shifts={shifts} doctor={doctor} action={action} close={close}/>}
   </>;
 }
