@@ -334,6 +334,30 @@ test('critical coverage includes upcoming vacancies, conflicts and blocking docu
   assert.ok(html.includes(doctors[0].name));
 });
 
+test('mobile date picker keeps the period visible and shows the selected day with direct actions', () => {
+  const other = { ...assigned[1], date: week[1] };
+  const vacancy = { ...base, id: 'vacancy', doctorId: undefined, status: 'open' };
+  for (const view of ['week', 'month']) {
+    const options = { view, mobile: true, shifts: [base, other, vacancy] };
+    const html = render(options);
+    assert.equal(count(html, 'class="nv-grid-date"'), view === 'month' ? 30 : 7);
+    assert.equal(count(html, 'aria-pressed="true"'), 1);
+    assert.match(html, /Com vaga aberta/);
+    assert.match(table(options), /aria-label="Ver plantões de/);
+    assert.match(table(options), /data-schedule-tone="available"/);
+    assert.ok(table(options).includes(doctors[0].name));
+    assert.ok(!table(options).includes(doctors[1].name));
+    const next = table({ ...options, date: week[1] });
+    assert.ok(next.includes(doctors[1].name));
+    assert.ok(!next.includes(doctors[0].name));
+    assert.ok(!next.includes('Vaga aberta'));
+    const filtered = render({ ...options, doctorId: doctors[1].id });
+    assert.match(filtered, /Resultados por dia/);
+    assert.match(filtered, /Nenhum resultado/);
+    assert.doesNotMatch(filtered, /Com vaga aberta|Vaga aberta|Postos cobertos/);
+  }
+});
+
 test('large teams and long names remain present in desktop and mobile markup', () => {
   const doctors = Array.from({ length: 18 }, (_, index) => ({ id: `many-${index}`, name: `Médico ${index} Nome Completo de Albuquerque` }));
   const shifts = doctors.map(doctor => ({ ...base, id: doctor.id, doctorId: doctor.id }));

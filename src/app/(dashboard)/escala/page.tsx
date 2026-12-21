@@ -1067,6 +1067,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   useScheduleDraft('shift', form ? coverageSession?.fingerprint || ordinaryFingerprint : null, store.saving || checkingCoverage, () => { setForm(null); setRecurringPreview(null); });
   useScheduleDraft('coverage', form && coverageSession ? 'coverage' : null, store.saving || checkingCoverage,
     () => { setSegmentDrafts({}); setCoverageEdits([]); setForm(null); }, hasCoverageChanges);
+  const calendarView = view === 'week' || view === 'month' || view === 'day';
   const scopePicker = <ScheduleScopePicker units={units} sectors={sectors} unitId={unitId} selection={sectorSelection} compact={scopeReady}
     onSelectUnit={id => editGuard.transition(() => { setUnitId(id); setSectorId(''); setDoctorId(''); setSpecialty(''); setFocusedTurn(null); })}
     onSelectSectors={value => editGuard.transition(() => { setSectorSelection(value); setDoctorId(''); setSpecialty(''); setFocusedTurn(null); })}/>;
@@ -1087,16 +1088,16 @@ function Schedule({ params }: { params: URLSearchParams }) {
       </nav>
     </div>
     {scheduleMode === 'master' ? <ScheduleMasterView key={`${orgId}:${unitId}:${sectorId}`} organization={orgId} unitId={unitId} sectorId={sectorId} sectorIds={sectorIds} doctors={doctors} units={units} sectors={sectors} canCreate={canCreateSchedule} canEdit={canEditSchedule} canApprove={canApproveSchedule} canFinance={canEditFinancial} canViewHistory={canPerformAction(store.currentUser, 'escala', 'history')} canManageAbsences={canPerformAction(store.currentUser, 'escala', 'edit') && canPerformAction(store.currentUser, 'escala', 'approve')} editRequest={masterEditRequest} onChanged={refreshMasterShifts} onOpenShift={openMasterShift}/> : <>
-    {mobile && <nav className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-card-bg p-1" aria-label="Visualização da escala no celular">
+    {mobile && <nav className="nv-segment grid w-full grid-cols-4 [&>button]:px-1" aria-label="Visualização da escala no celular">
         {([['month', 'Mês'], ['week', 'Semana'], ['day', 'Dia'], ['list', 'Lista']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={mobileView === value}
-          onClick={() => { if (statusFilter === 'cancelled') setStatusFilter('all'); changeMobileView(value); }} className={`min-h-10 rounded-lg text-sm font-semibold ${mobileView === value ? 'bg-primary text-text-inverse' : 'text-text-secondary hover:bg-state-hover'}`}>{label}</button>)}
+          onClick={() => { if (statusFilter === 'cancelled') setStatusFilter('all'); changeMobileView(value); }}>{label}</button>)}
     </nav>}
 
-    <nav aria-label="Visualização da escala" className="hidden w-fit flex-wrap rounded-lg border border-border bg-card-bg p-1 md:flex">
+    <nav aria-label="Visualização da escala" className="nv-segment hidden md:flex">
       {([['week', 'Semana'], ['day', 'Dia'], ['month', 'Mês'], ['doctor', 'Por médico'], ['specialty', 'Por especialidade'], ['list', 'Plantões']] as const).map(([value, label]) => (
         <button key={value} type="button" aria-pressed={view === value}
           onClick={() => { if (statusFilter === 'cancelled' && (value === 'week' || value === 'day' || value === 'month')) setStatusFilter('all'); setView(value); }}
-          className={`flex min-h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium ${view === value ? 'bg-primary text-text-inverse' : 'text-text-secondary hover:bg-state-hover'}`}>
+          className="inline-flex items-center justify-center gap-1.5">
           {value === 'list' && <List size={15} aria-hidden="true"/>}{label}
         </button>
       ))}
@@ -1104,25 +1105,25 @@ function Schedule({ params }: { params: URLSearchParams }) {
     {(statusFilter === 'open' || statusFilter === 'unavailable' || coverageFilter === 'open') && (availableVacancies.loading || availableVacancies.error) && <p role={availableVacancies.error ? 'alert' : 'status'} className="text-sm text-text-secondary">{availableVacancies.error || 'Verificando vagas disponíveis…'}</p>}
     {pageError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">{pageError}</p>}
 
-    <div className="min-w-0 space-y-2">
-      <div role="group" aria-label="Navegação por período" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card-bg px-1.5 py-1 md:px-2">
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-1 md:w-fit md:flex-none">
-          <button type="button" aria-label={previousPeriodLabel} className="grid size-11 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-state-hover" onClick={() => navigate(-1)}><ChevronLeft size={18} aria-hidden="true"/></button>
-          <span aria-live="polite" className="min-w-0 px-1 text-center text-sm font-semibold first-letter:uppercase md:min-w-44">{periodLabel}</span>
-          <button type="button" aria-label={nextPeriodLabel} className="grid size-11 shrink-0 place-items-center rounded-lg text-text-secondary hover:bg-state-hover" onClick={() => navigate(1)}><ChevronRight size={18} aria-hidden="true"/></button>
+    <div className={calendarView ? 'nv-panel' : 'min-w-0 space-y-2'}>
+      <div role="group" aria-label="Navegação por período" className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 md:px-3 ${calendarView ? 'border-b border-border' : 'rounded-xl border border-border bg-card-bg'}`}>
+        <div className="flex min-w-0 basis-full items-center justify-between gap-1 md:basis-auto">
+          <button type="button" aria-label={previousPeriodLabel} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-secondary hover:bg-state-hover hover:text-primary" onClick={() => navigate(-1)}><ChevronLeft size={18} aria-hidden="true"/></button>
+          <span aria-live="polite" className="min-w-0 px-1 text-center text-sm font-semibold tracking-tight first-letter:uppercase md:min-w-44 md:text-base">{periodLabel}</span>
+          <button type="button" aria-label={nextPeriodLabel} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-secondary hover:bg-state-hover hover:text-primary" onClick={() => navigate(1)}><ChevronRight size={18} aria-hidden="true"/></button>
         </div>
-        <button type="button" className="min-h-11 shrink-0 rounded-lg px-2.5 text-sm font-semibold text-primary hover:bg-state-hover" onClick={() => setDate(today)}>Hoje</button>
+        <button type="button" className="min-h-11 shrink-0 rounded-[.625rem] bg-primary/8 px-2 text-sm font-semibold text-primary hover:bg-primary/15 sm:px-3.5" onClick={() => setDate(today)}>Hoje</button>
         <div className="hidden w-36 md:block">
           <DatePicker today={today} clearable={false} aria-label="Ir para data" title="Ir para data" value={date} onValueChange={next => { if (next) setDate(next); }} className="nv-input text-xs"/>
         </div>
-        {canSeeFinancial && <button type="button" className="nv-button-secondary aria-pressed:bg-primary/10" aria-pressed={showFinance}
+        {canSeeFinancial && <button type="button" className="nv-button-secondary ml-auto aria-pressed:bg-primary/10 max-sm:px-2 max-sm:text-xs" aria-pressed={showFinance}
           onClick={() => { setFinancialView(!showFinance); if (!showFinance) setView('list'); }}>Visão financeira</button>}
-        {(filtersActive || (!requestedShiftId && urgentPeriods.length > 0)) && <div className="flex w-full flex-wrap items-center gap-x-2 border-t border-border sm:w-auto sm:border-t-0">
+        {(filtersActive || (!requestedShiftId && urgentPeriods.length > 0)) && <div className="flex flex-wrap items-center gap-x-2">
           {filtersActive && <div className="inline-flex items-center gap-1 px-2 text-xs text-text-secondary">
             <span role="status">Filtros ativos</span>
             <button type="button" className="min-h-9 rounded-md px-2 font-semibold text-primary hover:bg-state-hover" onClick={clearFilters}>Limpar filtros</button>
           </div>}
-          {!requestedShiftId && urgentPeriods.length > 0 && <button type="button" className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-danger hover:bg-state-hover" onClick={() => {
+          {!requestedShiftId && urgentPeriods.length > 0 && <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-[.625rem] bg-danger/5 px-2 text-xs font-semibold text-danger hover:bg-danger/10 sm:px-2.5" onClick={() => {
             const details = criticalDetails.current;
             if (!details) return;
             details.open = true;
@@ -1148,6 +1149,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     </div> : view === 'doctor' ? <ScheduleDoctorView doctors={visibleDoctors} sectors={sectors} units={units} shifts={listShifts} allShifts={shifts} month={month} canSeeFinancial={canSeeFinancial} onEdit={openShift}/> : view === 'specialty' ? <ScheduleSpecialtyView vacancyContext={filterContext} doctors={doctors} sectors={sectors} shifts={listShifts} allShifts={shifts} month={month} onEdit={openShift}/> : <ScheduleCalendarView
       key={`${orgId}:${unitId}:${sectorId}:${focusedTurn?.nonce || 0}`}
       view={view}
+      mobile={mobile}
       date={date}
       week={week}
       month={month}

@@ -2,6 +2,7 @@
 @import "./interactions.css";
 @import "./selection.css";
 @import "./calendar.css";
+@import "./schedule-grid.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

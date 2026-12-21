@@ -15,6 +15,7 @@ type Selection = { day: string; origin?: HTMLButtonElement; sectorId?: string; k
 
 interface Props {
   view: 'week' | 'day' | 'month';
+  mobile?: boolean;
   date: string;
   week: string[];
   month: string;
@@ -149,7 +150,7 @@ export default function ScheduleCalendarView(props: Props) {
     };
   });
   return <>
-    <ScheduleMonthGrid days={summaries} offset={view === 'month' ? firstDayOffset : 0} mode={view} filtered={filtered}
+    <ScheduleMonthGrid mobile={props.mobile} onSelectDate={onSelectDate} days={summaries} offset={view === 'month' ? firstDayOffset : 0} mode={view} filtered={filtered}
       vacanciesOnly={statusFilter === 'open' || coverageFilter === 'open'} selectedDate={date} today={localDate()} onOpenDay={openSelection}
       onOpenEntry={(entry, day, origin) => {
         if (!entry.shiftId) {

@@ -21,6 +21,7 @@ const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
 const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
 const settlementOnly = process.env.NVMED_SETTLEMENT_BROWSER === '1';
+const gridOnly = process.env.NVMED_GRID_BROWSER === '1';
 const calendarOnly = process.env.NVMED_CALENDAR_BROWSER === '1';
 const selectionOnly = process.env.NVMED_SELECT_BROWSER === '1' || calendarOnly;
 const pricingOnly = process.env.NVMED_HOURLY_PRICING_BROWSER === '1';
@@ -95,6 +96,7 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (gridOnly && name === 'nv_schedule_available_vacancies') return send(rows.filter(row => row.id.startsWith('open-')).map(row => row.id));
     if (calendarOnly && name === 'nv_attendance_queue') return send([{
       id:'manual-test',kind:'check_in',source:'manual',date:today,time:'19:00',at:today+'T22:00:00Z',
       unit:unit.name,doctor:doctors[0].name,reason:'Revisão sintética',zone:'America/Manaus',
@@ -210,7 +212,7 @@ try {
   page.on('pageerror', error => process.stderr.write(`${error.message}\n`));
   const native = [];
   page.on('dialog', dialog => { native.push(dialog.type()); void dialog.dismiss(); });
-  if (settlementOnly || selectionOnly) await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
+  if (gridOnly || settlementOnly || selectionOnly) await page.route('**/api/workspace/overview?*', route => route.fulfill({json:{schedule:{},units:{},issues:[]}}));
   const panel = page.getByRole('region',{name:'Cobertura do posto'});
   const bar = panel.getByLabel('Barra de cobertura');
   const intervals = panel.getByRole('list',{name:'Intervalos do posto'});
@@ -252,7 +254,86 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
-  if (calendarOnly) {
+  if (gridOnly) {
+    doctors[2].name = 'Dra. Clara Melo de Albuquerque';
+    for (let i = -35; i <= 35; i++) {
+      const date = coverageLocalDate(Date.parse(today + 'T12:00:00Z') + i * 86_400_000, zone);
+      const index = i + 36;
+      rows.push(part('day-' + date, '07:00', '19:00', doctors[index % 3].id, { date }));
+      if (index % 5) rows.push(part((index % 4 ? 'night-' : 'open-') + date, '19:00', '07:00',
+        index % 4 ? doctors[(index + 1) % 3].id : null, { date }));
+    }
+    await page.goto(location.replace('view=list','view=week').replace(day,today));
+    const grid = page.getByRole('region',{name:/^Calendário .* com médicos e vagas/});
+    await grid.locator('[data-schedule-tone=day]').first().waitFor();
+    const switchView = async name => {
+      await page.getByRole('navigation',{name:/^Visualização da escala/}).getByRole('button',{name,exact:true}).click();
+      const mode = { 'Mês':'mensal', 'Semana':'semanal', 'Dia':'diário' }[name];
+      await page.getByRole('region',{name:'Calendário ' + mode + ' com médicos e vagas'}).waitFor();
+      await grid.locator('[data-schedule-tone=day]').first().waitFor();
+    };
+    const close = async () => {
+      await page.keyboard.press('Escape');
+      await page.locator('dialog').waitFor({state:'detached'});
+    };
+    const snapshot = async name => {
+      await page.waitForTimeout(300);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.ok(await grid.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+      await capture(name);
+    };
+    const setDark = dark => page.evaluate(value => document.documentElement.classList.toggle('dark',value),dark);
+    const selected = grid.locator('td[data-selected=true]');
+    await snapshot('week');
+    assert.equal(await grid.getByRole('columnheader').count(),7);
+    const trigger = selected.getByRole('button',{name:/^Ver plantões/});
+    await trigger.press('Enter');
+    await page.getByText(/Cobertura total do dia/).first().waitFor();
+    await close();
+    assert.ok(await trigger.evaluate(node => document.activeElement === node));
+    await selected.locator('[data-schedule-tone=day]').click();
+    await page.getByRole('dialog',{name:/Ficha do plantão/}).getByText(/Ana Ribeiro/).first().waitFor();
+    await close();
+    await grid.locator('[data-schedule-tone=planned]').first().click();
+    await page.getByText(/Cobertura total do dia/).first().waitFor();
+    await close();
+    checks.push('Semana, detalhes por teclado, retorno de foco, ficha individual e posto previsto');
+    await switchView('Dia');
+    await grid.getByRole('columnheader',{name:'Plantões do dia'}).waitFor({state:'attached'});
+    await snapshot('day');
+    await switchView('Mês');
+    await snapshot('month');
+    await setDark(true);
+    await snapshot('month-dark');
+    await setDark(false);
+    checks.push('Dia e mês com nomes longos e temas claro e escuro');
+    await page.emulateMedia({ reducedMotion:'reduce' });
+    for (const width of [360,390]) {
+      await page.setViewportSize({width,height:844});
+      await switchView('Mês');
+      const picker = grid.getByRole('group',{name:'Selecionar dia'});
+      await picker.waitFor();
+      assert.ok(await picker.getByRole('button').count() >= 28);
+      await picker.getByRole('button').nth(1).click();
+      assert.equal(await picker.getByRole('button').nth(1).getAttribute('aria-pressed'),'true');
+      await grid.evaluate(node => node.scrollIntoView({block:'center'}));
+      await snapshot('month-' + width);
+      await switchView('Semana');
+      assert.equal(await picker.getByRole('button').count(),7);
+      await picker.getByRole('button').nth(3).click();
+      await grid.evaluate(node => node.scrollIntoView({block:'center'}));
+      await snapshot('week-' + width);
+      await grid.locator('[data-schedule-tone=day]').click();
+      await page.getByRole('dialog',{name:/Ficha do plantão/}).waitFor();
+      await close();
+      await switchView('Dia');
+      await grid.evaluate(node => node.scrollIntoView({block:'center'}));
+      await snapshot('day-' + width);
+      await setDark(true);
+      checks.push('Navegação, agenda e ficha em ' + width + ' px com movimento reduzido');
+    }
+    assert.equal(writes.length,0);
+  } else if (calendarOnly) {
     await page.goto(pageUrl+'/relatorios/plantoes');
     await checkCalendar(page,capture);
     checks.push('Calendário, intervalos e relógio');
@@ -778,7 +859,7 @@ try {
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);
 } catch (error) {
-  if ((selectionOnly || settlementOnly || pricingOnly) && page) {
+  if ((gridOnly || selectionOnly || settlementOnly || pricingOnly) && page) {
     await writeFile(path.join(output,'browser-error.txt'),await page.locator('body').ariaSnapshot());
   }
   throw error;

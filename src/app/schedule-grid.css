@@ -1,0 +1,67 @@
+.nv-grid-table th {
+  background: color-mix(in srgb, var(--card-bg), var(--surface-muted) 48%);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: .6rem 1rem;
+  text-align: left;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.nv-grid-table td {
+  vertical-align: top;
+  background: var(--calendar-day-bg);
+}
+.nv-grid-table :is(td, th) + :is(td, th) { border-inline-start: 1px solid var(--border); }
+.nv-grid-table tr + tr td { border-top: 1px solid var(--border); }
+.nv-grid-table .nv-grid-blank { background: var(--calendar-day-muted); }
+.nv-grid-table td[data-selected=true] {
+  background: color-mix(in srgb, var(--calendar-day-bg), var(--primary) 5%);
+  box-shadow: inset 0 3px var(--primary);
+}
+.nv-grid-shift {
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: .625rem;
+}
+.nv-grid-shift[data-schedule-tone=planned] { border-style: dashed; border-color: var(--border-strong); }
+.nv-grid-shift[data-schedule-tone=available] { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.nv-grid-shift[data-schedule-tone=night] { border-color: color-mix(in srgb, currentColor 20%, transparent); }
+.nv-grid-shift:focus-visible { outline-offset: 1px; }
+@media (hover: hover) {
+  .nv-grid-shift:hover {
+    border-color: color-mix(in srgb, currentColor 60%, transparent);
+    box-shadow: var(--shadow-soft);
+  }
+}
+.nv-grid-date {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 3.125rem;
+  border-radius: .625rem;
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.nv-grid-date > :first-child {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.nv-grid-date:hover { background: var(--state-hover); }
+.nv-grid-date[aria-current=date] > :first-child { background: var(--primary); color: var(--text-inverse); }
+.nv-grid-date[aria-pressed=true] { background: var(--state-selected); box-shadow: inset 0 0 0 1px var(--primary); }
+.nv-grid-date:focus-visible { outline-offset: -2px; }
+.nv-grid-open::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: .3125rem;
+  height: .3125rem;
+  margin-inline-end: .2rem;
+  border-radius: 50%;
+  background: currentColor;
+}
