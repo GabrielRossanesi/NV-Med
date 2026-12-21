@@ -235,8 +235,8 @@ try {
   const add = () => panel.getByRole('button',{name:'Adicionar médico',exact:true}).click();
   const doctorField = form.getByRole('combobox',{name:/^Médico(?! do segundo)/});
   const location = `${pageUrl}/escala?view=list&date=${day}&unitId=${unit.id}&sectorId=${sector.id}`;
-  const capture = async name => {
-    const options = {path:path.join(output,`${name}.png`),animations:'disabled'};
+  const capture = async (name, fullPage = false) => {
+    const options = {path:path.join(output,`${name}.png`),animations:'disabled',fullPage};
     try { await page.screenshot(options); }
     catch (error) {
       if (!error.message.includes('Unable to capture screenshot')) throw error;
@@ -276,12 +276,13 @@ try {
     await operations.run({ page, pageUrl, capture, checks, slots, staff });
   } else if (gridOnly) {
     doctors[2].name = 'Dra. Clara Melo de Albuquerque';
+    const contracts = ['clt', 'concursado', 'pj'];
     for (let i = -35; i <= 35; i++) {
       const date = coverageLocalDate(Date.parse(today + 'T12:00:00Z') + i * 86_400_000, zone);
       const index = i + 36;
-      rows.push(part('day-' + date, '07:00', '19:00', doctors[index % 3].id, { date }));
+      rows.push(part('day-' + date, '07:00', '19:00', doctors[index % 3].id, { date, employment_type:contracts[index % 3] }));
       if (index % 5) rows.push(part((index % 4 ? 'night-' : 'open-') + date, '19:00', '07:00',
-        index % 4 ? doctors[(index + 1) % 3].id : null, { date }));
+        index % 4 ? doctors[(index + 1) % 3].id : null, { date, employment_type:index % 4 ? 'pj' : 'concursado' }));
     }
     await page.goto(location.replace('view=list','view=week').replace(day,today));
     const grid = page.getByRole('region',{name:/^Calendário .* com médicos e vagas/});
@@ -356,7 +357,6 @@ try {
       await setDark(true);
       checks.push('Navegação, agenda e ficha em ' + width + ' px com movimento reduzido');
     }
-    const contracts = ['clt', 'concursado', 'pj'];
     const labels = ['Geral', 'CLT', 'Prefeitura', 'PJ'];
     const tab = name => page.getByRole('tab', {name, exact:true});
     const panel = page.getByRole('tabpanel', {name:/^(Geral|CLT|Prefeitura|PJ)$/});
@@ -448,6 +448,130 @@ try {
     await page.getByRole('button',{name:/Edição bloqueada/}).waitFor();
     assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
     checks.push('Vínculo do plantão, vagas, cores, filtros, teclado e isolamento da Master');
+
+    // One shared post, two different contracts. Each doctor also has a PJ extra.
+    sector.coverage_periods = [
+      {kind:'day',startTime:'07:00',endTime:'19:00',requiredDoctors:1},
+      {kind:'night',startTime:'19:00',endTime:'07:00',requiredDoctors:1},
+    ];
+    rows = [
+      withPost(part('first','07:00','13:00','ana',{employment_type:'clt',status:'confirmed'}),'split',1,plan),
+      withPost(part('second','13:00','19:00','bruno',{employment_type:'concursado'}),'split',1,plan),
+      ...['ana','bruno'].map(id => part('extra-'+id,'19:00','07:00',id,{coverage_mode:'adhoc',employment_type:'pj'})),
+      part('legacy','08:00','14:00','clara',{employment_type:null}),
+      part('open-planned','14:00','19:00',null,{employment_type:'clt'}),
+      part('open-untyped','19:00','07:00',null,{employment_type:null}),
+    ];
+    await page.goto(location.replace('view=list','view=day'));
+    await tone('available').nth(1).waitFor();
+    const expected = [
+      ['07:00–13:00',doctors[0].name,'CLT'], ['13:00–19:00',doctors[1].name,'Prefeitura'],
+      ['19:00–07:00',doctors[0].name,'PJ'], ['19:00–07:00',doctors[1].name,'PJ'],
+      ['08:00–14:00',doctors[2].name,'Sem vínculo'],
+      ['14:00–19:00','Vaga aberta','CLT (previsto)'], ['19:00–07:00','Vaga aberta','Sem vínculo'],
+    ];
+    const badges = panel.locator('[data-employment-badge]');
+    for (const width of [1440,390,360]) {
+      await page.setViewportSize({width,height:width === 1440 ? 1100 : 1000});
+      for (const dark of [false,true]) {
+        await setDark(dark);
+        const theme = dark ? 'escuro' : 'claro';
+        for (const view of ['Dia','Semana','Mês']) {
+          await switchView(view);
+          await tone('available').nth(1).waitFor();
+          assert.equal(await badges.count(),expected.length);
+          for (const [time,name,contract] of expected) {
+            const card = grid.locator('.nv-grid-shift').filter({hasText:name}).filter({hasText:time});
+            const badge = card.locator('[data-employment-badge]');
+            assert.equal(await badge.innerText(),contract);
+            const [bg,fg,fits] = await badge.evaluate(el => [
+              getComputedStyle(el).backgroundColor,getComputedStyle(el).color,
+              el.scrollWidth <= el.clientWidth + 1 && el.closest('button').scrollWidth <= el.closest('button').clientWidth + 1,
+            ]);
+            const values = [luminance(bg), luminance(fg)];
+            assert.ok((Math.max(...values)+0.05)/(Math.min(...values)+0.05) >= 4.5,contract);
+            assert.ok(fits, [view,width,contract].join(' '));
+          }
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          if (width === 1440 || view === 'Dia') {
+            if (width < 768) await tab('Geral').evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - 64));
+            await page.mouse.move(0,0);
+            await capture(`geral-${view}-${width}-${theme}`,view === 'Mês');
+          }
+        }
+        await page.getByRole('navigation',{name:/^Visualização da escala/})
+          .getByRole('button',{name:width === 1440 ? 'Plantões' : 'Lista',exact:true}).click();
+        await tone('available').nth(1).waitFor();
+        assert.equal(await badges.count(),expected.length);
+        await panel.getByText('Confirmado',{exact:true}).first().waitFor();
+        await panel.getByText('Aguardando confirmação',{exact:true}).first().waitFor();
+        if (width === 1440) await capture(`geral-lista-${width}-${theme}`);
+      }
+    }
+    await switchView('Dia');
+    await tone('available').nth(1).waitFor();
+    await tab('PJ').click();
+    assert.equal(await tone('night').count(),2);
+    assert.equal(await tone('day').count(),0);
+    await tab('Prefeitura').click();
+    assert.match(await tone('day').innerText(),/Bruno Reis/);
+    await tab('Geral').click();
+    assert.equal(await badges.count(),expected.length);
+    checks.push('Geral com CLT e Prefeitura no mesmo posto, extras PJ, sem vínculo, vagas e situações da lista');
+
+    // At 14:00 the 08:00 post and 13:00 gap have already started. Only 15:00 accepts applications.
+    const date = coverageLocalDate(Date.now() - 86400000, zone);
+    await page.clock.setFixedTime(new Date(date + 'T14:00:00-03:00'));
+    sector.coverage_periods[0].requiredDoctors = 4;
+    const partial = { ...plan, date };
+    rows = [
+      withPost(part('covered','07:00','13:00','ana',{date,employment_type:'clt'}),'partial',1,partial),
+      withPost(part('gap','13:00','19:00',null,{date,employment_type:'pj'}),'partial',1,partial),
+      part('uncovered','08:00','14:00',null,{date,employment_type:null,approval_started_at:date+'T08:00:00-03:00'}),
+      part('open-future','15:00','19:00',null,{date,employment_type:'clt',approval_started_at:date+'T15:00:00-03:00'}),
+      part('night','19:00','07:00','bruno',{date,employment_type:'concursado'}),
+    ];
+    await page.goto(location.replace(day,date).replace('view=list','view=day'));
+    const cell = grid.locator('td').filter({hasText:doctors[0].name});
+    const slot = time => cell.locator('.nv-grid-shift').filter({hasText:time});
+    const style = card => card.evaluate(el => {
+      const css = getComputedStyle(el);
+      return [css.backgroundColor,css.borderColor,css.borderStyle,css.color,getComputedStyle(el.querySelector('svg')).color];
+    });
+    for (const width of [1440,390,360]) {
+      await page.setViewportSize({width,height:width === 1440 ? 1050 : 1000});
+      for (const dark of [false,true]) {
+        await setDark(dark);
+        for (const view of ['Dia','Semana','Mês']) {
+          await switchView(view);
+          await page.mouse.move(0,0);
+          await slot('15:00–19:00').getByText('Vaga aberta',{exact:true}).waitFor();
+          const red = await style(slot('15:00–19:00'));
+          assert.equal(red[3],dark ? 'rgb(253, 162, 172)' : 'rgb(171, 57, 76)');
+          assert.equal(red[4],red[3]);
+          for (const time of ['08:00–14:00','13:00–19:00']) {
+            const card = slot(time);
+            assert.deepEqual(await style(card),red);
+            assert.match(await card.innerText(),/Vaga aberta/);
+            assert.match(await card.getAttribute('title'),/^Vaga aberta/);
+          }
+          assert.match(await slot('13:00–19:00').innerText(),/PJ \(previsto\)/);
+          assert.match(await slot('07:00–13:00').innerText(),/Ana Ribeiro[\s\S]*CLT/);
+          assert.equal(await slot('07:00–13:00').getAttribute('data-schedule-tone'),'day');
+          assert.equal(await slot('19:00–07:00').getAttribute('data-schedule-tone'),'night');
+          const planned = cell.locator('[data-schedule-tone="planned"]');
+          assert.match(await planned.innerText(),/Posto previsto por criar/);
+          const neutral = await style(planned);
+          assert.equal(neutral[2],'dashed');
+          assert.notEqual(neutral[0],red[0]);
+          assert.notEqual(neutral[3],red[3]);
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+          if (width < 768) await tab('Geral').evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - 64));
+          await capture(`vagas-${view}-${width}-${dark?'escuro':'claro'}`,width === 1440 && view === 'Mês');
+        }
+      }
+    }
+    checks.push('Cartões de vaga publicada, posto sem médico e trecho descoberto idênticos, previsão neutra e tracejada');
     assert.equal(writes.length,0);
   } else if (calendarOnly) {
     await page.goto(pageUrl+'/relatorios/plantoes');

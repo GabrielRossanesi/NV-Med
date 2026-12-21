@@ -150,7 +150,7 @@ export default function ScheduleCalendarView(props: Props) {
     };
   });
   return <>
-    <ScheduleMonthGrid mobile={props.mobile} onSelectDate={onSelectDate} days={summaries} offset={view === 'month' ? firstDayOffset : 0} mode={view} filtered={filtered}
+    <ScheduleMonthGrid mobile={props.mobile} showEmployment={!employment} onSelectDate={onSelectDate} days={summaries} offset={view === 'month' ? firstDayOffset : 0} mode={view} filtered={filtered}
       vacanciesOnly={statusFilter === 'open' || coverageFilter === 'open'} selectedDate={date} today={localDate()} onOpenDay={openSelection}
       onOpenEntry={(entry, day, origin) => {
         if (!entry.shiftId) {

@@ -12,7 +12,7 @@ export function selectedScheduleSector(unitId: string, sectorId: string, units: 
     && item.organizationId === unit.organizationId && item.status === 'active');
 }
 
-export type ScheduleAllocation = {
+export type ScheduleAllocation = Pick<Shift, 'employmentType'> & {
   id: string;
   shiftId?: string;
   sectorId?: string;
@@ -62,15 +62,17 @@ export function vacancyCounts(shifts: Shift[], context: VacancyContext) {
 export function scheduleAllocations(period: CoveragePeriodSummary, doctors: Map<string, Pick<Doctor, 'name'>>, context: VacancyContext): ScheduleAllocation[] {
   const time = { kind: period.period.kind, startTime: period.period.startTime, endTime: period.period.endTime };
   const entries: ScheduleAllocation[] = [
-    ...period.assigned.map(shift => ({ ...time, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
+    ...period.assigned.map(shift => ({ ...time, date: shift.date, startTime: shift.startTime, endTime: shift.endTime, employmentType: shift.employmentType,
       id: shift.id, shiftId: shift.id, name: doctors.get(shift.doctorId || '')?.name || 'Médico escalado', vacant: false })),
     ...period.vacancies.map(shift => {
-      const { available, label } = scheduleVacancy(shift, context);
+      const { state, label } = scheduleVacancy(shift, context);
+      // Na grade, um posto já iniciado sem médico também é uma vaga. A captação continua regida por scheduleVacancy.
+      const openCard = state === 'open' || state === 'uncovered';
       const span = coverageSpan(shift);
       return { ...time, date: shift.date, startTime: shift.startTime, endTime: shift.endTime,
-        id: shift.id, shiftId: shift.id, name: label,
+        id: shift.id, shiftId: shift.id, name: state === 'uncovered' ? vacancyLabels.open : label, employmentType: shift.employmentType,
         ...(span && { duration: coverageDuration(coverageMinutes(span)) }),
-        vacant: true, vacancyState: available ? 'available' as const : 'unpublished' as const };
+        vacant: true, vacancyState: openCard ? 'available' as const : 'unpublished' as const };
     }),
     ...Array.from({ length: period.uncreated }, (_, index) => ({ ...time,
       id: `uncreated-${time.kind}-${index}`, name: 'Posto previsto por criar', vacant: true, vacancyState: 'planned' as const })),

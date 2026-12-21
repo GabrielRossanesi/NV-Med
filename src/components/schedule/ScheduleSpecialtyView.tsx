@@ -34,7 +34,7 @@ export default function ScheduleSpecialtyView({ vacancyContext, doctors, sectors
               <Icon size={12} aria-hidden="true"/><span className="sr-only">{coveragePeriodLabel(kind)}</span>
               {new Date(`${shift.date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')} · {shift.startTime}–{shift.endTime}
             </span>
-            <EmploymentBadge employment={shift.employmentType}/>
+            <EmploymentBadge allocation employment={shift.employmentType} provisional={!shift.doctorId}/>
           </button>;
         })}</div>
       </div>;

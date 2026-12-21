@@ -1,25 +1,41 @@
 /* Geral herda o verde do tema. Vagas e indicadores mantêm suas cores de estado. */
-[data-schedule-employment="clt"] {
+:is([data-schedule-employment="clt"], [data-employment-badge="clt"]) {
   --schedule-day-bg: #EEE5FF;
   --schedule-day-text: #502D80;
   --schedule-night-bg: #56328A;
   --schedule-night-text: #FAF6FF;
 }
-[data-schedule-employment="concursado"] {
+:is([data-schedule-employment="concursado"], [data-employment-badge="concursado"]) {
   --schedule-day-bg: #FFEDBE;
   --schedule-day-text: #774507;
   --schedule-night-bg: #8C5007;
   --schedule-night-text: #FFFAEB;
 }
-[data-schedule-employment="pj"] {
+:is([data-schedule-employment="pj"], [data-employment-badge="pj"]) {
   --schedule-day-bg: #DEEDFF;
   --schedule-day-text: #1B4682;
   --schedule-night-bg: #1D498D;
   --schedule-night-text: #F4F9FF;
 }
-.dark [data-schedule-employment="clt"] { --schedule-day-bg: #DBC6FA; }
-.dark [data-schedule-employment="concursado"] { --schedule-day-bg: #F6D38C; }
-.dark [data-schedule-employment="pj"] { --schedule-day-bg: #B8D9FB; }
+.dark :is([data-schedule-employment="clt"], [data-employment-badge="clt"]) { --schedule-day-bg: #DBC6FA; }
+.dark :is([data-schedule-employment="concursado"], [data-employment-badge="concursado"]) { --schedule-day-bg: #F6D38C; }
+.dark :is([data-schedule-employment="pj"], [data-employment-badge="pj"]) { --schedule-day-bg: #B8D9FB; }
+
+.nv-badge[data-employment-badge] {
+  max-width: 100%;
+  padding: .125rem .375rem;
+  border-radius: .375rem;
+  background: var(--schedule-day-bg);
+  color: var(--schedule-day-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+  line-height: 1rem;
+  white-space: normal;
+}
+.nv-badge[data-employment-badge="none"] {
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+}
+
 [data-schedule-employment] .nv-schedule-entry:is([data-schedule-tone="day"], [data-schedule-tone="night"]) {
   --schedule-entry-border: color-mix(in srgb, currentColor 45%, transparent);
 }

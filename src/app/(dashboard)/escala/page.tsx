@@ -146,7 +146,7 @@ function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctor
         <span className="min-w-0 flex-1">
           <span className="block break-words text-sm font-semibold">{doctor?.name || (item.doctorId ? 'Médico escalado' : item.status === 'cancelled' ? 'Cancelado' : vacancy.label)}{gap && ` · ${coverageDuration(coverageMinutes(gap))}`}</span>
           <span className="block break-words text-xs text-text-muted">{[unit?.name, sector?.name || item.sector, item.specialty].filter(Boolean).join(' · ')}</span>
-          <span className="mt-0.5 inline-block"><EmploymentBadge employment={item.employmentType} provisional={!item.doctorId}/></span>
+          <span className="mt-0.5 inline-block"><EmploymentBadge allocation employment={item.employmentType} provisional={!item.doctorId}/></span>
           {financial && <PaymentLabel shift={item}/>}
           {item.status !== 'open' && <span className="block text-xs font-medium text-primary">{status}</span>}
         </span><ChevronRight size={15} className="shrink-0 text-text-muted" aria-hidden="true"/>
@@ -154,10 +154,16 @@ function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctor
     })}
   </div> : <p className="rounded-xl border border-dashed border-border p-4 text-sm text-text-muted">Nenhum plantão neste dia com os filtros selecionados.</p>;
   if (!days.length) return <p role="status" className="rounded-xl border border-dashed border-border px-4 py-12 text-center text-sm text-text-secondary">Nenhum plantão ou vaga corresponde aos filtros neste período.</p>;
+  const columns = financial
+    ? '@min-[68rem]:grid-cols-[105px_110px_minmax(180px,1fr)_minmax(180px,1.2fr)_110px_125px_150px]'
+    : '@min-[68rem]:grid-cols-[105px_110px_minmax(180px,1fr)_minmax(180px,1.2fr)_125px_150px]';
   return <section className="space-y-3">
     <div className="flex flex-wrap items-end justify-between gap-3"><h2 className="text-base font-semibold">Plantões individuais</h2><span className="text-xs font-medium text-text-muted">{shifts.length} {shifts.length === 1 ? 'plantão criado' : 'plantões criados'}</span></div>
     <div className="@container overflow-hidden rounded-xl border border-border bg-card-bg">
-      <div className="hidden grid-cols-[105px_110px_minmax(180px,1fr)_minmax(180px,1fr)_100px_125px_150px] gap-3 border-b border-border bg-surface-muted/60 px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-text-muted @min-[68rem]:grid"><span>Plantão</span><span>Horário</span><span>Unidade · setor</span><span>Médico</span><span>Vínculo</span><span>Situação</span><span>Ação</span></div>
+      <div className={`hidden ${columns} gap-3 border-b border-border bg-surface-muted/60 px-4 py-3 text-[10px] font-semibold uppercase tracking-wider text-text-muted @min-[68rem]:grid`}>
+        <span>Plantão</span><span>Horário</span><span>Unidade · setor</span><span>Médico e vínculo</span>
+        {financial && <span>Pagamento</span>}<span>Situação</span><span>Ação</span>
+      </div>
       {days.map(day => { const dayItems = shifts.filter(item => coverageDate(item) === day); const assigned = dayItems.filter(item => item.doctorId).length; const { open: vacancies, uncovered, unavailable } = vacancyCounts(dayItems, vacancyContext); return <section key={day} className="border-b border-border last:border-0">
         <div className="flex flex-wrap items-center justify-between gap-2 bg-surface-muted/25 px-4 py-3"><div><p className="text-sm font-semibold capitalize text-text-primary">{new Date(day + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p><p className="mt-0.5 text-[11px] text-text-muted">{dayItems.length} {dayItems.length === 1 ? 'plantão individual' : 'plantões individuais'}</p></div><div className="flex flex-wrap items-center gap-3 text-xs"><span className="flex items-center gap-1.5 text-success"><Users size={14}/>{assigned} escalado{assigned === 1 ? '' : 's'}</span>{vacancies > 0 && <span className="flex items-center gap-1.5 font-medium text-danger"><AlertTriangle size={14}/>{vacancies} {vacancies === 1 ? 'vaga aberta' : 'vagas abertas'}</span>}
           {uncovered > 0 && <span>{uncovered} {uncovered === 1 ? 'posto sem médico' : 'postos sem médico'}</span>}
@@ -174,7 +180,7 @@ function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctor
           const kind = coverageKindForShift(item, sector ? sectorCoveragePeriods(sector) : []);
           const PeriodIcon = kind === 'day' ? Sun : Moon;
           const warning = doctor ? doctorWarnings.get(doctor.id) : undefined;
-          return <div key={item.id} className="grid gap-3 px-4 py-4 transition hover:bg-state-hover @min-[68rem]:grid-cols-[105px_110px_minmax(180px,1fr)_minmax(180px,1fr)_100px_125px_150px] @min-[68rem]:items-center">
+          return <div key={item.id} className={`grid gap-3 px-4 py-4 transition hover:bg-state-hover ${columns} @min-[68rem]:items-center`}>
             <span data-schedule-tone={item.doctorId ? kind : vacancy?.available ? 'available' : 'unpublished'}
               className="nv-schedule-entry inline-flex w-fit items-center gap-1.5 rounded-lg px-2 py-1.5">
               <PeriodIcon size={14} aria-hidden="true"/>
@@ -183,8 +189,11 @@ function ScheduleList({ financial, days, shifts, units, sectors, doctors, doctor
             </span>
             <span className="flex items-center gap-1.5 text-xs font-medium tabular-nums text-text-secondary"><Clock3 size={13}/>{item.startTime}–{item.endTime}</span>
             <span className="min-w-0"><span className="block truncate text-sm font-semibold text-text-primary">{unit?.name || 'Unidade'}</span><span className="mt-0.5 block truncate text-xs text-text-muted">{sector?.name || item.sector || 'Setor'}{item.specialty ? ` · ${item.specialty}` : ''}</span>{item.coverageMode === 'adhoc' && <span className="mt-1 block text-xs text-primary">{item.coverageReason}</span>}</span>
-            <span title={assignee} className={`flex min-w-0 items-center gap-1.5 break-words text-sm font-medium ${item.doctorId ? 'text-text-primary' : 'text-text-secondary'}`}>{assignee}{warning?.warning && <AlertTriangle size={13} className={warning.blocked ? 'shrink-0 text-danger' : 'shrink-0 text-warning'} aria-label="Pendência documental"/>}</span>
-            {financial ? <PaymentLabel shift={item}/> : <span><EmploymentBadge employment={item.employmentType} provisional={!item.doctorId}/></span>}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+              <span title={assignee} className={`flex min-w-0 items-center gap-1.5 wrap-anywhere text-sm font-medium ${item.doctorId ? 'text-text-primary' : 'text-text-secondary'}`}>{assignee}{warning?.warning && <AlertTriangle size={13} className={warning.blocked ? 'shrink-0 text-danger' : 'shrink-0 text-warning'} aria-label="Pendência documental"/>}</span>
+              <EmploymentBadge allocation employment={item.employmentType} provisional={!item.doctorId}/>
+            </span>
+            {financial && <PaymentLabel shift={item}/>}
             <span className={`inline-flex items-center gap-1 text-xs font-medium ${item.exchangeRequested || item.status === 'pending' ? 'text-warning' : vacancy?.available ? 'text-danger' : item.status === 'confirmed' ? 'text-success' : 'text-text-secondary'}`}>{item.exchangeRequested && <Repeat2 size={13}/>}
               {item.exchangeRequested ? 'Troca solicitada' : vacancy?.label || statusLabels[item.status]}</span>
             <span className="flex items-center gap-1"><button type="button" onClick={() => onEdit(item)} className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-2 text-xs font-semibold text-primary transition hover:border-primary/40 hover:bg-primary/5">{doctor ? <ArrowRightLeft size={13}/> : <UserRoundPlus size={13}/>} {item.status === 'cancelled' ? 'Ver detalhes' : item.doctorId ? 'Ver ficha' : vacancy?.available ? 'Preencher' : 'Ver posto'}</button>{onDelete && !item.coveragePost && <button type="button" aria-label={`Excluir plantão ${sequence} de ${formatDay(day)}`} title="Excluir plantão" onClick={() => onDelete(item)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-text-muted transition hover:bg-danger/5 hover:text-danger"><Trash2 size={15}/></button>}</span>

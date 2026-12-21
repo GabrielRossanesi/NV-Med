@@ -48,7 +48,7 @@ export default function ScheduleDoctorView({ doctors, sectors, units, shifts, al
               {new Date(`${shift.date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')} · {time}
             </span>
             <span className="mt-0.5 block max-w-40 wrap-anywhere text-xs">{sector?.name || shift.sector || unit?.name || 'Setor'}</span>
-            <EmploymentBadge employment={shift.employmentType}/>
+            <EmploymentBadge allocation employment={shift.employmentType}/>
           </button>;
         })}</div>
       </div>;

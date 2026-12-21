@@ -101,7 +101,7 @@ test('availability is fail-closed and excludes expired, paid, cancelled, complet
   }
 });
 
-test('cards and history use the same cutoff and publication status, including on the current day', () => {
+test('calendar presents uncovered posts as red vacancies without changing availability, history or actions', () => {
   const shift = { ...base, id: 'vacancy', doctorId: undefined, status: 'open', approvalStartedAt: day + 'T10:00:00Z' };
   const start = Date.parse(shift.approvalStartedAt);
   for (const [now, published, label] of [
@@ -112,11 +112,45 @@ test('cards and history use the same cutoff and publication status, including on
   ]) {
     const options = { shifts: [shift], now, availableVacancyIds: published ? new Set([shift.id]) : new Set(), onHistory: noop };
     const html = inspector(options);
-    assert.ok(table(options).includes(label));
+    const card = table(options);
+    if (label === 'Posto sem médico') {
+      assert.match(card, /title="Vaga aberta · [^"]+"[^>]+data-schedule-tone="available"/);
+      assert.doesNotMatch(card, /Posto sem médico/);
+      assert.doesNotMatch(table({ ...options, statusFilter: 'open' }), /Vaga aberta/);
+      assert.match(table({ ...options, statusFilter: 'uncovered' }), /Vaga aberta/);
+    } else {
+      assert.ok(card.includes(label));
+    }
     assert.ok(html.split('</article>')[0].includes(label));
     assert.ok(html.includes(`Ver histórico · ${label} ·`));
     if (label !== 'Vaga aberta') assert.doesNotMatch(html, /Vaga aberta|Ver vaga|Preencher vaga/);
   }
+});
+
+test('only the saved gap is red in a partial post, while the assigned segment and planned slot keep their tones', () => {
+  const post = { id: 'post', date: day, startTime: '07:00', endTime: '19:00', capacity: 1, published: false,
+    startsAt: day + 'T10:00:00Z', endsAt: day + 'T22:00:00Z' };
+  const split = day + 'T16:00:00Z';
+  const shifts = [
+    { ...base, employmentType: 'clt', endTime: '13:00', coveragePost: { ...post, segmentStartsAt: post.startsAt, segmentEndsAt: split } },
+    { ...base, id: 'gap', startTime: '13:00', employmentType: 'pj', doctorId: undefined, status: 'open',
+      coveragePost: { ...post, segmentStartsAt: split, segmentEndsAt: post.endsAt } },
+  ];
+  const options = { shifts, now: Date.parse(split), sectors: [{ ...sector, requiredDoctors: 2 }] };
+  for (const view of ['month','week','day']) {
+    for (const mobile of [true,false]) {
+      const html = table({ ...options, view, mobile });
+      assert.equal(count(html, 'data-schedule-tone="available"'), 1);
+      assert.match(html, /title="Ana Carolina de Albuquerque · Diurno · 07:00–13:00"[^>]+data-schedule-tone="day"/);
+      assert.match(html, /title="Vaga aberta · Diurno · 13:00–19:00 · 6h"[^>]+data-schedule-tone="available"/);
+      assert.match(html, /title="Posto previsto por criar · [^"]+"[^>]+data-schedule-tone="planned"/);
+      assert.match(html, />CLT</);
+      assert.match(html, /PJ \(previsto\)/);
+      assert.doesNotMatch(html, /Posto sem médico/);
+    }
+  }
+  assert.match(render({ ...options, mobile:true, view:'week' }), /Com vaga aberta/);
+  assert.deepEqual(vacancyCounts(shifts, options), { open:0, uncovered:1, unavailable:0 });
 });
 
 test('history never turns an assigned shift with missing doctor metadata into a vacancy', () => {
@@ -438,6 +472,30 @@ test('allocation entries separate filled positions from vacancies without admini
   assert.ok(entries.every(entry => !('status' in entry) && !('exchangeRequested' in entry)));
 });
 
+test('Geral shows each segment contract independently, including planned vacancies and missing contracts', () => {
+  const post = { id: 'split', date: day, capacity: 1, startTime: '07:00', endTime: '19:00',
+    startsAt: day + 'T10:00:00Z', endsAt: day + 'T22:00:00Z' };
+  const split = day + 'T16:00:00Z';
+  const shifts = [
+    { ...base, employmentType: 'clt', endTime: '13:00', coveragePost: { ...post, segmentStartsAt: post.startsAt, segmentEndsAt: split } },
+    { ...assigned[1], employmentType: 'concursado', startTime: '13:00', coveragePost: { ...post, segmentStartsAt: split, segmentEndsAt: post.endsAt } },
+    { ...base, id: 'extra', coverageMode: 'adhoc', employmentType: 'pj', startTime: '13:00' },
+    assigned[2],
+    { ...base, id: 'vacancy', doctorId: undefined, status: 'open', employmentType: 'concursado' },
+    { ...base, id: 'v2', doctorId: undefined, status: 'open' },
+  ];
+  for (const view of ['month', 'week', 'day']) {
+    const html = table({ shifts, view });
+    assert.equal(count(html, 'data-employment-badge='), shifts.length);
+    assert.equal(count(html, 'Sem vínculo'), 2);
+    assert.equal(count(html, 'Prefeitura (previsto)'), 1);
+    assert.equal(count(html, '>Prefeitura<'), 1);
+    assert.equal(count(html, '>CLT<'), 1);
+    assert.equal(count(html, '>PJ<'), 1);
+    assert.doesNotMatch(table({ shifts, view, employment: 'pj' }), /data-employment-badge/);
+  }
+});
+
 test('monthly calendar shows names, times and vacancies throughout the month without administrative state', () => {
   const shifts = [base, { ...assigned[1], status: 'pending' }, { ...assigned[2], date: '2026-11-30', startTime: '19:00', endTime: '07:00' }];
   const html = table({ view: 'month', shifts, doctorWarnings: new Map([[base.doctorId, { warning: true, blocked: true }]]) });
@@ -495,7 +553,8 @@ function renderPage(query = '') {
   return renderToStaticMarkup(createElement(SchedulePage));
 }
 
-test('employment tabs share the calendar and use the shift or vacancy contract, including untyped entries only in Geral', () => {
+test('employment tabs share the calendar and use the shift or vacancy contract, including untyped entries only in Geral', t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T23:59:00Z') });
   const query = `unitId=unit&sectorId=sector&date=${day}`;
   const contracts = ['clt', 'concursado', 'pj'];
   const periods = [
@@ -520,7 +579,8 @@ test('employment tabs share the calendar and use the shift or vacancy contract, 
         assert.doesNotMatch(html, /Modalidade de contratação/);
         assert.equal(count(html, 'data-schedule-tone="day"'), employment ? 1 : 4);
         assert.equal(count(html, 'data-schedule-tone="night"'), employment ? 1 : 3);
-        assert.equal(count(html, 'data-schedule-tone="unpublished"'), !employment ? 2 : employment === 'clt' ? 1 : 0);
+        const vacancyTone = view === 'list' ? 'unpublished' : 'available';
+        assert.equal(count(html, `data-schedule-tone="${vacancyTone}"`), !employment ? 2 : employment === 'clt' ? 1 : 0);
         if (employment) assert.doesNotMatch(html, /Posto previsto por criar/);
       }
       for (const mobile of [false, true]) {

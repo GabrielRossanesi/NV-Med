@@ -34,10 +34,10 @@ function DayCount({ item, filtered, vacanciesOnly }: { item: ScheduleMonthDay; f
   </span>;
 }
 
-export default function ScheduleMonthGrid({ days, offset, selectedDate, today, onOpenDay, onOpenEntry, onSelectDate, mobile, mode = 'month', filtered = false, vacanciesOnly = false }: {
+export default function ScheduleMonthGrid({ days, offset, selectedDate, today, onOpenDay, onOpenEntry, onSelectDate, mobile, showEmployment, mode = 'month', filtered = false, vacanciesOnly = false }: {
   days: ScheduleMonthDay[]; offset: number; selectedDate: string; today: string; onOpenDay: (day: string, origin: HTMLButtonElement) => void;
   onOpenEntry: (entry: ScheduleAllocation, day: string, origin: HTMLButtonElement) => void;
-  onSelectDate: (date: string) => void; mobile?: boolean;
+  onSelectDate: (date: string) => void; mobile?: boolean; showEmployment: boolean;
   mode?: 'month' | 'week' | 'day'; filtered?: boolean; vacanciesOnly?: boolean;
 }) {
   const results = useResultsMotion(days.length, [mode, days[0]?.day, filtered, vacanciesOnly].join('/'));
@@ -104,7 +104,7 @@ export default function ScheduleMonthGrid({ days, offset, selectedDate, today, o
               <span hidden id={`schedule-count-${item.day}`}>
                 {filtered && `${resultLabel(item.entries.length, vacanciesOnly)}. `}{coverageLabel(item)}
               </span>
-              <ScheduleAllocationList entries={item.entries} mode={agenda ? 'day' : mode} onOpen={(entry, origin) => onOpenEntry(entry, item.day, origin)}/>
+              <ScheduleAllocationList entries={item.entries} showEmployment={showEmployment} mode={agenda ? 'day' : mode} onOpen={(entry, origin) => onOpenEntry(entry, item.day, origin)}/>
               {!item.entries.length && <p className="py-3 text-center text-xs text-text-muted">{filtered ? 'Nenhum resultado' : 'Sem plantões'}</p>}
             </td>;
           })}
