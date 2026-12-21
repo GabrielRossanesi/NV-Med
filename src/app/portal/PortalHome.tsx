@@ -196,6 +196,8 @@ function Documents({ doctor }: { doctor: string }) {
 }
 
 export default function PortalHome({ email, initialOrganization }: { email: string; initialOrganization: string }) {
+  const [destination, setDestination] = useState<{ id: string; date: string; version: number }>();
+  const [updates] = useState(() => new EventTarget());
   const [enrollments, setEnrollments] = useState<Enrollment[] | null>(null);
   const [error, setError] = useState('');
   const [organization, setOrganization] = useState(initialOrganization);
@@ -235,13 +237,17 @@ export default function PortalHome({ email, initialOrganization }: { email: stri
   return <main className="nv-content nv-portal-content mx-auto min-h-svh max-w-5xl space-y-5 px-4 py-6 sm:space-y-6 sm:px-8 sm:py-10">
     <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-5 max-md:pb-3">
       <div><BrandLogo size={112} /><h1 className="nv-page-title mt-2">Portal do médico</h1></div>
-      {email && <button className="nv-button-secondary" onClick={() => void logoutCurrentSession().catch(failure => setError(failure.message))}>Sair</button>}
+      {email && <div className="flex items-center gap-2">
+        <NotificationInbox preferences revision={revision} updates={updates}
+          onShift={(id, date) => setDestination(previous => ({ id, date, version: (previous?.version || 0) + 1 }))}/>
+        <button className="nv-button-secondary" onClick={() => void logoutCurrentSession().catch(failure => setError(failure.message))}>Sair</button>
+      </div>}
     </header>
     {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
     {editingDoctor && <DoctorProfileEditor doctorId={editingDoctor} own onClose={() => setEditingDoctor(null)} onSaved={() => { setEditingDoctor(null); setRevision(v => v + 1); }}/>}
     {!email ? <RegisterAccount organization={initialOrganization}/> : <>
       {enrollments === null && !error && <LoadingRows label="Carregando credenciamento…"/>}
-      {enrollments?.some(item => item.status === 'approved') && <><PortalSchedule enrollments={enrollments}/><PortalAbsences key={`${email}:${organization}`}/></>}
+      {enrollments?.some(item => item.status === 'approved') && <><PortalSchedule key={destination?.version} destination={destination} updates={updates} enrollments={enrollments}/><PortalAbsences key={`${email}:${organization}`}/></>}
       {enrollments?.map((item, index) => <section key={item.doctor_id} id={index === 0 ? 'portal-perfil' : undefined} className="space-y-3">
         <div className="nv-panel p-4 sm:p-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">{item.organization}</p>
@@ -269,7 +275,6 @@ export default function PortalHome({ email, initialOrganization }: { email: stri
           onSaved={() => { setCatalog(null); setRevision(value => value + 1); }}/>}
         {catalog && previous && previous.status !== 'correction_requested' && <p className="text-sm text-text-muted">Seu cadastro nesta empresa já está acima.</p>}
       </section>}
-      <NotificationInbox preferences revision={revision}/>
     </>}
   </main>;
 }

@@ -4,10 +4,11 @@ import { SingleSelect } from '@/components/selection/Select';
 import { LoadingRows } from '@/components/LoadingState';
 import { useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, ArrowUpRight, Building2, CalendarDays, CalendarCheck, ChevronDown, ChevronLeft, ChevronRight, Clock3, type LucideIcon } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3, type LucideIcon } from 'lucide-react';
 import DashboardPendingQueue from '@/components/DashboardPendingQueue';
 import OperationalIndicators, { useOperationalCounts } from '@/components/OperationalIndicators';
 import AttendanceIndicators from '@/components/schedule/AttendanceIndicators';
+import { shiftApprovalLabels } from '@/lib/shiftApproval';
 import { useAvailableScheduleVacancies } from '@/components/schedule/useAvailableScheduleVacancies';
 import UserAvatar from '@/components/UserAvatar';
 import { coverageDays, coverageWeeks, dashboardAgenda, dashboardRange, dashboardShiftMatches, moveDashboardMonth, shiftScheduleHref, type DashboardPeriod } from '@/lib/dashboardOverview';
@@ -220,20 +221,26 @@ function UpcomingPanel({ today, shifts, unitById, doctorById, filters }: {
   const [page, setPage] = useState({ key: '', index: 0 });
   const { start: day, end } = dashboardRange(today, selected, month);
   useWorkspacePeriod('agenda',{start:day,end});
-  const agenda = useMemo(() => dashboardAgenda(shifts, day, end, selected !== 'month'), [shifts, day, end, selected]);
+  const [mode, setMode] = useState<'approved' | 'pending'>('approved');
+  const pending = useMemo(() => dashboardAgenda(shifts, day, end, selected !== 'month', true), [shifts, day, end, selected]);
+  const approved = useMemo(() => dashboardAgenda(shifts, day, end, selected !== 'month'), [shifts, day, end, selected]);
+  const agenda = mode === 'pending' ? pending : approved;
   const pageSize = selected === 'month' ? 8 : 4;
   const pageCount = Math.ceil(agenda.length / pageSize);
-  const pageKey = JSON.stringify([selected, day, filters]);
+  const pageKey = JSON.stringify([selected, day, filters, mode]);
   const pageIndex = page.key === pageKey ? Math.max(0, Math.min(page.index, pageCount - 1)) : 0;
   const scheduleHref = '/escala?' + new URLSearchParams({ date: day, ...(selected === 'month' && { view: 'month' }), ...(filters.unit && { unitId: filters.unit }), ...(filters.specialty && { specialty: filters.specialty }), ...(filters.employment && { contratacao: filters.employment }) });
 
   return <section aria-labelledby="agenda-title" className="nv-panel self-start rounded-[1.375rem] p-4 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <h2 id="agenda-title" className="nv-section-title">Próximos plantões confirmados</h2>
+      <h2 id="agenda-title" className="nv-section-title">Confirmações de plantões</h2>
       <SegmentedControl label="Período dos plantões" value={selected} onChange={setSelected} options={periodOptions} />
     </div>
     {selected === 'month' && <MonthNavigation month={month} onChange={setMonth} />}
     <p className="mb-3 mt-5 flex items-center gap-2 text-xs font-semibold text-text-muted"><CalendarDays size={15} aria-hidden="true" />{day !== end ? `${shortDate.format(dateAtNoon(day))} – ${shortDate.format(dateAtNoon(end))}` : displayDay(day)}</p>
+    <div className="mb-3"><SegmentedControl label="Situação da alocação" value={mode} onChange={setMode} options={[
+      { value: 'pending', label: `Aguardando (${pending.length})` }, { value: 'approved', label: `Aprovados (${approved.length})` },
+    ]}/></div>
     {agenda.length ? <ul className="divide-y divide-border border-y border-border">
       {agenda.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize).map(shift => {
         const doctor = doctorById.get(shift.doctorId || '');
@@ -241,22 +248,22 @@ function UpcomingPanel({ today, shifts, unitById, doctorById, filters }: {
           <UserAvatar name={doctor?.name || 'Médico'} className="row-span-2 mt-0.5 size-9" />
           <div className="min-w-0">
             <p className="wrap-anywhere text-sm font-semibold group-hover:text-primary">{doctor?.name || 'Médico escalado'}</p>
-            <p className="mt-0.5 wrap-anywhere text-xs leading-relaxed text-text-muted">{unitById.get(shift.unitId)?.name || 'Unidade'} · {shift.specialty || doctor?.specialty || 'Sem especialidade'}</p>
+            <p className="mt-0.5 wrap-anywhere text-xs leading-relaxed text-text-muted">{unitById.get(shift.unitId)?.name || 'Unidade'} · {shift.sector || shift.specialty || doctor?.specialty || 'Sem setor'}</p>
           </div>
           <ArrowUpRight size={15} className="mt-0.5 text-text-muted group-hover:text-primary" aria-hidden="true" />
           <div className="col-span-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <span className="inline-flex items-center gap-1.5 text-xs tabular-nums text-text-secondary"><Clock3 size={13} aria-hidden="true" />{shortDate.format(dateAtNoon(shift.date))} · {shortTime(shift.startTime)}–{shortTime(shift.endTime)}</span>
-            <span className="nv-badge bg-success/10 text-success">Confirmado</span>
+            <span className={`text-xs font-medium ${mode === 'pending' ? 'text-warning' : 'text-text-secondary'}`}>{shiftApprovalLabels[shift.approvalSource || 'legacy']}</span>
           </div>
         </Link></li>;
       })}
-    </ul> : <EmptyState icon={CalendarCheck} title="Nenhum plantão confirmado" detail="Consulte a escala do dia para acompanhar vagas e confirmações." />}
-    {selected === 'month' && pageCount > 1 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+    </ul> : <p className="nv-empty">{mode === 'pending' ? 'Nenhuma confirmação pendente neste período.' : 'Nenhum plantão aprovado neste período.'}</p>}
+    {pageCount > 1 && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
       <button type="button" className="nv-button-secondary" disabled={pageIndex === 0} onClick={() => setPage({ key: pageKey, index: pageIndex - 1 })}>Anterior</button>
       <span aria-live="polite">Página {pageIndex + 1} de {pageCount}</span>
       <button type="button" className="nv-button-secondary" disabled={pageIndex + 1 >= pageCount} onClick={() => setPage({ key: pageKey, index: pageIndex + 1 })}>Próxima</button>
     </div>}
-    <div className="mt-3"><TextLink href={scheduleHref}>{selected === 'month' ? 'Ver escala do mês' : selected === 'week' ? 'Abrir calendário da escala' : 'Ver escala do dia'}{agenda.length > pageSize ? ` (${agenda.length} confirmados)` : ''}</TextLink></div>
+    <div className="mt-3"><TextLink href={scheduleHref}>{selected === 'month' ? 'Ver escala do mês' : selected === 'week' ? 'Abrir calendário da escala' : 'Ver escala do dia'}</TextLink></div>
   </section>;
 }
 

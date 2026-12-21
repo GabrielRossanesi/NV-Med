@@ -27,7 +27,7 @@ function CompanyOverview({ children }: { children: React.ReactNode }) {
   const permissions = JSON.stringify([user.type, user.role, user.additionalPermissions]);
   const [live, setLive] = useState(initialStaffUpdates);
   const subscribe = pathname === '/dashboard' ? canViewPermission(user, 'dashboard')
-    : ['/escala', '/escala/candidaturas', '/escala/presenca'].includes(pathname) && canViewPermission(user, 'escala');
+    : ['/escala', '/escala/candidaturas', '/escala/presenca', '/escala/check-in'].includes(pathname) && canViewPermission(user, 'escala');
   useEffect(() => {
     if (!subscribe || !org) return;
     const client = createClient();

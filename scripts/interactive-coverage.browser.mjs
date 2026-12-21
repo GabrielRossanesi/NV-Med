@@ -20,6 +20,7 @@ const pageUrl = 'http://127.0.0.1:3119';
 const dataUrl = 'http://127.0.0.1:54329';
 const zone = 'America/Sao_Paulo';
 const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
+const operations = process.env.NVMED_OPERATIONS_BROWSER === '1' ? await import('./operations.browser.mjs') : null;
 const settlementOnly = process.env.NVMED_SETTLEMENT_BROWSER === '1';
 const gridOnly = process.env.NVMED_GRID_BROWSER === '1';
 const calendarOnly = process.env.NVMED_CALENDAR_BROWSER === '1';
@@ -96,6 +97,7 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (operations && operations.respond({ name, args, send, response, unit, sector, org, doctors, today, summary, fixtureEvents })) return;
     if (gridOnly && name === 'nv_schedule_available_vacancies') return send(rows.filter(row => row.id.startsWith('open-')).map(row => row.id));
     if (calendarOnly && name === 'nv_attendance_queue') return send([{
       id:'manual-test',kind:'check_in',source:'manual',date:today,time:'19:00',at:today+'T22:00:00Z',
@@ -266,7 +268,13 @@ try {
     await page.getByRole('heading',{name:'Escala médica',exact:true}).waitFor();
   }
 
-  if (gridOnly) {
+  if (operations) {
+    doctors.push({ ...doctors[0], id: 'daniel', name: 'Dr. Daniel Lima' });
+    const slots = ['pending','administrative','automatic','legacy'].map((source,index) => part('slot-'+index, '07:00', '13:00',
+      doctors[index % doctors.length].id, {date:today,sector:sector.name,approval_source:source,status:index ? 'confirmed' : 'pending'}));
+    rows = slots;
+    await operations.run({ page, pageUrl, capture, checks, slots, staff });
+  } else if (gridOnly) {
     doctors[2].name = 'Dra. Clara Melo de Albuquerque';
     for (let i = -35; i <= 35; i++) {
       const date = coverageLocalDate(Date.parse(today + 'T12:00:00Z') + i * 86_400_000, zone);
@@ -1162,7 +1170,7 @@ try {
   await writeFile(path.join(output,'checks.json'),JSON.stringify(checks,null,2));
   process.stdout.write(`${checks.length} fluxos no navegador verificados.\n`);
 } catch (error) {
-  if ((gridOnly || selectionOnly || settlementOnly || pricingOnly || attendanceOnly) && page) {
+  if ((operations || gridOnly || selectionOnly || settlementOnly || pricingOnly || attendanceOnly) && page) {
     await writeFile(path.join(output,'browser-error.txt'),await page.locator('body').ariaSnapshot());
   }
   throw error;

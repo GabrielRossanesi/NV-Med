@@ -43,8 +43,8 @@ export function dashboardShiftMatches(
   return specialty === (shift.specialty || doctors.get(shift.doctorId || '')?.specialty || (sector?.specialties.length === 1 ? sector.specialties[0] : undefined));
 }
 
-export function dashboardAgenda(shifts: Shift[], start: string, end: string, includeOvernight: boolean) {
-  return shifts.filter(shift => shift.status === 'confirmed' && shift.doctorId
+export function dashboardAgenda(shifts: Shift[], start: string, end: string, includeOvernight: boolean, pending = false) {
+  return shifts.filter(shift => (pending ? shift.status === 'pending' && shift.approvalSource === 'pending' : shift.status === 'confirmed') && shift.doctorId
     && ((shift.date >= start && shift.date <= end) || (includeOvernight && shiftTouchesDay(shift, start))))
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.id.localeCompare(b.id));
 }

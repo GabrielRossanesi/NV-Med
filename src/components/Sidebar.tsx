@@ -12,6 +12,7 @@ import {
   Building,
   Building2,
   CalendarDays,
+  Clock3,
   ChevronDown,
   FileText,
   LayoutDashboard,
@@ -27,7 +28,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { useStore } from '@/store/useStore';
-import { canViewPermission } from '@/lib/permissions';
+import { canPerformAction, canViewPermission } from '@/lib/permissions';
 import { logoutCurrentSession } from '@/lib/auth/logout';
 import UserAvatar from './UserAvatar';
 import MobileStaffNavigation from './MobileStaffNavigation';
@@ -37,6 +38,7 @@ const operationalItems = [
   { name: 'Dashboard', shortName: 'Início', href: '/dashboard', icon: LayoutDashboard, permission: 'dashboard' },
   { name: 'Médicos', shortName: 'Médicos', href: '/medicos', icon: Users, permission: 'medicos' },
   { name: 'Escalas', shortName: 'Escalas', href: '/escala', icon: CalendarDays, permission: 'escala' },
+  { name: 'Check-in / Check-out', shortName: 'Presença', href: '/escala/check-in', icon: Clock3, permission: 'escala' },
   { name: 'Unidades', shortName: 'Unidades', href: '/unidades', icon: Building2, permission: 'unidades' },
   { name: 'Documentos', shortName: 'Docs', href: '/documentos', icon: FileText, permission: 'documentos' },
   { name: 'Financeiro', shortName: 'Financeiro', href: '/financeiro', icon: WalletCards, permission: 'financeiro' },
@@ -78,7 +80,8 @@ export default function Sidebar() {
   const items = [
     ...(currentUser.type === 'saas_admin' ? adminItems : []),
     ...operationalItems,
-  ].filter((item) => canViewPermission(currentUser, item.permission));
+  ].filter((item) => item.href === '/escala/check-in' ? canPerformAction(currentUser, 'escala', 'approve')
+    : canViewPermission(currentUser, item.permission));
   // Only the most specific route is active (e.g. /admin/usuarios, not /admin as well).
   const activeHref = items.reduce((selected, item) =>
     (pathname === item.href || pathname.startsWith(`${item.href}/`)) && item.href.length > selected.length

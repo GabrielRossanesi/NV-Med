@@ -46,7 +46,7 @@ const api = createServer(async (request, response) => {
     const args = body.length ? JSON.parse(body) : {};
     if (name === 'nv_session_ready' || name === 'nv_reserve_document_upload') return send(true);
     if (name === 'nv_storage_usage') return send(args.refresh ? { ...snapshot, used_bytes: 960_000_000, level: 3 } : snapshot);
-    if (name === 'nv_portal_notifications') return send([notice]);
+    if (name === 'nv_action_inbox') return send({ items: [notice], unread: 1, total: 1 });
     if (name === 'nv_portal_document_target') {
       const target = args.target === document.id ? [{ doctor_id: doctor.id, organization_id: org.id, file_path: document.file_path }] : [];
       return send(target);

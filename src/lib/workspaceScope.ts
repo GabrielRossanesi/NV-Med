@@ -70,6 +70,7 @@ export function workspacePlan(path: string, params: URLSearchParams, organizatio
     plan.adminSummary=true;
   } else if (path === '/admin/usuarios') plan.users='global';
   else if (path === '/unidades') plan.units=true;
+  else if (path === '/escala/check-in') {plan.units=true;plan.sectors=true;}
   else if (path.startsWith('/unidades/')) {
     plan.unitId=routeId(path.split('/')[2]);plan.doctors=true;plan.units=true;plan.sectors=true;plan.shifts='all';
   } else if (path === '/medicos/credenciamento') plan.units=true;

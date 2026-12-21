@@ -111,7 +111,8 @@ export default function Header() {
 
         <div className="nv-topbar-actions flex items-center rounded-full border border-border bg-surface p-0.5 shadow-soft sm:gap-0.5 sm:p-1">
           {showSearch && <button type="button" className={actions} aria-label="Pesquisar na empresa" aria-haspopup="dialog" title="Pesquisar na empresa" onClick={() => setSearchOpen(true)}><Search size={18} aria-hidden="true" /></button>}
-          <NotificationInbox key={currentUser.id} variant="header" documentAlerts={documentAlerts} revision={overview.live.queue} />
+          <NotificationInbox key={currentUser.id + ':' + activeOrganizationId} organization={activeOrganizationId}
+            documentAlerts={documentAlerts} revision={overview.live.queue + overview.live.attendance + overview.live.schedule} />
           <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={`${actions} nv-topbar-secondary`}
             aria-label={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'} title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}>
             {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}

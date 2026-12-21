@@ -7,7 +7,7 @@ import { AlertCircle, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Cli
 import Dialog from '@/components/Dialog';
 import EmploymentBadge from '@/components/schedule/EmploymentBadge';
 import type { EmploymentType, ShiftApproval } from '@/types';
-import { shiftApprovalLabels, automaticShiftApprovalMessage } from '@/lib/shiftApproval';
+import { shiftApprovalLabels, automaticShiftApprovalMessage, portalApprovalAction } from '@/lib/shiftApproval';
 import { createClient } from '@/lib/supabase/client';
 import { portalError } from '@/lib/doctorPortal';
 import { notify } from '@/lib/notifications';
@@ -33,7 +33,7 @@ const shiftStyles = {
   unavailable: { label: vacancyLabels.unavailable, color: 'bg-surface-muted text-text-secondary', icon: XCircle },
   open: { label: vacancyLabels.open, color: 'bg-danger/10 text-danger', icon: AlertCircle },
   exchange: { label: 'Disponível para troca', color: 'bg-warning/10 text-warning', icon: Repeat2 },
-  confirmed: { label: 'Confirmado', color: 'bg-success/10 text-success', icon: CheckCircle2 },
+  confirmed: { label: 'Escalado', color: 'bg-success/10 text-success', icon: CheckCircle2 },
   cancelled: { label: 'Cancelado', color: 'bg-surface-muted text-text-secondary', icon: XCircle },
   completed: { label: 'Concluído', color: 'bg-surface-muted text-text-secondary', icon: CheckCircle2 },
   pending: { label: 'Aguardando confirmação', color: 'bg-warning/10 text-warning', icon: Clock3 },
@@ -53,18 +53,20 @@ function StatusLabel({ status }: { status: Status }) {
   return <span className={'nv-badge ' + color}><Icon size={15}/>{label}</span>;
 }
 
-function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () => void; onSaved: () => void }) {
+function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () => void; onSaved: (confirmed?: boolean) => void }) {
   const [action, setAction] = useState<'confirm' | 'act' | null>(null);
   const busy = action !== null;
   const [error, setError] = useState('');
   const canExchange = shift.assigned_to_me && shift.upcoming && (shift.status === 'confirmed' || shift.status === 'exchange');
   const canApply = !shift.assigned_to_me && shift.upcoming && (shift.status === 'open' || shift.status === 'exchange');
   const cancel = shift.assigned_to_me ? shift.status === 'exchange' : shift.application === 'pending';
-  const canConfirm = shift.assigned_to_me && shift.approval_source && shift.approval_source !== 'doctor'
-    && shift.status !== 'cancelled' && shift.status !== 'open';
+  const approval = portalApprovalAction(shift);
+  const [submitted, setSubmitted] = useState(false);
   async function confirm() {
+    if (busy || submitted || !approval) return;
     setAction('confirm');
     setError('');
+    const finish = notify.saving();
     try {
       const client = createClient();
       if (!client) throw new Error('Conexão indisponível.');
@@ -72,11 +74,13 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
         target: shift.id, revision: shift.approval_revision, administrative: false,
       });
       if (error) throw new Error(portalError(error));
-      onSaved();
-      notify.success('Plantão confirmado.');
+      setSubmitted(true);
+      onSaved(true);
+      notify.success('Alocação confirmada.', { withinDialog: true });
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível confirmar o plantão.');
     } finally {
+      finish();
       setAction(null);
     }
   }
@@ -108,13 +112,13 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
       setAction(null);
     }
   }
-  return <Dialog title={shift.assigned_to_me ? 'Gerenciar plantão' : 'Detalhes do plantão'} onClose={onClose}>
+  return <Dialog title={shift.assigned_to_me ? 'Gerenciar plantão' : 'Detalhes do plantão'} onClose={onClose} closeDisabled={busy}>
     <div className="space-y-4">
       <div><p className="text-sm text-text-muted">{displayDate(shift.date)}</p>
         <p className="mt-1 text-2xl font-bold tabular-nums">{shift.start_time}–{shift.end_time}</p>
         {shift.duration_minutes != null && <p className="mt-1 text-sm text-text-secondary">{coverageDuration(shift.duration_minutes)}</p>}</div>
       <StatusLabel status={shift.status}/>
-      {shift.approval_source && shift.approval_source !== 'pending' && <span className="ml-2 nv-badge bg-surface-muted text-text-secondary">
+      {shift.status !== 'cancelled' && shift.approval_source && shift.approval_source !== 'pending' && <span role="status" className="ml-2 nv-badge bg-surface-muted text-text-secondary">
         {shiftApprovalLabels[shift.approval_source]}
       </span>}
       {shift.approval_source === 'automatic' && <p className="text-sm text-text-muted">{automaticShiftApprovalMessage}</p>}
@@ -127,29 +131,31 @@ function ShiftDetail({ shift, onClose, onSaved }: { shift: Shift; onClose: () =>
       {shift.application && <p className="text-sm">Candidatura · {applicationLabels[shift.application]}</p>}
       {canExchange && <p className="text-sm text-text-muted">Sua responsabilidade pelo plantão termina quando a coordenação aprovar um substituto.</p>}
       {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
-      {canConfirm && <AsyncButton disabled={busy} busy={action === 'confirm'} pendingLabel="Registrando…" type="button" className="nv-button mr-2" onClick={() => void confirm()}>Confirmar minha alocação</AsyncButton>}
+      {approval && !submitted && <AsyncButton disabled={busy} busy={action === 'confirm'} pendingLabel="Registrando…" type="button" className={approval === 'pending' ? 'nv-button mr-2' : 'nv-button-secondary mr-2'} onClick={() => void confirm()}>
+        {approval === 'pending' ? 'Confirmar minha alocação' : 'Registrar minha confirmação (opcional)'}
+      </AsyncButton>}
       {(canExchange || canApply) && <AsyncButton disabled={busy} busy={action === 'act'} pendingLabel="Registrando…" type="button" className="nv-button" onClick={() => void act()}>{canExchange ? (cancel ? 'Cancelar solicitação de troca' : 'Solicitar troca') : (cancel ? 'Cancelar candidatura' : 'Enviar candidatura')}</AsyncButton>}
-      {shift.assigned_to_me && <PresencePanel shiftId={shift.id} doctor/>}
+      {shift.assigned_to_me && shift.status !== 'cancelled' && <PresencePanel key={shift.approval_source} shiftId={shift.id} doctor/>}
     </div>
   </Dialog>;
 }
 
-export default function PortalSchedule({ enrollments }: {
+export default function PortalSchedule({ enrollments, updates, destination }: {
+  destination?: { id: string; date: string }; updates: EventTarget;
   enrollments: readonly { organization_id: string; status: string }[];
 }) {
-  const [updates] = useState(() => new EventTarget());
   useEffect(() => {
     const client = createClient();
     if (client) return subscribePortalChanges(client, enrollments, updates);
   }, [enrollments, updates]);
   const [today] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()));
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState((destination?.date || today).slice(0, 7));
+  const [day, setDay] = useState(destination?.date || today);
   const hash = useLocationHash();
   const [tab, setTab] = useState<'agenda' | 'schedule' | 'applications'>('agenda');
   const [schedule, setSchedule] = useState<Shift[] | null>(null);
   const [applications, setApplications] = useState<Application[] | null>(null);
-  const [selectedId, setSelected] = useState<string | null>(null);
+  const [selectedId, setSelected] = useState<string | null>(destination?.id || null);
   const [now, setNow] = useState(Date.now);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
@@ -200,6 +206,7 @@ export default function PortalSchedule({ enrollments }: {
   const grouped = new Map<string, Shift[]>();
   const slots = schedule?.map(item => portalSlot(item, now));
   const selected = slots?.find(item => item.id === selectedId);
+  const pending = tab === 'agenda' ? slots?.filter(item => portalApprovalAction(item) === 'pending') : [];
   for (const shift of slots || []) {
     const existing = grouped.get(shift.date) || [];
     existing.push(shift);
@@ -232,7 +239,21 @@ export default function PortalSchedule({ enrollments }: {
         <UserRound size={20} aria-hidden="true"/><span>Perfil</span>
       </a>
     </nav>
-    {error && <p role="alert" className="nv-feedback text-danger">{error}</p>}
+    {error && <p role="alert" className="nv-feedback text-danger">{error} <button className="underline" onClick={() => setRevision(value => value + 1)}>Tentar novamente</button></p>}
+    {selectedId && schedule && !selected && <p role="status" className="nv-feedback">Esta alocação não está mais na agenda deste mês.</p>}
+    {!!pending?.length && <details open className="rounded-xl border border-warning/25 bg-warning/5 px-4">
+      <summary className="cursor-pointer py-3 text-sm font-semibold text-warning">Aguardando sua confirmação ({pending.length})</summary>
+      <ul className="max-h-56 divide-y divide-border overflow-y-auto border-t border-border">
+        {pending.map(item => <li key={item.id}>
+          <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 py-3 text-left text-sm hover:text-primary"
+            onClick={() => { setDay(item.date); setSelected(item.id); }}>
+            <span className="min-w-0 wrap-anywhere"><strong className="block tabular-nums">{item.date.split('-').reverse().join('/')} · {item.start_time}–{item.end_time}</strong>
+              {item.unit} · {item.sector || 'Sem setor'}<span className="block text-xs text-text-muted">{item.organization}</span></span>
+            <span className="font-semibold text-primary underline">Ver plantão</span>
+          </button>
+        </li>)}
+      </ul>
+    </details>}
     {tab === 'applications' ? <>
       {!applications && !error && <LoadingRows label="Carregando candidaturas…"/>}
       {applications?.length === 0 && <p className="nv-empty">Suas candidaturas aparecerão aqui.</p>}
@@ -268,13 +289,17 @@ export default function PortalSchedule({ enrollments }: {
           <button type="button" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card-bg p-3 text-left transition-colors hover:border-primary/45 hover:bg-table-row-hover" onClick={() => setSelected(item.id)}>
             <span><strong className="block text-sm tabular-nums">{item.start_time}–{item.end_time} · {item.unit}</strong>
               <span className="mt-1 block text-xs text-text-muted">{item.organization} · {item.sector}{item.specialty && ' · ' + item.specialty}</span></span>
-            <div className="flex flex-wrap justify-end gap-1"><StatusLabel status={item.status}/>{(item.assigned_to_me || item.status === 'open') && <EmploymentBadge employment={item.employment} provisional={item.status === 'open'}/>}</div>
+            <div className="flex flex-wrap justify-end gap-1">{item.status === 'confirmed' && item.approval_source
+              ? <span className="text-xs font-semibold text-text-secondary">{shiftApprovalLabels[item.approval_source]}</span>
+              : <StatusLabel status={item.status}/>}{(item.assigned_to_me || item.status === 'open') && <EmploymentBadge employment={item.employment} provisional={item.status === 'open'}/>}</div>
           </button>
         </li>)}</ul>
       </div>
     </div>}
-    {selected && <ShiftDetail shift={selected} onClose={() => setSelected(null)} onSaved={() => {
-      setSelected(null); setRevision(value => value + 1);
+    {selected && <ShiftDetail key={selected.id + ':' + selected.approval_revision} shift={selected} onClose={() => setSelected(null)} onSaved={confirmed => {
+      if (!confirmed) setSelected(null);
+      updates.dispatchEvent(new Event('inbox'));
+      setRevision(value => value + 1);
     }}/>}
   </section>;
 }
