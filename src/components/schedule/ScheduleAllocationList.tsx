@@ -1,7 +1,7 @@
 import { ChevronRight, Moon, Sun } from 'lucide-react';
 import type { ScheduleAllocation } from '@/lib/scheduleCalendar';
 import { coveragePeriodLabel } from '@/lib/scheduling';
-import EmploymentBadge from './EmploymentBadge';
+import { AllocationLabels } from './ScheduleLabels';
 
 export default function ScheduleAllocationList({ entries, mode, showEmployment, onOpen }: {
   entries: ScheduleAllocation[];
@@ -33,7 +33,7 @@ export default function ScheduleAllocationList({ entries, mode, showEmployment, 
             </span>
             <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span className={`min-w-0 wrap-anywhere font-semibold ${wide ? 'text-sm' : 'text-[13px] leading-4'} ${mode === 'month' && !entry.vacant ? 'line-clamp-2' : ''}`}>{entry.name}</span>
-              {showEmployment && entry.shiftId && <EmploymentBadge allocation employment={entry.employmentType} provisional={entry.vacant}/>}
+              {showEmployment && entry.shiftId && <AllocationLabels shift={{ id: entry.shiftId, employmentType: entry.employmentType }} vacant={entry.vacant}/>}
             </span>
             {entry.sectorName && <span className="mt-0.5 block wrap-anywhere text-xs">{entry.sectorName}</span>}
           </span>

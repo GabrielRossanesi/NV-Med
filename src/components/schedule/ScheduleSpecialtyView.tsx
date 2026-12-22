@@ -2,7 +2,7 @@
 import { scheduleVacancy, type VacancyContext } from '@/lib/scheduleCalendar';
 
 import { AlertTriangle, Clock3, Moon, Sun } from 'lucide-react';
-import EmploymentBadge from './EmploymentBadge';
+import { AllocationLabels } from './ScheduleLabels';
 import { coverageKindForShift, coveragePeriodLabel, hasConflict, sectorCoveragePeriods, shiftInterval } from '@/lib/scheduling';
 import type { Doctor, Sector, Shift } from '@/types';
 
@@ -34,7 +34,7 @@ export default function ScheduleSpecialtyView({ vacancyContext, doctors, sectors
               <Icon size={12} aria-hidden="true"/><span className="sr-only">{coveragePeriodLabel(kind)}</span>
               {new Date(`${shift.date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')} · {shift.startTime}–{shift.endTime}
             </span>
-            <EmploymentBadge allocation employment={shift.employmentType} provisional={!shift.doctorId}/>
+            <AllocationLabels shift={shift}/>
           </button>;
         })}</div>
       </div>;

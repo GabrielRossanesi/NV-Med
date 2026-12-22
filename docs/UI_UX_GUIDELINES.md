@@ -22,6 +22,8 @@
 
 ## Visualização das escalas
 
+- Na Geral, use as [etiquetas da empresa](etiquetas-da-escala.md) na ordem escolhida e respeite as preferências individuais. O vínculo do trecho orienta apenas as regras automáticas. Preserve os nomes, os turnos e os estados operacionais do cartão. Mostre as demais etiquetas na ficha e identifique o vínculo de vagas como previsto.
+
 - No calendário mensal, mantenha unidade, setores, modo de visualização e navegação de período antes da grade. Posicione filtros avançados e o resumo de cobertura abaixo, recolhidos por padrão. Mostre perto da grade quando houver filtros ativos, ofereça uma ação para limpá-los e dê acesso direto aos alertas críticos.
 - Abra a ficha pelo identificador do plantão, da vaga ou do posto já criado. Reserve o botão do dia para consultar o conjunto de plantões. Postos previstos que ainda não foram criados levam aos detalhes do turno.
 - Use os tokens de escala para distinguir plantões diurnos em verde claro e noturnos em verde escuro. Na grade, mostre “Posto sem médico” como “Vaga aberta” com o mesmo cartão vermelho, inclusive no trecho descoberto de um posto parcial. Mantenha “Posto previsto por criar” neutro e tracejado. A cor do cartão não determina a disponibilidade para candidaturas. Identifique o período com sol ou lua e um nome acessível. No mês, limite nomes a duas linhas com tooltip para o nome completo e mantenha o horário visível.

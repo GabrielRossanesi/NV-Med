@@ -1,6 +1,7 @@
 'use client';
 
 import AsyncButton, { useActionSuccess } from '@/components/AsyncButton';
+import ScheduleLabelSettings from '@/components/schedule/ScheduleLabelSettings';
 import { useStore } from '@/store/useStore';
 import { Organization } from '@/types';
 import AccessGuard from '@/components/AccessGuard';
@@ -322,6 +323,7 @@ export default function SettingsPage() {
           </p>
         </div>
 
+        {activeOrg && canManageSettings && <ScheduleLabelSettings key={activeOrganizationId + ':' + currentUser.id} org={activeOrganizationId}/>}
         {activeOrg && <SectorSettings key={`sectors-${activeOrganizationId}`} />}
         {activeOrg && <SettingsForm
           key={activeOrganizationId}

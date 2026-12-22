@@ -1,0 +1,42 @@
+# Etiquetas da escala
+
+## Uso
+
+Em **Configurações → Etiquetas da escala**, quem pode editar as configurações da própria empresa escolhe nome, cor, ordem, atribuição e visibilidade inicial. A prévia usa os cartões diurno e noturno. A desativação oculta o selo sem apagar atribuições. Reative a etiqueta para voltar a usá-la. Os nomes precisam ser únicos na empresa, inclusive entre etiquetas desativadas.
+
+- **Automática** acompanha o vínculo do trecho. As empresas começam com CLT e Prefeitura. A aba Terceirizados continua filtrando `pj`. Para identificar essa condição visualmente, crie uma etiqueta e selecione “Automática por vínculo · Terceirizados”.
+- **Manual** é atribuída na ficha de um trecho já salvo. Desbloqueie a edição da Escala Geral, abra o cartão, escolha **Editar etiquetas** e salve as etiquetas do trecho. A gravação é independente do formulário do plantão. Cada ID de trecho tem suas próprias atribuições. Novos IDs não recebem cópias. Ao mudar uma etiqueta manual para automática, as associações manuais ficam inativas enquanto a regra automática vigorar.
+- **Etiquetas** na aba Geral salva a seleção do usuário para aquela empresa. A seleção se aplica aos selos, sem mudar o conjunto de plantões ou a situação das vagas. Etiquetas criadas depois da seleção seguem o padrão da empresa. **Restaurar padrões** remove as preferências individuais dessa empresa.
+- O cartão mostra a primeira etiqueta visível pela ordem configurada. Quando há mais, **+N** indica quantas outras estão visíveis. Abra o cartão por toque, clique ou teclado para consultar todas as etiquetas ativas do trecho na ficha. “Sem vínculo” continua como aviso neutro da falta de classificação. Vagas identificam o caráter previsto. Postos por criar não recebem etiqueta.
+
+O contrato do médico, inclusive SCP, PJ e PF, não participa da escolha. As informações operacionais, contratuais e financeiras da ficha continuam disponíveis conforme as permissões existentes.
+
+## Banco de dados
+
+Aplique [70_schedule_labels.sql](../supabase/70_schedule_labels.sql) após a 69 no ambiente autorizado, antes de publicar a interface. A migração é transacional e de execução única. Ela cria os padrões para as empresas existentes e um gatilho para novas empresas. Não atualiza plantões, médicos, contratos ou regras da Master.
+
+| Estrutura | Finalidade |
+| --- | --- |
+| `public.schedule_labels` | Catálogo por empresa, com chave, ordem, cor, regra, visibilidade e ativação |
+| `public.schedule_label_preferences` | Escolha por empresa, usuário autenticado e etiqueta |
+| `public.schedule_label_assignments` | Associação manual de etiqueta a um ID de plantão ou trecho da mesma empresa |
+| `nv_label_private.history` | Histórico de alterações de configuração e atribuições com autor e data |
+
+A leitura por `nv_schedule_labels` usa RLS e o escopo de `nv_staff_shifts`. A edição direta das tabelas não está liberada ao cliente. `nv_write_schedule_labels` chama uma função restrita no esquema privado. A sessão, a empresa, as permissões, a seleção, os vínculos e os IDs são verificados no servidor. Somente um usuário da empresa com edição de configurações pode alterar o catálogo. Atribuir exige edição da escala. A preferência exige apenas visualização e usa a identidade da sessão. Não exponha o esquema privado na API.
+
+Para reverter a interface, volte à versão anterior da aplicação e mantenha as tabelas e o histórico. Não remova as tabelas para desativar uma etiqueta.
+
+## Validação local
+
+- `npm.cmd test`, `npm.cmd run lint`, `node_modules/.bin/tsc.cmd --noEmit` e `npm.cmd run build:local`.
+- Execute `scripts/test-database.ps1 -PostgresBin <diretório bin do PostgreSQL 17>` para validar a sequência completa no cluster descartável. [schedule-labels.verify.sql](../supabase/schedule-labels.verify.sql) exige esse laboratório, usa dados fictícios de duas empresas e termina com rollback.
+- Para o Edge, use a infraestrutura de [cobertura fracionada](cobertura-fracionada.md). O teste de etiquetas usa PostgreSQL em memória, com sessão e serviços de apoio simulados, e a mesma migração. Os arquivos ficam na pasta ignorada `Import`.
+
+```powershell
+npm.cmd install --prefix Import/_labels-lab --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+$env:NVMED_PGLITE_MODULE = (Resolve-Path 'Import/_labels-lab/node_modules/@electric-sql/pglite/dist/index.js').Path
+node scripts/scheduleLabels.lab.mjs
+$env:NVMED_GRID_BROWSER = '1'
+$env:NVMED_COVERAGE_ARTIFACTS = 'Import/_labels-lab'
+node scripts/interactive-coverage.browser.mjs
+```

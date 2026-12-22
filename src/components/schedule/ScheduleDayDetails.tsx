@@ -12,7 +12,7 @@ import type { CoveragePeriodKind, Doctor, Sector, Shift, Unit } from '@/types';
 import AsyncButton from '../AsyncButton';
 import UserAvatar from '../UserAvatar';
 import AssignmentStatus from './AssignmentStatus';
-import EmploymentBadge from './EmploymentBadge';
+import { AllocationLabels } from './ScheduleLabels';
 import MasterShiftOrigin from './MasterShiftOrigin';
 
 interface Controls extends ScheduleFilterContext {
@@ -147,8 +147,8 @@ function ShiftRow({ shift, sector, controls }: Pick<TurnProps, 'sector' | 'contr
             </span>
             <span className="whitespace-nowrap text-xs font-medium tabular-nums">{shift.startTime}–{shift.endTime}</span>
           </span>
-          <span className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary ${shift.employmentType === 'clt' ? '[&>.nv-badge]:text-text-primary' : ''}`}>
-            <EmploymentBadge employment={shift.employmentType} provisional={vacant}/>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
+            <AllocationLabels shift={shift}/>
             {specialty || (available ? 'Disponível para preenchimento' : 'Sem especialidade')}
             {adhoc && !vacant && <span className="font-medium text-primary">Avulso</span>}
             {!vacant && payment && <span className="tabular-nums">{Number(shift.paymentAmount).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>}

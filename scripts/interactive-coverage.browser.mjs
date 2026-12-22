@@ -23,6 +23,7 @@ const attendanceOnly = process.env.NVMED_ATTENDANCE_BROWSER === '1';
 const operations = process.env.NVMED_OPERATIONS_BROWSER === '1' ? await import('./operations.browser.mjs') : null;
 const settlementOnly = process.env.NVMED_SETTLEMENT_BROWSER === '1';
 const gridOnly = process.env.NVMED_GRID_BROWSER === '1';
+const labelDb = gridOnly && process.env.NVMED_PGLITE_MODULE ? await (await import('./scheduleLabels.lab.mjs')).labelLab() : null;
 const calendarOnly = process.env.NVMED_CALENDAR_BROWSER === '1';
 const selectionOnly = process.env.NVMED_SELECT_BROWSER === '1' || calendarOnly;
 const pricingOnly = process.env.NVMED_HOURLY_PRICING_BROWSER === '1';
@@ -97,6 +98,12 @@ const server = http.createServer(async (request, response) => {
     let body = '';
     for await (const chunk of request) body += chunk;
     const args = body ? JSON.parse(body) : {};
+    if (name === 'nv_schedule_labels') return send(labelDb ? await labelDb.read(args.org,args.catalog_only)
+      : (await import('../src/lib/scheduleLabels.ts')).initialLabels);
+    if (name === 'nv_write_schedule_labels' && labelDb) {
+      try { await labelDb.write(args.operation,args.payload,args.org); return send(null); }
+      catch (error) { response.statusCode=400; return send({code:error.code}); }
+    }
     if (operations && operations.respond({ name, args, send, response, unit, sector, org, doctors, today, summary, fixtureEvents })) return;
     if (gridOnly && name === 'nv_schedule_available_vacancies') return send(rows.filter(row => row.id.startsWith('open-')).map(row => row.id));
     if (calendarOnly && name === 'nv_attendance_queue') return send([{
@@ -357,9 +364,9 @@ try {
       await setDark(true);
       checks.push('Navegação, agenda e ficha em ' + width + ' px com movimento reduzido');
     }
-    const labels = ['Geral', 'CLT', 'Prefeitura', 'PJ'];
+    const labels = ['Geral', 'CLT', 'Prefeitura', 'Terceirizados'];
     const tab = name => page.getByRole('tab', {name, exact:true});
-    const panel = page.getByRole('tabpanel', {name:/^(Geral|CLT|Prefeitura|PJ)$/});
+    const panel = page.getByRole('tabpanel', {name:/^(Geral|CLT|Prefeitura|Terceirizados)$/});
     const tone = value => panel.locator(`[data-schedule-tone="${value}"]`);
     sector.coverage_periods = [
       {kind:'day',startTime:'06:00',endTime:'17:00',requiredDoctors:5},
@@ -420,14 +427,14 @@ try {
       }
     }
     await page.setViewportSize({width:1440,height:1000});
-    await tab('PJ').press('Home');
+    await tab('Terceirizados').press('Home');
     await tab('Geral').press('ArrowRight');
     assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
     await switchView('Semana');
     await tab('Prefeitura').click();
     await grid.getByText(doctors[1].name).first().waitFor();
     await switchView('Mês');
-    await tab('PJ').click();
+    await tab('Terceirizados').click();
     await grid.getByText(doctors[2].name).first().waitFor();
     await page.getByRole('navigation',{name:'Visualização da escala'}).getByRole('button',{name:'Plantões'}).click();
     await tab('CLT').click();
@@ -435,7 +442,7 @@ try {
     await capture('employment-list');
     await page.getByText('Filtros avançados',{exact:true}).click();
     await page.getByRole('combobox',{name:'Médico',exact:true}).selectOption('ana');
-    await tab('PJ').click();
+    await tab('Terceirizados').click();
     await panel.getByText(/Nenhum plantão ou vaga corresponde/).waitFor();
     await tab('CLT').click();
     assert.equal(await tone('day').count(),1);
@@ -449,7 +456,9 @@ try {
     assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
     checks.push('Vínculo do plantão, vagas, cores, filtros, teclado e isolamento da Master');
 
-    // One shared post, two different contracts. Each doctor also has a PJ extra.
+    // Both doctors also work as third parties. Contract models do not set the label.
+    doctors[0].contract_model='scp';
+    doctors[1].contract_model='pj';
     sector.coverage_periods = [
       {kind:'day',startTime:'07:00',endTime:'19:00',requiredDoctors:1},
       {kind:'night',startTime:'19:00',endTime:'07:00',requiredDoctors:1},
@@ -466,7 +475,7 @@ try {
     await tone('available').nth(1).waitFor();
     const expected = [
       ['07:00–13:00',doctors[0].name,'CLT'], ['13:00–19:00',doctors[1].name,'Prefeitura'],
-      ['19:00–07:00',doctors[0].name,'PJ'], ['19:00–07:00',doctors[1].name,'PJ'],
+      ['19:00–07:00',doctors[0].name,null], ['19:00–07:00',doctors[1].name,null],
       ['08:00–14:00',doctors[2].name,'Sem vínculo'],
       ['14:00–19:00','Vaga aberta','CLT (previsto)'], ['19:00–07:00','Vaga aberta','Sem vínculo'],
     ];
@@ -479,10 +488,11 @@ try {
         for (const view of ['Dia','Semana','Mês']) {
           await switchView(view);
           await tone('available').nth(1).waitFor();
-          assert.equal(await badges.count(),expected.length);
+          assert.equal(await badges.count(),expected.filter(item=>item[2]).length);
           for (const [time,name,contract] of expected) {
             const card = grid.locator('.nv-grid-shift').filter({hasText:name}).filter({hasText:time});
             const badge = card.locator('[data-employment-badge]');
+            if (!contract) { assert.equal(await badge.count(),0); continue; }
             assert.equal(await badge.innerText(),contract);
             const [bg,fg,fits] = await badge.evaluate(el => [
               getComputedStyle(el).backgroundColor,getComputedStyle(el).color,
@@ -502,7 +512,7 @@ try {
         await page.getByRole('navigation',{name:/^Visualização da escala/})
           .getByRole('button',{name:width === 1440 ? 'Plantões' : 'Lista',exact:true}).click();
         await tone('available').nth(1).waitFor();
-        assert.equal(await badges.count(),expected.length);
+        assert.equal(await badges.count(),expected.filter(item=>item[2]).length);
         await panel.getByText('Confirmado',{exact:true}).first().waitFor();
         await panel.getByText('Aguardando confirmação',{exact:true}).first().waitFor();
         if (width === 1440) await capture(`geral-lista-${width}-${theme}`);
@@ -510,15 +520,25 @@ try {
     }
     await switchView('Dia');
     await tone('available').nth(1).waitFor();
-    await tab('PJ').click();
+    await tab('Terceirizados').click();
     assert.equal(await tone('night').count(),2);
     assert.equal(await tone('day').count(),0);
     await tab('Prefeitura').click();
     assert.match(await tone('day').innerText(),/Bruno Reis/);
     await tab('Geral').click();
-    assert.equal(await badges.count(),expected.length);
+    assert.equal(await badges.count(),expected.filter(item=>item[2]).length);
     checks.push('Geral com CLT e Prefeitura no mesmo posto, extras PJ, sem vínculo, vagas e situações da lista');
 
+    if (labelDb) {
+      const { checkScheduleLabels } = await import('./scheduleLabels.browser.mjs');
+      const switchCompany = async second => {
+        await labelDb.login(second ? 2 : 1);
+        org.id = second ? 'company-b' : 'fixture-org';
+        org.name = second ? 'Empresa B de homologação' : 'Empresa de homologação';
+        for (const resource of [staff, unit, sector, ...doctors, ...rows]) resource.organization_id = org.id;
+      };
+      await checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany});
+    }
     // At 14:00 the 08:00 post and 13:00 gap have already started. Only 15:00 accepts applications.
     const date = coverageLocalDate(Date.now() - 86400000, zone);
     await page.clock.setFixedTime(new Date(date + 'T14:00:00-03:00'));
@@ -555,7 +575,7 @@ try {
             assert.match(await card.innerText(),/Vaga aberta/);
             assert.match(await card.getAttribute('title'),/^Vaga aberta/);
           }
-          assert.match(await slot('13:00–19:00').innerText(),/PJ \(previsto\)/);
+          assert.doesNotMatch(await slot('13:00–19:00').innerText(),/PJ \(previsto\)/);
           assert.match(await slot('07:00–13:00').innerText(),/Ana Ribeiro[\s\S]*CLT/);
           assert.equal(await slot('07:00–13:00').getAttribute('data-schedule-tone'),'day');
           assert.equal(await slot('19:00–07:00').getAttribute('data-schedule-tone'),'night');
@@ -1300,6 +1320,7 @@ try {
   throw error;
 } finally {
   await browser?.close();
+  await labelDb?.db.close();
   web.kill();
   await log.close();
   await new Promise(resolve => server.close(resolve));

@@ -145,7 +145,7 @@ test('only the saved gap is red in a partial post, while the assigned segment an
       assert.match(html, /title="Vaga aberta · Diurno · 13:00–19:00 · 6h"[^>]+data-schedule-tone="available"/);
       assert.match(html, /title="Posto previsto por criar · [^"]+"[^>]+data-schedule-tone="planned"/);
       assert.match(html, />CLT</);
-      assert.match(html, /PJ \(previsto\)/);
+      assert.doesNotMatch(html, /PJ \(previsto\)/);
       assert.doesNotMatch(html, /Posto sem médico/);
     }
   }
@@ -486,12 +486,12 @@ test('Geral shows each segment contract independently, including planned vacanci
   ];
   for (const view of ['month', 'week', 'day']) {
     const html = table({ shifts, view });
-    assert.equal(count(html, 'data-employment-badge='), shifts.length);
+    assert.equal(count(html, 'data-employment-badge='), shifts.length - 1);
     assert.equal(count(html, 'Sem vínculo'), 2);
     assert.equal(count(html, 'Prefeitura (previsto)'), 1);
     assert.equal(count(html, '>Prefeitura<'), 1);
     assert.equal(count(html, '>CLT<'), 1);
-    assert.equal(count(html, '>PJ<'), 1);
+    assert.equal(count(html, '>PJ<'), 0);
     assert.doesNotMatch(table({ shifts, view, employment: 'pj' }), /data-employment-badge/);
   }
 });

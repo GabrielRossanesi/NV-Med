@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertTriangle, Clock3, Moon, Sun } from 'lucide-react';
-import EmploymentBadge from './EmploymentBadge';
+import { AllocationLabels } from './ScheduleLabels';
 import { coverageKindForShift, coveragePeriodLabel, hasConflict, sectorCoveragePeriods, shiftInterval } from '@/lib/scheduling';
 import type { Doctor, Sector, Shift, Unit } from '@/types';
 
@@ -48,7 +48,7 @@ export default function ScheduleDoctorView({ doctors, sectors, units, shifts, al
               {new Date(`${shift.date}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '')} · {time}
             </span>
             <span className="mt-0.5 block max-w-40 wrap-anywhere text-xs">{sector?.name || shift.sector || unit?.name || 'Setor'}</span>
-            <EmploymentBadge allocation employment={shift.employmentType}/>
+            <AllocationLabels shift={shift}/>
           </button>;
         })}</div>
       </div>;
