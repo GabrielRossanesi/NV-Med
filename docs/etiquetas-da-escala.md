@@ -11,7 +11,9 @@ O seletor **Geral** abre as visualizações **CLT**, **Prefeitura** e **Terceiri
 Na **Visão geral**, confira o médico e o horário no cartão. Em um posto fracionado, cada trecho tem seus próprios controles. Desbloqueie a edição da escala para alterar os trechos permitidos.
 
 1. Em **Vínculo**, escolha CLT, Prefeitura ou Terceirizado. Confira o trecho e a prévia dos selos e confirme em **Salvar vínculo**. A opção Terceirizado mantém as exigências do acordo PJ. Para uma vaga existente, o campo indica o **Vínculo previsto**.
-2. Use **Editar etiquetas** no mesmo cartão para escolher as etiquetas manuais e confirme em **Salvar etiquetas**. Se a empresa só tiver etiquetas automáticas, o botão **Ver etiquetas** explica como elas são atribuídas.
+2. Abra **Ver etiquetas** no mesmo cartão. Se a empresa já tiver etiquetas manuais ativas, o botão se chama **Editar etiquetas**.
+3. Quem pode editar as configurações da empresa também vê **Gerenciar etiquetas** nesse painel. Use **Nova etiqueta** com a atribuição **Manual por trecho** ou **Reativar** para recuperar uma etiqueta desativada. O catálogo vale para toda a empresa.
+4. Use **Voltar** para retornar ao mesmo trecho, marque as etiquetas desejadas e confirme em **Salvar etiquetas**. Criar ou reativar uma etiqueta não a atribui automaticamente a um novo trecho.
 
 O formulário de criação e edição também mostra o vínculo junto aos campos principais.
 

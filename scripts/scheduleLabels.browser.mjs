@@ -13,6 +13,12 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   const preferences = () => click('Etiquetas');
   const checkbox = name => page.getByRole('dialog').getByRole('checkbox',{name,exact:true});
   const closed = () => page.locator('dialog').waitFor({state:'detached'});
+  const card = name => page.getByRole('article').filter({hasText:name});
+  const ana = 'Ana Ribeiro', bruno = 'Bruno Reis';
+  const unlock = async () => {
+    await page.getByRole('button',{name:/Edição bloqueada/}).click();
+    await click('Confirmar desbloqueio');
+  };
   await resize(1440);
   await page.goto(pageUrl+'/configuracoes');
   await click('Nova etiqueta');
@@ -78,6 +84,14 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
     assert.equal(await button('Gerenciar etiquetas').count(),0);
     await click('Cancelar');
     await closed();
+    await unlock();
+    await first.click();
+    await card(ana).getByRole('button',{name:'Editar etiquetas'}).click();
+    await checkbox('Plantão extra').waitFor();
+    assert.equal(await button('Gerenciar etiquetas').count(),0);
+    await click('Cancelar');
+    await click('Fechar detalhes');
+    await closed();
   } finally {
     delete staff.additional_permissions['configuracoes.edit'];
   }
@@ -94,6 +108,8 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   await button('Reativar Terceirizado').waitFor();
   await click('Reativar Terceirizado');
   await button('Desativar Terceirizado').waitFor();
+  await click('Desativar Plantão extra');
+  await button('Reativar Plantão extra').waitFor();
   checks.push('Configurações com prévia, cadastro manual e automático, edição, ordem e desativação reversível');
   await page.goto(schedule);
   await ready();
@@ -102,19 +118,48 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   await first.click();
   await page.getByRole('dialog',{name:/Ficha do plantão/}).waitFor();
   assert.equal(await button('Editar etiquetas').count(),0);
-  const card = name => page.getByRole('article').filter({hasText:name});
+  assert.equal(await button('Ver etiquetas').count(),0);
   const field = name => card(name).getByRole('combobox',{ name:'Vínculo',exact:true });
-  const ana = 'Ana Ribeiro', bruno = 'Bruno Reis';
   assert.equal(await field(ana).count(),0);
   assert.equal(await field(bruno).count(),0);
   await page.keyboard.press('Escape');
   await closed();
-  await page.getByRole('button',{name:/Edição bloqueada/}).click();
-  await click('Confirmar desbloqueio');
+  await unlock();
   await second.click();
   await field(ana).waitFor();
   assert.equal(await field(ana).inputValue(),'clt');
   assert.equal(await field(bruno).inputValue(),'concursado');
+  await card(ana).getByRole('button',{name:'Ver etiquetas'}).click();
+  await page.getByText('Nenhuma etiqueta manual ativa nesta empresa.').waitFor();
+  for (const width of [1440,390,360]) {
+    await resize(width);
+    await setDark(width===360);
+    await fits();
+    await button('Gerenciar etiquetas').waitFor();
+    assert.ok(await page.locator('dialog[open]').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await capture('ficha-gerenciar-etiquetas-'+width);
+  }
+  await click('Gerenciar etiquetas');
+  await click('Nova etiqueta');
+  assert.equal(await page.getByRole('combobox',{name:'Atribuição',exact:true}).inputValue(),'');
+  await page.getByLabel('Nome da etiqueta',{exact:true}).fill('Sobreaviso');
+  await click('Salvar etiqueta');
+  await button('Desativar Sobreaviso').waitFor();
+  await click('Voltar');
+  await checkbox('Sobreaviso').check();
+  await click('Gerenciar etiquetas');
+  await click('Reativar Plantão extra');
+  await button('Desativar Plantão extra').waitFor();
+  await click('Voltar');
+  await checkbox('Plantão extra').waitFor();
+  assert.equal(await checkbox('Sobreaviso').isChecked(),true);
+  assert.equal(await checkbox('Plantão extra').isChecked(),false);
+  await capture('ficha-etiquetas-reativadas');
+  await click('Cancelar');
+  await card(ana).getByRole('button',{name:'Editar etiquetas'}).waitFor();
+  assert.deepEqual((await labelDb.read()).assignments,{});
+  assert.equal(writes.length,0);
+  checks.push('Gestão pela ficha sem etiquetas manuais, criação, reativação e retorno ao trecho sem perder seleção nem atribuir ao cancelar');
   for (const width of [1440,390,360]) {
     await resize(width);
     await setDark(width===360);
@@ -146,6 +191,8 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   assert.deepEqual(writes.map(({record})=>[record.id,record.employment_type]),[['first','concursado'],['first','clt']]);
   checks.push('Vínculo direto por médico com confirmação, cancelamento e gravação limitada ao trecho selecionado');
   await card(ana).getByRole('button',{name:'Editar etiquetas'}).click();
+  await button('Gerenciar etiquetas').waitFor();
+  assert.equal(await checkbox('Sobreaviso').isChecked(),false);
   await checkbox('Plantão extra').check();
   await capture('etiquetas-atribuicao');
   await click('Salvar etiquetas');

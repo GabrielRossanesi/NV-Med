@@ -184,7 +184,7 @@ export function SegmentLabels({ shift, onChange }: { shift: Shift; onChange?: (v
   </div>;
 }
 
-export function SegmentLabelAction({ shift, doctorName }: { shift: Shift; doctorName?: string }) {
+export function SegmentLabelAction({ shift, doctorName, children }: { shift: Shift; doctorName?: string; children?: ReactNode }) {
   const state = useContext(LabelContext);
   const [open, setOpen] = useState(false);
   if (!state || state.status !== 'ready') return null;
@@ -192,6 +192,6 @@ export function SegmentLabelAction({ shift, doctorName }: { shift: Shift; doctor
   return <>
     <button type="button" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary"
       onClick={() => { state.clearError(); setOpen(true); }}><Tags size={15} aria-hidden="true"/>{manual ? 'Editar etiquetas' : 'Ver etiquetas'}</button>
-    {open && <LabelPicker shift={shift} doctorName={doctorName} onClose={() => setOpen(false)}/>}
+    {open && <LabelPicker shift={shift} doctorName={doctorName} onClose={() => setOpen(false)}>{children}</LabelPicker>}
   </>;
 }

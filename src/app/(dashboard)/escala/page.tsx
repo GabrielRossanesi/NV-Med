@@ -1110,6 +1110,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   </div>;
 
   if(canViewPermission(store.currentUser,'escala')&&!overview.documents.data)return <div className="nv-panel space-y-3 p-5"><p role={overview.documents.error?'alert':'status'}>{overview.documents.error||'Consultando pendências documentais…'}</p>{overview.documents.error&&<button className="nv-button-secondary" onClick={overview.reload}>Tentar novamente</button>}</div>;
+  const labelManager = activeOrganization && canManageCompanySettings(store.currentUser) ? <ManageScheduleLabels/> : null;
   return <ScheduleLabelProvider org={orgId} user={store.currentUser.id}>
   <div className="nv-schedule min-w-0 space-y-3" data-schedule-employment={scheduleMode === 'general' ? employment || 'general' : undefined}>
     <header className="flex flex-wrap items-center justify-between gap-2"><h1 className="nv-page-title">Escala médica</h1><div className="flex flex-wrap gap-2"><ScheduleEditControl/>{canPerformAction(store.currentUser, 'escala', 'history') && <button type="button" className="nv-button-secondary" onClick={() => setHistoryTarget({})}>Histórico de alterações</button>}{canApproveSchedule && <Link className="nv-button-secondary" href="/escala/candidaturas"><ArrowRightLeft size={16}/>Candidaturas e trocas</Link>}{canCreateSchedule && scheduleMode === 'general' && <><button className="nv-button-secondary" onClick={() => openShift(undefined, undefined, date, undefined, 1, true)} disabled={!units.length}><Plus size={16}/>Plantão avulso</button><button className="nv-button" onClick={() => openShift()} disabled={!units.length}><Plus size={16}/>Novo posto</button></>}</div></header>
@@ -1158,9 +1159,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
         <div className="hidden w-36 md:block">
           <DatePicker today={today} clearable={false} aria-label="Ir para data" title="Ir para data" value={date} onValueChange={next => { if (next) setDate(next); }} className="nv-input text-xs"/>
         </div>
-        {!employment && <LabelPreferences>
-          {activeOrganization && canManageCompanySettings(store.currentUser) && <ManageScheduleLabels/>}
-        </LabelPreferences>}
+        {!employment && <LabelPreferences>{labelManager}</LabelPreferences>}
         {canSeeFinancial && <button type="button" className="nv-button-secondary ml-auto aria-pressed:bg-primary/10 max-sm:px-2 max-sm:text-xs" aria-pressed={showFinance}
           onClick={() => { setFinancialView(!showFinance); if (!showFinance) setView('list'); }}>Visão financeira</button>}
         {(filtersActive || (!requestedShiftId && urgentPeriods.length > 0)) && <div className="flex flex-wrap items-center gap-x-2">
@@ -1366,7 +1365,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
           kind={recordKind} restriction={coverageRestriction} canEdit={panelCanEdit} canAdd={panelCanAdd} busy={store.saving}
           renderVacancyDetails={scheduleMode === 'general' ? item => <div className="flex flex-wrap items-center justify-between gap-2 px-2">
             {segmentFields(item)}
-            {!coverageRestriction(item) && <SegmentLabelAction shift={item}/>}
+            {!coverageRestriction(item) && <SegmentLabelAction shift={item}>{labelManager}</SegmentLabelAction>}
           </div> : undefined}
           onSelect={editAllocation} renderDoctor={segment => {
             const item = segment.shift!;
@@ -1392,7 +1391,9 @@ function Schedule({ params }: { params: URLSearchParams }) {
               <button type="button" onClick={() => { openShift(item); setEditorTitle('Dados do médico escalado'); }}>
                 <List size={15} aria-hidden="true"/>Dados complementares
               </button>
-              {scheduleMode === 'general' && !reason && <SegmentLabelAction shift={item} doctorName={doctor?.name}/>}
+              {scheduleMode === 'general' && !reason && <SegmentLabelAction shift={item} doctorName={doctor?.name}>
+                {labelManager}
+              </SegmentLabelAction>}
             </ShiftDoctorCard>;
           }}/>
         </ShiftRecordTabs>
