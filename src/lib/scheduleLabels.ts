@@ -4,6 +4,27 @@ export const scheduleEmploymentNames = {
   clt: 'CLT', concursado: 'Prefeitura', pj: 'Terceirizados',
 } satisfies Record<EmploymentType, string>;
 
+export const defaultViewNames = { general: 'Geral', ...scheduleEmploymentNames };
+export type ScheduleViewNames = typeof defaultViewNames;
+export const viewKeys = Object.keys(defaultViewNames) as (keyof ScheduleViewNames)[];
+export const maxViewNameLength = 32;
+
+export function parseViewNames(input: unknown): ScheduleViewNames | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== viewKeys.length) return null;
+  const result = { ...defaultViewNames };
+  const used = new Set<string>();
+  for (const key of viewKeys) {
+    const value = (input as Record<string, unknown>)[key];
+    if (typeof value !== 'string' || /[\p{Cc}\p{Cf}]/u.test(value)) return null;
+    const name = value.normalize('NFC').trim().replace(/\s+/g, ' ');
+    const normalized = name.toLocaleLowerCase('pt-BR');
+    if (!name || name.length > maxViewNameLength || used.has(normalized)) return null;
+    result[key] = name;
+    used.add(normalized);
+  }
+  return result;
+}
+
 export type ScheduleLabel = {
   id: string;
   name: string;

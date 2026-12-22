@@ -29,7 +29,7 @@ export default function ScheduleScopePicker({ units, sectors, unitId, sectorId, 
       </div>
       <div className={compact ? 'min-w-0 space-y-1' : 'min-w-0 space-y-2'}>
         <span className="nv-label">Setores</span>
-        <MultiSelect key={unitId} label="Setores" placeholder="Selecione os setores" allLabel="Todos os setores"
+        <MultiSelect key={unitId} quickSelect label="Setores" placeholder="Selecione os setores" allLabel="Todos os setores"
           singular="setor selecionado" plural="setores selecionados" disabled={!unit}
           options={available.map(item => ({ value: item.id, label: item.name }))}
           empty="Nenhum setor ativo nesta unidade." value={selected.map(item => item.id)}

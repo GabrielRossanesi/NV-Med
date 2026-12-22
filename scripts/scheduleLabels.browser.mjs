@@ -13,6 +13,12 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   const preferences = () => click('Etiquetas');
   const checkbox = name => page.getByRole('dialog').getByRole('checkbox',{name,exact:true});
   const closed = () => page.locator('dialog').waitFor({state:'detached'});
+  const menuNames = () => page.getByRole('combobox',{name:'Vínculo do plantão'}).locator('option').allTextContents();
+  const defaults = {general:'Geral',clt:'CLT',concursado:'Prefeitura',pj:'Terceirizados'};
+  const custom = {general:'Todos os vínculos',clt:'Equipe própria',concursado:'Servidores municipais',pj:'Prestadores'};
+  const patchNames = async (org, names, expected=defaults) => (await page.request.patch(pageUrl+'/api/workspace/schedule-names',{
+    headers:{Origin:pageUrl},data:{org,names,expected},
+  })).status();
   const card = name => page.getByRole('article').filter({hasText:name});
   const ana = 'Ana Ribeiro', bruno = 'Bruno Reis';
   const unlock = async () => {
@@ -21,6 +27,7 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   };
   await resize(1440);
   await page.goto(pageUrl+'/configuracoes');
+  await button('Nomes das escalas').waitFor();
   await click('Nova etiqueta');
   await page.getByLabel('Nome da etiqueta',{exact:true}).fill('Plantão extra');
   await click('Turquesa');
@@ -82,6 +89,8 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
     await preferences();
     await checkbox('CLT').waitFor();
     assert.equal(await button('Gerenciar etiquetas').count(),0);
+    assert.equal(await button('Nomes das escalas').count(),0);
+    assert.equal(await patchNames('fixture-org',custom),403);
     await click('Cancelar');
     await closed();
     await unlock();
@@ -248,13 +257,47 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   assert.deepEqual((await labelDb.read()).choices,{});
   checks.push('Preferências com edição bloqueada, troca do primeiro selo, restauração e contagem de plantões preservada');
   const original = await first.getByText('CLT',{exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor);
+  assert.equal(await patchNames('company-b',custom),403);
+  assert.equal(await patchNames('fixture-org',{...custom,clt:custom.pj}),400);
+  await preferences();
+  await click('Nomes das escalas');
+  const dialog = page.getByRole('dialog',{name:'Nomes das escalas'});
+  for (const [key, label] of Object.entries(defaults)) {
+    await dialog.getByRole('textbox',{name:label,exact:true}).fill(custom[key]);
+  }
+  await fits();
+  await capture('nomes-escalas-360');
+  await click('Salvar nomes');
+  await checkbox('CLT').waitFor();
+  await click('Cancelar');
+  await closed();
+  assert.deepEqual(await menuNames(),Object.values(custom));
+  assert.equal(await patchNames('fixture-org',defaults),409);
+  await page.goto(schedule);
+  await ready();
+  assert.deepEqual(await menuNames(),Object.values(custom));
+  await chooseEmployment(custom.clt);
+  assert.equal(await first.count(),1);
+  assert.equal(await second.count(),0);
+  await chooseEmployment(custom.concursado);
+  assert.equal(await second.count(),1);
+  await chooseEmployment(custom.pj);
+  assert.equal(await extra.count(),1);
+  assert.equal(await grid.locator('.nv-grid-shift').count(),2);
+  await chooseEmployment(custom.general);
+  await extra.getByText('Terceirizado',{exact:true}).waitFor();
+  await fits();
   await resize(1440);
+  await page.getByRole('combobox',{name:'Vínculo do plantão'}).click();
+  await capture('nomes-escalas-menu');
+  await page.keyboard.press('Escape');
   await switchCompany(true);
   const b = await labelDb.read('company-b');
   await labelDb.write('save',{ ...b.labels[0], name:'Equipe local', color:'#04836A' },'company-b');
   await page.goto(schedule);
   const other = first.getByText('Equipe local',{exact:true});
   await other.waitFor();
+  assert.deepEqual(await menuNames(),Object.values(defaults));
   assert.notEqual(await other.evaluate(el=>getComputedStyle(el).backgroundColor),original);
   assert.equal(await grid.getByText('Terceirizado',{exact:true}).count(),0);
   assert.doesNotMatch(await first.innerText(),/\+1|Plantão extra/);
@@ -262,6 +305,16 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   await switchCompany(false);
   await page.goto(schedule);
   await ready();
+  assert.deepEqual(await menuNames(),Object.values(custom));
+  await page.goto(pageUrl+'/configuracoes');
+  await click('Nomes das escalas');
+  await click('Restaurar padrões');
+  await click('Salvar nomes');
+  await closed();
+  await page.goto(schedule);
+  await ready();
+  assert.deepEqual(await menuNames(),Object.values(defaults));
+  checks.push('Nomes por empresa, validação, permissão, conflito, filtros e restauração pelo perfil');
   await extra.getByText('Terceirizado',{exact:true}).waitFor();
   checks.push('Duas empresas com cores e etiquetas distintas, sem transferir atribuições entre elas');
 }

@@ -6,6 +6,16 @@ Em **Escala Geral → Geral → Etiquetas → Gerenciar etiquetas**, quem pode e
 
 O seletor **Geral** abre as visualizações **CLT**, **Prefeitura** e **Terceirizados**. Cada trecho aparece na Geral e na visualização do seu vínculo, mesmo com o selo oculto. Trechos sem vínculo aparecem apenas na Geral. O nome de uma etiqueta manual não classifica o plantão.
 
+## Nomes das escalas
+
+Quem pode editar as configurações da empresa encontra **Nomes das escalas** em **Perfil da empresa → Etiquetas da escala** e em **Escala Geral → Etiquetas**, na visualização que reúne todos os vínculos. Os quatro campos usam os nomes originais como referência. Escolha nomes diferentes, com até 32 caracteres cada. Para desfazer a personalização, use **Restaurar padrões** e **Salvar nomes**.
+
+Os nomes ficam em `organizations.settings.scheduleViewNames` e só identificam as opções do menu e a região de resultados. A empresa continua usando os mesmos vínculos, regras de filtro e etiquetas. A Escala Master mantém seu nome. Não há migração adicional.
+
+## Seleção de setores
+
+Após escolher a unidade, selecione um setor para abrir a grade ou trocar diretamente de setor. Para combinar setores, use **Selecionar vários**, marque os desejados e clique em **Concluir**. **Limpar seleção** desmarca os itens em andamento. **Esc** ou um clique fora fecha a lista sem aplicar essas mudanças. **Selecionar todos** aplica imediatamente a seleção de todos os setores autorizados da unidade, inclusive os que forem adicionados depois.
+
 ## Ficha do plantão
 
 Na **Visão geral**, confira o médico e o horário no cartão. Em um posto fracionado, cada trecho tem seus próprios controles. Desbloqueie a edição da escala para alterar os trechos permitidos.

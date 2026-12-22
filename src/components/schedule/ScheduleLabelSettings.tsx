@@ -6,6 +6,7 @@ import Dialog from '@/components/Dialog';
 import { notify } from '@/lib/notifications';
 import { scheduleEmploymentNames, type ScheduleLabel } from '@/lib/scheduleLabels';
 import { LabelBadge, LabelContext, useScheduleLabels } from './ScheduleLabels';
+import ScheduleViewNamesButton from './ScheduleViewNames';
 
 const palette = [
   ['Lilás', '#8150C8'], ['Âmbar', '#D88908'], ['Azul', '#2563EB'],
@@ -67,8 +68,11 @@ function LabelCatalog({ state, embedded = false }: { state: ReturnType<typeof us
     <div className="flex flex-wrap items-center justify-between gap-2">
       {embedded ? <p className="text-sm text-text-secondary">As alterações valem para toda a empresa.</p>
         : <h3 id="schedule-label-settings" className="text-lg font-semibold">Etiquetas da escala</h3>}
-      {status === 'ready' && <button className="nv-button-secondary" type="button" onClick={() => edit(newLabel)} disabled={busy}>
-        <Plus size={16} aria-hidden="true"/>Nova etiqueta</button>}
+      <div className="flex flex-wrap gap-2">
+        {!embedded && <ScheduleViewNamesButton/>}
+        {status === 'ready' && <button className="nv-button-secondary" type="button" onClick={() => edit(newLabel)} disabled={busy}>
+          <Plus size={16} aria-hidden="true"/>Nova etiqueta</button>}
+      </div>
     </div>
     {status === 'loading' && <p role="status" className="mt-3 text-sm">Carregando etiquetas…</p>}
     {status === 'error' && <button type="button" className="nv-button-secondary mt-3" onClick={() => void load()}>Recarregar etiquetas</button>}

@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { allocationLabels, initialLabels, labelStyle } from '../src/lib/scheduleLabels.ts';
+import { allocationLabels, defaultViewNames, initialLabels, labelStyle, parseViewNames } from '../src/lib/scheduleLabels.ts';
+
+test('schedule menu accepts four distinct company names without renaming employment or labels', () => {
+  const names = { ...defaultViewNames, clt:'  Equipe   fixa ', pj:'Prestadores' };
+  assert.deepEqual(parseViewNames(names),{...names,clt:'Equipe fixa'});
+  assert.equal(defaultViewNames.clt,'CLT');
+  assert.equal(initialLabels.labels[0].name,'CLT');
+  for (const clt of ['  ',null,123,'geral',' Prefeitura ', 'A'.repeat(33),'Teste\nNome','A\u202eB']) {
+    assert.equal(parseViewNames({...names,clt}),null);
+  }
+  for (const bad of [undefined,{},[],{...names,master:'Outra'}]) assert.equal(parseViewNames(bad),null);
+});
 
 const extra = { id:'extra', name:'Plantão extra', employment:null, color:'#009988', active:true, visible:true };
 const outsourced = { ...extra, id:'third', name:'Terceirizado', employment:'pj', visible:false };

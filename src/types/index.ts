@@ -17,6 +17,7 @@ export interface Organization {
   createdAt?: string;
   lastActive?: string;
   settings: {
+    scheduleViewNames?: Record<'general' | EmploymentType, string>;
     specialties: string[];
     requiredDocuments: DocumentRequirement[];
     documentGovernance?: DocumentGovernanceSettings;

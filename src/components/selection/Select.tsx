@@ -7,7 +7,10 @@ import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'framer-
 import { Check, ChevronDown, Search } from 'lucide-react';
 
 type Option = { value: string; label: string; disabled?: boolean };
-type Multiple = { count: string; all: () => void; canSelectAll: boolean; clear: () => void; note?: string };
+type Multiple = {
+  count: (amount?: number) => string; all: () => void; canSelectAll: boolean; clear: () => void; note?: string;
+  quickSelect?: (values: string[]) => void;
+};
 type PanelProps = {
   anchor: HTMLElement; id: string; label: string; initial: string; options: Option[];
   selected: Set<string>; choose: (value: string) => void; close: (restore?: boolean) => void;
@@ -23,6 +26,22 @@ function Panel({ anchor, id, label, initial, options, selected, choose, close, m
   const present = useIsPresent();
   const reduced = useReducedMotion();
   const [query, setQuery] = useState(initial);
+  // A batch belongs to this open panel. Dismissing it leaves the applied filter intact.
+  const [draft, setDraft] = useState<Set<string> | null>(null);
+  const quick = multiple?.quickSelect;
+  const checked = draft ?? selected;
+  function pick(value: string) {
+    if (!quick) return choose(value);
+    if (!draft) {
+      close();
+      quick([value]);
+      return;
+    }
+    const next = new Set(draft);
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    setDraft(next);
+  }
   const [cursor, setCursor] = useState(options.find(item => selected.has(item.value))?.value);
   const needle = searchable(query.trim());
   const filtered = needle ? options.filter(item => searchable(item.label).includes(needle)) : options;
@@ -51,7 +70,7 @@ function Panel({ anchor, id, label, initial, options, selected, choose, close, m
     } else if (!(target instanceof HTMLButtonElement)) {
       if (key === 'Enter' || (key === ' ' && !query)) {
         event.preventDefault();
-        if (active) choose(active.value);
+        if (active) pick(active.value);
       } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key) && enabled.length) {
         event.preventDefault();
         const index = enabled.indexOf(active);
@@ -74,21 +93,32 @@ function Panel({ anchor, id, label, initial, options, selected, choose, close, m
           value={query} onChange={event => { event.stopPropagation(); setQuery(event.target.value); setCursor(undefined); }}/>
       </div>}
       {multiple && <div className="nv-options-tools">
-        <button type="button" onClick={multiple.all} disabled={!multiple.canSelectAll}>Selecionar todos</button>
-        <button type="button" onClick={multiple.clear}>Limpar seleção</button>
+        {quick && !draft && <button type="button" disabled={!options.length} onClick={() => {
+          setDraft(new Set(selected));
+          search.current?.focus({ preventScroll: true });
+        }}>Selecionar vários</button>}
+        <button type="button" onClick={() => { if (quick) close(); multiple.all(); }} disabled={!multiple.canSelectAll}>Selecionar todos</button>
+        {(!quick || draft) && <button type="button" onClick={() => draft ? setDraft(new Set()) : multiple.clear()}>Limpar seleção</button>}
       </div>}
-      <div id={id} data-initial-focus={canSearch ? undefined : true} role="listbox" aria-label={label} aria-multiselectable={multiple ? true : undefined}
+      <div id={id} data-initial-focus={canSearch ? undefined : true} role="listbox" aria-label={label} aria-multiselectable={multiple && (!quick || draft || selected.size > 1) ? true : undefined}
         tabIndex={canSearch ? -1 : 0} aria-activedescendant={activeId} className="nv-options-list">
         {filtered.map((item, index) => <div key={item.value} role="option" id={id + '-' + index}
-          aria-selected={selected.has(item.value)} aria-disabled={item.disabled || undefined}
+          aria-selected={checked.has(item.value)} aria-disabled={item.disabled || undefined}
           data-active={active === item || undefined}
           onMouseDown={event => event.preventDefault()}
-          onClick={() => { if (!item.disabled) { setCursor(item.value); choose(item.value); } }}>
+          onClick={() => { if (!item.disabled) { setCursor(item.value); pick(item.value); } }}>
           <span>{item.label}</span><Check size={17} strokeWidth={2.5} aria-hidden="true"/>
         </div>)}
       </div>
       {!filtered.length && <p role="status">{needle ? 'Nenhum resultado encontrado.' : empty || 'Nenhuma opção disponível.'}</p>}
-      {multiple && <p role="status">{multiple.count}{multiple.note && ' · ' + multiple.note}</p>}
+      {multiple && (draft && quick ? <div className="mt-1 flex shrink-0 items-center justify-between gap-2 border-t border-border pt-1">
+        <p role="status">{multiple.count(draft.size)}</p>
+        <button type="button" className="nv-button" onClick={() => {
+          close();
+          if (draft.size === selected.size && [...draft].every(value => selected.has(value))) return;
+          quick(options.filter(item => !item.disabled && draft.has(item.value)).map(item => item.value));
+        }}>Concluir</button>
+      </div> : <p role="status">{multiple.count()}{multiple.note && ' · ' + multiple.note}</p>)}
     </motion.div>, anchor.closest('dialog') ?? document.body,
   );
 }
@@ -170,21 +200,21 @@ type MultiProps = {
   label: string; placeholder: string; allLabel: string; plural: string; singular: string;
   options: (Option | string)[]; name?: string; value?: string[]; defaultValue?: string[];
   onChange?: (next: string[]) => void; onAll?: () => void; allNote?: string;
-  empty?: string; disabled?: boolean;
+  empty?: string; disabled?: boolean; quickSelect?: boolean;
 };
 
 export function MultiSelect({ label, placeholder, allLabel, plural, singular, options, name, value, defaultValue,
-  onChange, onAll, allNote, empty, disabled }: MultiProps) {
+  onChange, onAll, allNote, empty, disabled, quickSelect }: MultiProps) {
   const { trigger, anchor, render } = useSelectPanel();
   const [local, setLocal] = useState(defaultValue ?? []);
   const items = options.map(item => typeof item === 'string' ? { value: item, label: item } : item);
   const values = value ?? local;
   const selected = new Set(values);
   const current = items.filter(item => selected.has(item.value));
-  const count = current.length + ' ' + (current.length === 1 ? singular : plural);
+  const count = (amount = current.length) => amount + ' ' + (amount === 1 ? singular : plural);
   const allSelected = Boolean(allNote) || (current.length > 0 && current.length === items.length);
   const text = allSelected ? allLabel
-    : current.length === 1 ? current[0].label : current.length ? count : placeholder;
+    : current.length === 1 ? current[0].label : current.length ? count() : placeholder;
 
   function update(next: string[]) {
     if (anchor?.matches(':disabled')) return;
@@ -202,7 +232,8 @@ export function MultiSelect({ label, placeholder, allLabel, plural, singular, op
       choose(item) { update(selected.has(item) ? values.filter(v => v !== item) : [...values, item]); },
       multiple: {
         count, clear: () => update([]),
-        canSelectAll: Boolean(onAll) || items.some(item => !item.disabled),
+        quickSelect: quickSelect ? update : undefined,
+        canSelectAll: items.some(item => !item.disabled) || (!quickSelect && Boolean(onAll)),
         all() {
           if (anchor?.matches(':disabled')) return;
           if (onAll) onAll();
