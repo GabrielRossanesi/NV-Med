@@ -553,7 +553,7 @@ function renderPage(query = '') {
   return renderToStaticMarkup(createElement(SchedulePage));
 }
 
-test('employment tabs share the calendar and use the shift or vacancy contract, including untyped entries only in Geral', t => {
+test('compact employment selector uses the shift or vacancy contract, including untyped entries only in Geral', t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T23:59:00Z') });
   const query = `unitId=unit&sectorId=sector&date=${day}`;
   const contracts = ['clt', 'concursado', 'pj'];
@@ -573,8 +573,11 @@ test('employment tabs share the calendar and use the shift or vacancy contract, 
       const url = query + (employment ? '&contratacao=' + employment : '');
       for (const view of ['day', 'week', 'month', 'list']) {
         const html = renderPage(url + '&view=' + view);
-        assert.equal(count(html, 'role="tab"'), 4);
-        assert.match(html, new RegExp(`id="employment-${employment || 'general'}"[^>]+aria-selected="true"`));
+        assert.equal(count(html, 'aria-label="Vínculo do plantão"'), 1);
+        const selector = html.match(/<select[^>]*aria-label="Vínculo do plantão"[^>]*>(.*?)<\/select>/)?.[1];
+        assert.equal(count(selector, '<option'), 4);
+        assert.match(selector, new RegExp(`value="${employment}" selected=""`));
+        assert.equal(html.includes('>Etiquetas</button>'), !employment);
         assert.ok(html.includes(`data-schedule-employment="${employment || 'general'}"`));
         assert.doesNotMatch(html, /Modalidade de contratação/);
         assert.equal(count(html, 'data-schedule-tone="day"'), employment ? 1 : 4);
@@ -594,7 +597,7 @@ test('employment tabs share the calendar and use the shift or vacancy contract, 
     const master = renderPage(query + '&contratacao=pj&mode=master');
     assert.doesNotMatch(master, /Vínculo do plantão|data-schedule-employment/);
     const empty = renderPage(query + '&contratacao=clt&view=day&specialty=Ortopedia');
-    assert.match(empty, /id="employment-clt"[^>]+aria-selected="true"/);
+    assert.match(empty, /value="clt" selected=""/);
     assert.match(empty, /Nenhum plantão ou vaga corresponde/);
   } finally {
     Object.assign(pageStore, original);

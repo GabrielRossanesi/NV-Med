@@ -1,13 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ArrowDown, ArrowUp, Moon, Pencil, Plus, Sun } from 'lucide-react';
 import Dialog from '@/components/Dialog';
 import { notify } from '@/lib/notifications';
-import type { ScheduleLabel } from '@/lib/scheduleLabels';
-import { LabelBadge, useScheduleLabels } from './ScheduleLabels';
+import { scheduleEmploymentNames, type ScheduleLabel } from '@/lib/scheduleLabels';
+import { LabelBadge, LabelContext, useScheduleLabels } from './ScheduleLabels';
 
-const employmentNames = { clt: 'CLT', concursado: 'Prefeitura', pj: 'Terceirizados' };
 const palette = [
   ['Lilás', '#8150C8'], ['Âmbar', '#D88908'], ['Azul', '#2563EB'],
   ['Turquesa', '#008C86'], ['Rosa', '#CA4880'], ['Grafite', '#64748B'],
@@ -31,7 +30,27 @@ function Preview({ label }: { label: ScheduleLabel }) {
 }
 
 export default function ScheduleLabelSettings({ org }: { org: string }) {
-  const { data: { labels }, status, error, clearError, save, load, busy } = useScheduleLabels(org, true);
+  const state = useScheduleLabels(org, true);
+  return <section className="nv-panel min-w-0 p-4 sm:p-6" aria-labelledby="schedule-label-settings">
+    <LabelCatalog state={state}/>
+  </section>;
+}
+
+export function ManageScheduleLabels() {
+  const state = useContext(LabelContext)!;
+  const [open, setOpen] = useState(false);
+  return <>
+    <button type="button" className="block min-h-12 w-full text-left text-sm font-semibold text-primary hover:underline"
+      disabled={state.busy} onClick={() => { state.clearError(); setOpen(true); }}>Gerenciar etiquetas</button>
+    {open && <Dialog title="Gerenciar etiquetas" closeDisabled={state.busy}
+      onClose={() => { state.clearError(); setOpen(false); }}>
+      <LabelCatalog state={state} embedded/>
+    </Dialog>}
+  </>;
+}
+
+function LabelCatalog({ state, embedded = false }: { state: ReturnType<typeof useScheduleLabels>; embedded?: boolean }) {
+  const { data: { labels }, status, error, clearError, save, load, busy } = state;
   const [draft, setDraft] = useState<ScheduleLabel>();
   function edit(label?: ScheduleLabel) {
     clearError();
@@ -44,9 +63,10 @@ export default function ScheduleLabelSettings({ org }: { org: string }) {
       notify.success('Etiqueta salva.');
     }
   }
-  return <section className="nv-panel min-w-0 p-4 sm:p-6" aria-labelledby="schedule-label-settings">
+  return <>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 id="schedule-label-settings" className="text-lg font-semibold">Etiquetas da escala</h3>
+      {embedded ? <p className="text-sm text-text-secondary">As alterações valem para toda a empresa.</p>
+        : <h3 id="schedule-label-settings" className="text-lg font-semibold">Etiquetas da escala</h3>}
       {status === 'ready' && <button className="nv-button-secondary" type="button" onClick={() => edit(newLabel)} disabled={busy}>
         <Plus size={16} aria-hidden="true"/>Nova etiqueta</button>}
     </div>
@@ -56,7 +76,7 @@ export default function ScheduleLabelSettings({ org }: { org: string }) {
       {labels.map((label, index) => <li key={label.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm">
         <div className="flex min-w-0 flex-1 basis-48 flex-wrap items-center gap-2">
           <LabelBadge label={label}/>
-          <span className="text-text-secondary">{label.employment ? 'Automática · ' + employmentNames[label.employment] : 'Manual'}</span>
+          <span className="text-text-secondary">{label.employment ? 'Automática · ' + scheduleEmploymentNames[label.employment] : 'Manual'}</span>
         </div>
         <span className="text-sm text-text-muted sm:w-40">{!label.active ? 'Desativada' : label.visible ? 'Visível por padrão' : 'Oculta por padrão'}</span>
         <div className="ml-auto flex items-center">
@@ -102,7 +122,7 @@ export default function ScheduleLabelSettings({ org }: { org: string }) {
           <select className="nv-input" value={draft.employment || ''} onChange={event => setDraft({ ...draft,
             employment: (event.target.value || null) as ScheduleLabel['employment'] })}>
             <option value="">Manual por trecho</option>
-            {Object.entries(employmentNames).map(([key, name]) => <option key={key} value={key}>Automática por vínculo · {name}</option>)}
+            {Object.entries(scheduleEmploymentNames).map(([key, name]) => <option key={key} value={key}>Automática por vínculo · {name}</option>)}
           </select>
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -113,5 +133,5 @@ export default function ScheduleLabelSettings({ org }: { org: string }) {
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </form>
     </Dialog>}
-  </section>;
+  </>;
 }

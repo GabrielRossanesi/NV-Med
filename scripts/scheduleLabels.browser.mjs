@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany}) {
+export async function checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany, chooseEmployment, staff}) {
   const button = name => page.getByRole('button',{name,exact:true});
   const click = name => button(name).click();
   const resize = (width) => page.setViewportSize({width,height:width < 768 ? 960 : 1000});
@@ -27,11 +27,62 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   await click('Salvar etiqueta');
   await closed();
   await resize(1440);
+  await page.goto(schedule);
+  await ready();
+  await preferences();
+  await checkbox('CLT').uncheck();
+  await capture('atalho-etiquetas');
+  await click('Gerenciar etiquetas');
+  await button('Editar Prefeitura').waitFor();
+  await capture('gerenciar-etiquetas');
   await click('Nova etiqueta');
   await page.getByLabel('Nome da etiqueta',{exact:true}).fill('Terceirizado');
   await page.getByRole('combobox',{name:'Atribuição',exact:true}).selectOption('pj');
   await click('Salvar etiqueta');
+  await button('Editar Terceirizado').waitFor();
+  await click('Voltar');
+  assert.equal(await checkbox('CLT').isChecked(),false);
+  assert.equal(await checkbox('Terceirizado').isChecked(),true);
+  await click('Cancelar');
   await closed();
+  await ready();
+  await extra.getByText('Terceirizado',{exact:true}).waitFor();
+  assert.deepEqual((await labelDb.read()).choices,{});
+  for (const width of [390,360]) {
+    await resize(width);
+    await setDark(width===360);
+    await preferences();
+    await capture('atalho-etiquetas-'+width);
+    await click('Gerenciar etiquetas');
+    await button('Editar CLT').waitFor();
+    await fits();
+    await capture('gerenciar-etiquetas-'+width);
+    const nextName = width===390 ? 'Equipe externa' : 'Terceirizado';
+    await click(width===390 ? 'Editar Terceirizado' : 'Editar Equipe externa');
+    await page.getByLabel('Nome da etiqueta',{exact:true}).fill(nextName);
+    await click('Salvar etiqueta');
+    await button('Editar '+nextName).waitFor();
+    await click('Voltar');
+    await click('Cancelar');
+    await closed();
+    await extra.getByText(nextName,{exact:true}).waitFor();
+  }
+  await resize(1440);
+  await setDark(false);
+  staff.additional_permissions['configuracoes.edit']='deny';
+  try {
+    await page.goto(schedule);
+    await ready();
+    await preferences();
+    await checkbox('CLT').waitFor();
+    assert.equal(await button('Gerenciar etiquetas').count(),0);
+    await click('Cancelar');
+    await closed();
+  } finally {
+    delete staff.additional_permissions['configuracoes.edit'];
+  }
+  checks.push('Gestão na Geral com edição bloqueada, preferências preservadas e atalho oculto sem permissão de configuração');
+  await page.goto(pageUrl+'/configuracoes');
   await click('Subir Terceirizado');
   await page.getByRole('region',{name:'Etiquetas da escala'}).getByRole('listitem').nth(2).getByText('Terceirizado',{exact:true}).waitFor();
   await click('Editar Plantão extra');
@@ -79,7 +130,7 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
       await setDark(dark);
       await ready();
       await fits();
-      if (width<768) await page.getByRole('tab',{name:'Geral'}).evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-64));
+      if (width<768) await page.getByRole('combobox',{name:'Vínculo do plantão'}).evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-64));
       await page.mouse.move(0,0);
       await capture('etiquetas-geral-'+width+'-'+(dark?'escuro':'claro'));
     }
@@ -93,6 +144,16 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   await first.getByText('Plantão extra',{exact:true}).waitFor();
   assert.equal(await grid.locator('.nv-grid-shift').count(),7);
   assert.match(await second.innerText(),/Prefeitura/);
+  await chooseEmployment('CLT');
+  assert.equal(await first.count(),1);
+  assert.equal(await second.count(),0);
+  await chooseEmployment('Prefeitura');
+  assert.equal(await first.count(),0);
+  assert.equal(await second.count(),1);
+  await chooseEmployment('Terceirizados');
+  assert.equal(await extra.count(),1);
+  await chooseEmployment('Geral');
+  assert.equal(await grid.locator('.nv-grid-shift').count(),7);
   await preferences();
   await click('Restaurar padrões');
   await closed();

@@ -11,6 +11,8 @@ import { AlertTriangle, ArrowRightLeft, ContactRound, ChevronDown, ChevronLeft, 
 import AccessGuard from '@/components/AccessGuard';
 import Dialog from '@/components/Dialog';
 import { AllocationLabels, LabelPreferences, ScheduleLabelProvider, SegmentLabels } from '@/components/schedule/ScheduleLabels';
+import { ManageScheduleLabels } from '@/components/schedule/ScheduleLabelSettings';
+import { scheduleEmploymentNames } from '@/lib/scheduleLabels';
 import ScheduleCalendarView from '@/components/schedule/ScheduleCalendarView';
 import { useAvailableScheduleVacancies } from '@/components/schedule/useAvailableScheduleVacancies';
 import { vacancyLabels } from '@/lib/vacancy';
@@ -49,7 +51,7 @@ import { fetchShiftRates } from '@/services/supabaseService';
 import type { ScheduleDeletionScope, ScheduleDeletionSelection } from '@/lib/scheduleDeletion';
 import { buildRecurringDates, copyableRegularShifts, coverageKindForShift, coveragePeriodLabel, employmentLabels, hasConflict, localDate, paymentFrequencyLabels, sectorCoveragePeriods, shiftInterval, statusAfterDoctorSelection, summarizeSectorCoverage, type ShiftRecurrence } from '@/lib/scheduling';
 import { agreementForecast, allocationMinutes, buildAgreementSelection, buildRequiredPjAgreement, chooseShiftRate, formatShiftMoney, formatShiftMoneyInput, initialAgreementDraft, sectorFinanceDefaults, shiftTypeLabels as typeLabels } from '@/lib/shiftPricing';
-import { canEditPermission, canPerformAction, canViewPermission } from '@/lib/permissions';
+import { canEditPermission, canManageCompanySettings, canPerformAction, canViewPermission } from '@/lib/permissions';
 import { doctorScheduleCompliance } from '@/lib/documentGovernance';
 import { useStore } from '@/store/useStore';
 import { useWorkspacePeriod } from '@/components/WorkspaceDataBoundary';
@@ -59,32 +61,6 @@ import type { CoveragePeriodKind, CoveragePlan, Doctor, EmploymentType, Sector, 
 type ViewMode = 'week' | 'day' | 'month' | 'doctor' | 'specialty' | 'list';
 const ShiftAttendancePanel = dynamic(() => import('@/components/schedule/ShiftAttendancePanel'), { ssr: false });
 type MobileViewMode = 'month' | 'week' | 'day' | 'list';
-const employmentTabs = [
-  ['', 'Geral'], ['clt', 'CLT'], ['concursado', 'Prefeitura'], ['pj', 'Terceirizados'],
-] as const;
-
-function EmploymentTabs({ value, onChange }: {
-  value: ScheduleFilters['employment'];
-  onChange: (next: ScheduleFilters['employment']) => void;
-}) {
-  return <div role="tablist" aria-label="Vínculo do plantão" className="flex w-full border-b border-border md:w-fit">
-    {employmentTabs.map(([key, label], index) => (
-      <button key={key} type="button" role="tab" id={`employment-${key || 'general'}`} aria-controls="schedule-results"
-        aria-selected={value === key} tabIndex={value === key ? 0 : -1}
-        className="min-h-11 flex-auto border-b-2 border-transparent px-1 text-xs sm:text-sm font-semibold text-text-secondary hover:text-primary aria-selected:border-primary aria-selected:text-primary sm:px-4"
-        onClick={() => onChange(key)}
-        onKeyDown={event => {
-          const last = employmentTabs.length - 1;
-          const next = ({ ArrowLeft: index ? index - 1 : last, ArrowRight: index === last ? 0 : index + 1,
-            Home: 0, End: last } as Record<string, number>)[event.key];
-          if (next == null) return;
-          event.preventDefault();
-          onChange(employmentTabs[next][0]);
-          event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
-        }}>{label}</button>
-    ))}
-  </div>;
-}
 
 type CoverageEditor = { key: string; initial: Shift; original?: Shift; vacancy?: CoverageSpan };
 type SegmentDraft = { editor: CoverageEditor; form: Shift; preview: Shift; agreement: ReturnType<typeof initialAgreementDraft> };
@@ -1137,7 +1113,11 @@ function Schedule({ params }: { params: URLSearchParams }) {
     </div>
     {scheduleMode === 'master' ? <ScheduleMasterView key={`${orgId}:${unitId}:${sectorId}`} organization={orgId} unitId={unitId} sectorId={sectorId} sectorIds={sectorIds} doctors={doctors} units={units} sectors={sectors} canCreate={canCreateSchedule} canEdit={canEditSchedule} canApprove={canApproveSchedule} canFinance={canEditFinancial} canViewHistory={canPerformAction(store.currentUser, 'escala', 'history')} canManageAbsences={canPerformAction(store.currentUser, 'escala', 'edit') && canPerformAction(store.currentUser, 'escala', 'approve')} editRequest={masterEditRequest} onChanged={refreshMasterShifts} onOpenShift={openMasterShift}/> : <>
     <div className="flex flex-wrap items-center justify-between gap-3">
-    <EmploymentTabs value={employment} onChange={setEmployment}/>
+    <SingleSelect aria-label="Vínculo do plantão" className="min-h-11 rounded-lg border border-border bg-card-bg px-4 text-sm font-semibold text-primary"
+      value={employment} onChange={event => setEmployment(event.target.value as ScheduleFilters['employment'])}>
+      <option value="">Geral</option>
+      {Object.entries(scheduleEmploymentNames).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+    </SingleSelect>
     {mobile && <nav className="nv-segment grid w-full grid-cols-4 [&>button]:px-1" aria-label="Visualização da escala no celular">
         {([['month', 'Mês'], ['week', 'Semana'], ['day', 'Dia'], ['list', 'Lista']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={mobileView === value}
           onClick={() => { if (statusFilter === 'cancelled') setStatusFilter('all'); changeMobileView(value); }}>{label}</button>)}
@@ -1156,7 +1136,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
     {(statusFilter === 'open' || statusFilter === 'unavailable' || coverageFilter === 'open') && (availableVacancies.loading || availableVacancies.error) && <p role={availableVacancies.error ? 'alert' : 'status'} className="text-sm text-text-secondary">{availableVacancies.error || 'Verificando vagas disponíveis…'}</p>}
     {pageError && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">{pageError}</p>}
 
-    <div role="tabpanel" id="schedule-results" aria-labelledby={`employment-${employment || 'general'}`}
+    <div role="region" id="schedule-results" aria-label={employment ? scheduleEmploymentNames[employment] : 'Geral'}
       className={calendarView ? 'nv-panel' : 'min-w-0 space-y-2'}>
       <div role="group" aria-label="Navegação por período" className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-2 py-2 md:px-3 ${calendarView ? 'border-b border-border' : 'rounded-xl border border-border bg-card-bg'}`}>
         <div className="flex min-w-0 basis-full items-center justify-between gap-1 md:basis-auto">
@@ -1168,7 +1148,9 @@ function Schedule({ params }: { params: URLSearchParams }) {
         <div className="hidden w-36 md:block">
           <DatePicker today={today} clearable={false} aria-label="Ir para data" title="Ir para data" value={date} onValueChange={next => { if (next) setDate(next); }} className="nv-input text-xs"/>
         </div>
-        {!employment && <LabelPreferences/>}
+        {!employment && <LabelPreferences>
+          {activeOrganization && canManageCompanySettings(store.currentUser) && <ManageScheduleLabels/>}
+        </LabelPreferences>}
         {canSeeFinancial && <button type="button" className="nv-button-secondary ml-auto aria-pressed:bg-primary/10 max-sm:px-2 max-sm:text-xs" aria-pressed={showFinance}
           onClick={() => { setFinancialView(!showFinance); if (!showFinance) setView('list'); }}>Visão financeira</button>}
         {(filtersActive || (!requestedShiftId && urgentPeriods.length > 0)) && <div className="flex flex-wrap items-center gap-x-2">

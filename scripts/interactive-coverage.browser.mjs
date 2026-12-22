@@ -365,8 +365,13 @@ try {
       checks.push('Navegação, agenda e ficha em ' + width + ' px com movimento reduzido');
     }
     const labels = ['Geral', 'CLT', 'Prefeitura', 'Terceirizados'];
-    const tab = name => page.getByRole('tab', {name, exact:true});
-    const panel = page.getByRole('tabpanel', {name:/^(Geral|CLT|Prefeitura|Terceirizados)$/});
+    const employment = page.getByRole('combobox',{name:'Vínculo do plantão',exact:true});
+    const chooseEmployment = async label => {
+      await employment.click();
+      await page.getByRole('listbox',{name:'Vínculo do plantão'}).getByRole('option',{name:label,exact:true}).click();
+      assert.equal(await employment.locator('option:checked').innerText(),label);
+    };
+    const panel = page.getByRole('region', {name:/^(Geral|CLT|Prefeitura|Terceirizados)$/});
     const tone = value => panel.locator(`[data-schedule-tone="${value}"]`);
     sector.coverage_periods = [
       {kind:'day',startTime:'06:00',endTime:'17:00',requiredDoctors:5},
@@ -383,7 +388,7 @@ try {
     ],plan,'unused',false);
     await page.goto(location.replace('view=list','view=day'));
     await tone('available').nth(1).waitFor();
-    assert.equal(await tab('Geral').getAttribute('aria-selected'),'true');
+    assert.equal(await employment.inputValue(),'');
     const period = page.getByRole('group',{name:'Navegação por período'}).locator('[aria-live=polite]');
     const dateLabel = await period.innerText();
     const scope = page.getByRole('region',{name:'Seleção da escala'});
@@ -399,8 +404,7 @@ try {
         await setDark(dark);
         const colors = new Set();
         for (const [index,label] of labels.entries()) {
-          await tab(label).click();
-          assert.equal(await tab(label).getAttribute('aria-selected'),'true');
+          await chooseEmployment(label);
           assert.equal(await period.innerText(),dateLabel);
           assert.equal(await scope.innerText(),selection);
           assert.equal(await tone('day').count(),index ? 1 : 4);
@@ -420,40 +424,43 @@ try {
             colors.add(bg);
           }
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-          if (width < 768) await tab(label).evaluate(el => el.scrollIntoView({block:'start'}));
+          if (width < 768) await employment.evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top-64));
           if (width !== 390) await capture('employment-' + [width,dark?'dark':'light',label].join('-'));
         }
         assert.equal(colors.size,8);
       }
     }
     await page.setViewportSize({width:1440,height:1000});
-    await tab('Terceirizados').press('Home');
-    await tab('Geral').press('ArrowRight');
-    assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
+    await employment.press('Enter');
+    const menu = page.getByRole('listbox',{name:'Vínculo do plantão'});
+    await menu.press('Home');
+    await menu.press('ArrowDown');
+    await menu.press('Enter');
+    assert.equal(await employment.inputValue(),'clt');
     await switchView('Semana');
-    await tab('Prefeitura').click();
+    await chooseEmployment('Prefeitura');
     await grid.getByText(doctors[1].name).first().waitFor();
     await switchView('Mês');
-    await tab('Terceirizados').click();
+    await chooseEmployment('Terceirizados');
     await grid.getByText(doctors[2].name).first().waitFor();
     await page.getByRole('navigation',{name:'Visualização da escala'}).getByRole('button',{name:'Plantões'}).click();
-    await tab('CLT').click();
+    await chooseEmployment('CLT');
     assert.equal(await tone('night').count(),1);
     await capture('employment-list');
     await page.getByText('Filtros avançados',{exact:true}).click();
     await page.getByRole('combobox',{name:'Médico',exact:true}).selectOption('ana');
-    await tab('Terceirizados').click();
+    await chooseEmployment('Terceirizados');
     await panel.getByText(/Nenhum plantão ou vaga corresponde/).waitFor();
-    await tab('CLT').click();
+    await chooseEmployment('CLT');
     assert.equal(await tone('day').count(),1);
     assert.equal(await tone('available').count(),0);
     await page.getByRole('button',{name:'Escala Master',exact:true}).click();
     await page.getByRole('heading',{name:'Rotina dos médicos fixos'}).waitFor();
     assert.equal(await page.locator('[data-schedule-employment]').count(),0);
-    assert.equal(await page.getByRole('tablist',{name:'Vínculo do plantão'}).count(),0);
+    assert.equal(await employment.count(),0);
     await page.getByRole('button',{name:'Escala Geral',exact:true}).click();
     await page.getByRole('button',{name:/Edição bloqueada/}).waitFor();
-    assert.equal(await tab('CLT').getAttribute('aria-selected'),'true');
+    assert.equal(await employment.inputValue(),'clt');
     checks.push('Vínculo do plantão, vagas, cores, filtros, teclado e isolamento da Master');
 
     // Both doctors also work as third parties. Contract models do not set the label.
@@ -504,7 +511,7 @@ try {
           }
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
           if (width === 1440 || view === 'Dia') {
-            if (width < 768) await tab('Geral').evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - 64));
+            if (width < 768) await employment.evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - 64));
             await page.mouse.move(0,0);
             await capture(`geral-${view}-${width}-${theme}`,view === 'Mês');
           }
@@ -520,12 +527,12 @@ try {
     }
     await switchView('Dia');
     await tone('available').nth(1).waitFor();
-    await tab('Terceirizados').click();
+    await chooseEmployment('Terceirizados');
     assert.equal(await tone('night').count(),2);
     assert.equal(await tone('day').count(),0);
-    await tab('Prefeitura').click();
+    await chooseEmployment('Prefeitura');
     assert.match(await tone('day').innerText(),/Bruno Reis/);
-    await tab('Geral').click();
+    await chooseEmployment('Geral');
     assert.equal(await badges.count(),expected.filter(item=>item[2]).length);
     checks.push('Geral com CLT e Prefeitura no mesmo posto, extras PJ, sem vínculo, vagas e situações da lista');
 
@@ -537,7 +544,7 @@ try {
         org.name = second ? 'Empresa B de homologação' : 'Empresa de homologação';
         for (const resource of [staff, unit, sector, ...doctors, ...rows]) resource.organization_id = org.id;
       };
-      await checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany});
+      await checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany, chooseEmployment, staff});
     }
     // At 14:00 the 08:00 post and 13:00 gap have already started. Only 15:00 accepts applications.
     const date = coverageLocalDate(Date.now() - 86400000, zone);
@@ -586,7 +593,7 @@ try {
           assert.notEqual(neutral[0],red[0]);
           assert.notEqual(neutral[3],red[3]);
           assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-          if (width < 768) await tab('Geral').evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - 64));
+          if (width < 768) await employment.evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - 64));
           await capture(`vagas-${view}-${width}-${dark?'escuro':'claro'}`,width === 1440 && view === 'Mês');
         }
       }

@@ -68,7 +68,7 @@ export function useScheduleLabels(org: string, catalogOnly = false) {
   return { data, status, busy, error, clearError: () => setError(''), save, load };
 }
 
-const LabelContext = createContext<ReturnType<typeof useScheduleLabels> | null>(null);
+export const LabelContext = createContext<ReturnType<typeof useScheduleLabels> | null>(null);
 
 function LabelScope({ org, children }: { org: string; children: ReactNode }) {
   const state = useScheduleLabels(org);
@@ -100,17 +100,20 @@ export function AllocationLabels({ shift, expanded = false, vacant = !shift.doct
   </>;
 }
 
-function LabelPicker({ shift, onClose }: { shift?: Segment; onClose: () => void }) {
+function LabelPicker({ shift, onClose, children }: { shift?: Segment; onClose: () => void; children?: ReactNode }) {
   const { data, busy, error, save } = useContext(LabelContext)!;
   const options = data.labels.filter(label => label.active && (!shift || !label.employment));
-  const [ids, setIds] = useState(() => options.filter(label => shift
-    ? data.assignments[shift.id]?.includes(label.id) : labelVisible(data, label)).map(label => label.id));
+  // The catalog can change while this dialog is open. Keep only explicit, unsaved choices.
+  const [changes, setChanges] = useState<Record<string, boolean>>({});
+  const selected = (label: ScheduleLabel) => changes[label.id] ?? (shift
+    ? !!data.assignments[shift.id]?.includes(label.id) : labelVisible(data, label));
   async function submit(reset = false) {
+    const ids = options.filter(selected).map(label => label.id);
     const success = shift ? await save('assign', { shiftId: shift.id, doctorId: shift.doctorId ?? null, ids })
       : await save(reset ? 'reset' : 'preferences', { ids });
     if (success) onClose();
   }
-  return <Dialog title={shift ? 'Etiquetas do trecho' : 'Etiquetas na Escala Geral'} size="sm" onClose={onClose} closeDisabled={busy}
+  return <Dialog flow={!!children} title={shift ? 'Etiquetas do trecho' : 'Etiquetas na Escala Geral'} size="sm" onClose={onClose} closeDisabled={busy}
     footer={<div className="flex flex-wrap items-center justify-end gap-2">
       {!shift && <button type="button" className="mr-auto min-h-11 text-sm font-semibold text-primary max-sm:w-full" disabled={busy}
         onClick={() => void submit(true)}>Restaurar padrões</button>}
@@ -120,17 +123,18 @@ function LabelPicker({ shift, onClose }: { shift?: Segment; onClose: () => void 
     <p className="mb-3 text-sm text-text-secondary">{shift ? 'As etiquetas automáticas seguem o vínculo do trecho.' : 'Essa escolha só muda os selos que você vê nesta empresa.'}</p>
     <div className="divide-y divide-border">
       {options.map(label => <label key={label.id} className="flex min-h-12 cursor-pointer items-center gap-3 py-1">
-        <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={busy} checked={ids.includes(label.id)}
-          onChange={event => setIds(event.target.checked ? [...ids, label.id] : ids.filter(id => id !== label.id))}/>
+        <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={busy} checked={selected(label)}
+          onChange={event => setChanges({ ...changes, [label.id]: event.target.checked })}/>
         <LabelBadge label={label}/>
       </label>)}
       {!options.length && <p className="text-sm text-text-muted">Nenhuma etiqueta ativa.</p>}
+      {children}
     </div>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
   </Dialog>;
 }
 
-export function LabelPreferences() {
+export function LabelPreferences({ children }: { children?: ReactNode }) {
   const state = useContext(LabelContext);
   const [open, setOpen] = useState(false);
   if (!state) return null;
@@ -138,7 +142,7 @@ export function LabelPreferences() {
   return <>
     <button type="button" className="nv-button-secondary gap-2" disabled={state.status !== 'ready'}
       onClick={() => { state.clearError(); setOpen(true); }}><Tags size={16} aria-hidden="true"/>Etiquetas</button>
-    {open && <LabelPicker onClose={() => setOpen(false)}/>}
+    {open && <LabelPicker onClose={() => setOpen(false)}>{children}</LabelPicker>}
   </>;
 }
 

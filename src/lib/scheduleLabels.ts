@@ -1,5 +1,9 @@
 import type { EmploymentType } from '@/types';
 
+export const scheduleEmploymentNames = {
+  clt: 'CLT', concursado: 'Prefeitura', pj: 'Terceirizados',
+} satisfies Record<EmploymentType, string>;
+
 export type ScheduleLabel = {
   id: string;
   name: string;

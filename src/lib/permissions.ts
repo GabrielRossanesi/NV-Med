@@ -127,6 +127,10 @@ export function canEditPermission(user: PermissionUser, module: string) {
   return canPerformAction(user, module, 'edit');
 }
 
+export function canManageCompanySettings(user: PermissionUser) {
+  return user.type === 'tenant_user' && canEditPermission(user, 'configuracoes');
+}
+
 export function sanitizeAdditionalPermissions(value: unknown, type: UserAccount['type']): AdditionalPermissions {
   if (type !== 'tenant_user' || !value || typeof value !== 'object' || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter(([key, level]) =>

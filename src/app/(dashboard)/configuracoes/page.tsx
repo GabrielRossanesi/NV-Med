@@ -17,7 +17,7 @@ import {
 import { useState } from 'react';
 import { notify } from '@/lib/notifications';
 import Link from 'next/link';
-import { canEditPermission, canViewPermission } from '@/lib/permissions';
+import { canManageCompanySettings, canViewPermission } from '@/lib/permissions';
 
 interface SettingsFormProps {
   activeOrg: Organization;
@@ -310,7 +310,7 @@ export default function SettingsPage() {
   } = useStore();
 
   const activeOrg = organizations.find((o) => o.id === activeOrganizationId);
-  const canManageSettings = currentUser.type === 'tenant_user' && canEditPermission(currentUser, 'configuracoes');
+  const canManageSettings = canManageCompanySettings(currentUser);
 
   return (
     <AccessGuard requiredPermission="configuracoes">

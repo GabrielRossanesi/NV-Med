@@ -2,11 +2,13 @@
 
 ## Uso
 
-Em **Configurações → Etiquetas da escala**, quem pode editar as configurações da própria empresa escolhe nome, cor, ordem, atribuição e visibilidade inicial. A prévia usa os cartões diurno e noturno. A desativação oculta o selo sem apagar atribuições. Reative a etiqueta para voltar a usá-la. Os nomes precisam ser únicos na empresa, inclusive entre etiquetas desativadas.
+Em **Escala Geral → Geral → Etiquetas → Gerenciar etiquetas**, quem pode editar as configurações da própria empresa escolhe nome, cor, ordem, atribuição e visibilidade inicial. O mesmo catálogo fica em **Perfil da empresa → Etiquetas da escala**. A prévia usa os cartões diurno e noturno. A desativação oculta o selo sem apagar atribuições. Reative a etiqueta para voltar a usá-la. Os nomes precisam ser únicos na empresa, inclusive entre etiquetas desativadas.
 
-- **Automática** acompanha o vínculo do trecho. As empresas começam com CLT e Prefeitura. A aba Terceirizados continua filtrando `pj`. Para identificar essa condição visualmente, crie uma etiqueta e selecione “Automática por vínculo · Terceirizados”.
+O seletor **Geral** abre as visualizações **CLT**, **Prefeitura** e **Terceirizados**. Cada trecho aparece na Geral e na visualização do seu vínculo, mesmo com o selo oculto. Trechos sem vínculo aparecem apenas na Geral. O nome de uma etiqueta manual não classifica o plantão.
+
+- **Automática** acompanha o vínculo do trecho. As empresas começam com CLT e Prefeitura. A visualização Terceirizados continua filtrando `pj`. Para identificar essa condição visualmente, crie uma etiqueta e selecione “Automática por vínculo · Terceirizados”.
 - **Manual** é atribuída na ficha de um trecho já salvo. Desbloqueie a edição da Escala Geral, abra o cartão, escolha **Editar etiquetas** e salve as etiquetas do trecho. A gravação é independente do formulário do plantão. Cada ID de trecho tem suas próprias atribuições. Novos IDs não recebem cópias. Ao mudar uma etiqueta manual para automática, as associações manuais ficam inativas enquanto a regra automática vigorar.
-- **Etiquetas** na aba Geral salva a seleção do usuário para aquela empresa. A seleção se aplica aos selos, sem mudar o conjunto de plantões ou a situação das vagas. Etiquetas criadas depois da seleção seguem o padrão da empresa. **Restaurar padrões** remove as preferências individuais dessa empresa.
+- **Etiquetas** na Geral salva a seleção do usuário para aquela empresa ao escolher **Aplicar**. A seleção se aplica aos selos, sem mudar o conjunto de plantões ou a situação das vagas. Etiquetas criadas depois da seleção seguem o padrão da empresa. **Restaurar padrões** remove as preferências individuais dessa empresa.
 - O cartão mostra a primeira etiqueta visível pela ordem configurada. Quando há mais, **+N** indica quantas outras estão visíveis. Abra o cartão por toque, clique ou teclado para consultar todas as etiquetas ativas do trecho na ficha. “Sem vínculo” continua como aviso neutro da falta de classificação. Vagas identificam o caráter previsto. Postos por criar não recebem etiqueta.
 
 O contrato do médico, inclusive SCP, PJ e PF, não participa da escolha. As informações operacionais, contratuais e financeiras da ficha continuam disponíveis conforme as permissões existentes.
