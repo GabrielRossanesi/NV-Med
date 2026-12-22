@@ -35,3 +35,29 @@ são sintéticos e a transação é revertida.
 
 As fontes, prévias, backups e o rollback dos vínculos reais ficam na área local
 privada da execução, excluída do Git e da publicação da Vercel.
+
+## Cobertura CLT e Prefeitura a partir da migration 71
+
+A autorização de importação continua limitada aos dados da fonte. A escala
+avalia separadamente cada trecho CLT ou Prefeitura (`concursado`). Um usuário
+com permissão para criar ou editar escalas pode indicar um profissional com
+referência em `doctors` da própria empresa, cadastro pendente ou ativo, unidade
+vinculada e especialidade compatível. Continuam valendo o escopo da unidade e
+do setor, a revogação da autorização provisória, os bloqueios documentais
+configurados, os afastamentos e os conflitos de horário.
+
+Essa cobertura não concede acesso ao portal, não ativa o cadastro e não
+substitui o credenciamento para aprovação. Um plantão terceirizado do mesmo
+profissional passa pela validação de credenciamento e acordo daquele trecho.
+O modelo contratual do cadastro e as etiquetas permanecem independentes.
+
+A troca para CLT ou Prefeitura não gera repasse, pedido de confirmação
+contratual ou cobrança. A ficha exige confirmação para encerrar um acordo
+anterior e o servidor preserva as restrições de pagamento e faturamento.
+Uma estimativa de faturamento sem apuração é retirada na conversão. Plantões
+apurados ou consolidados continuam protegidos. A migration não reclassifica
+plantões existentes nem modifica autorizações de importação.
+
+Execute `scripts/test-database.ps1` em ambiente descartável. A suíte
+`external-shift-coverage.verify.sql` cobre a troca do vínculo do noturno,
+as proteções de acesso, as revisões e o histórico de aprovação.

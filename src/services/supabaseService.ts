@@ -592,7 +592,7 @@ export async function saveShiftToSupabase(shift: ShiftWrite) {
   return saved;
 }
 
-function operationalShiftRecord(shift: ShiftWrite): DbShift & { agreement?: ShiftAgreementSelection; retro_reason?: string; cash_payment?: ShiftWrite['cashPayment'] } {
+function operationalShiftRecord(shift: ShiftWrite): DbShift & { agreement?: ShiftAgreementSelection; retro_reason?: string; cash_payment?: ShiftWrite['cashPayment']; employment_review?: ShiftWrite['employmentReview'] } {
   return {
     id: shift.id,
     coverage_mode: shift.coverageMode || 'regular',
@@ -601,6 +601,7 @@ function operationalShiftRecord(shift: ShiftWrite): DbShift & { agreement?: Shif
     sector: shift.sector,
     specialty: shift.specialty,
     employment_type: shift.employmentType,
+    employment_review: shift.employmentReview,
     employer_name: shift.employerName,
     payment_amount: shift.paymentAmount ?? null,
     payment_status: shift.paymentStatus || 'pending',

@@ -292,6 +292,8 @@ export interface Shift {
 }
 
 export type ShiftWrite = Shift & { coveragePlan?: CoveragePlan; coverageHourlyRateCents?: number;
+  employmentReview?: { revision: number; employment_type?: EmploymentType; employer_name?: string;
+    close_agreement: boolean; agreement_at?: string };
   agreement?: ShiftAgreementSelection; retroReason?: string; cashPayment?: import('../lib/shiftCashPayment').ShiftCashPayment };
 
 export type AdditionalPermissions = Record<string, 'view' | 'edit' | 'allow' | 'deny'>;

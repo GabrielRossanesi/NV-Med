@@ -292,8 +292,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
   }, [orgId, opportunityRevision, overview.live.queue, overview.live.schedule]);
   const eligibilityKey = form ? JSON.stringify({ id: form.id || '__draft__', organization_id: form.organizationId,
     unit_id: form.unitId, sector_id: form.sectorId || null, specialty: form.specialty || null, coverage_mode: form.coverageMode || 'regular',
-    date: form.date, start_time: form.startTime, end_time: form.endTime }) : '';
-  const unchangedAssignment = Boolean(form && openedShift && ['unitId','sectorId','specialty','date','startTime','endTime','doctorId'].every(
+    employment_type: form.employmentType, date: form.date, start_time: form.startTime, end_time: form.endTime }) : '';
+  const unchangedAssignment = Boolean(form && openedShift && ['unitId','sectorId','specialty','date','startTime','endTime','doctorId','employmentType'].every(
     key => form[key as keyof Shift] === openedShift[key as keyof Shift]));
   useEffect(() => {
     if (!eligibilityKey) return;
@@ -339,6 +339,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
   }
   const contextualRestriction = coverageEditor && segmentRestriction(coverageEditor.original);
   const reviewingEmployment = editorTitle === 'Alterar vínculo';
+  const closingAgreement = openedShift?.employmentType === 'pj' && (form?.employmentType === 'clt' || form?.employmentType === 'concursado')
+    && Boolean(openedShift.paymentAgreement || openedShift.paymentAmount || openedShift.paymentNote);
   const canSaveShift = reviewingEmployment ? Boolean(openedShift && canEditSchedule && !segmentRestriction(openedShift)
     && store.shifts.some(item => item.organizationId === orgId && item.id === openedShift.id && item.doctorId === openedShift.doctorId
       && item.employmentType === openedShift.employmentType && item.startTime === openedShift.startTime && item.endTime === openedShift.endTime))
@@ -566,7 +568,8 @@ function Schedule({ params }: { params: URLSearchParams }) {
       return;
     }
     setAgreementDraft(initialAgreementDraft());
-    setForm({ ...form, doctorId: nextDoctorId, employmentType: coverageEditor ? form.employmentType : undefined, employerName: coverageEditor ? form.employerName : '',
+    const keepEmployment = coverageEditor || form.employmentType === 'clt' || form.employmentType === 'concursado';
+    setForm({ ...form, doctorId: nextDoctorId, employmentType: keepEmployment ? form.employmentType : undefined, employerName: keepEmployment ? form.employerName : '',
       status: statusAfterDoctorSelection(form.status, form.doctorId, nextDoctorId) });
   }
   function updateCoverageClock(field: 'startTime' | 'endTime', value: string) {
@@ -579,6 +582,7 @@ function Schedule({ params }: { params: URLSearchParams }) {
   }
   function changeEmployment(employmentType: EmploymentType | undefined, target = form, original = openedShift) {
     if (!target) return;
+    setFormError('');
     const same = original && employmentType === original.employmentType && original.doctorId === target.doctorId;
     setAgreementDraft(initialAgreementDraft(same ? original : undefined));
     setForm({ ...target, employmentType, employerName: same ? original.employerName : '' });
@@ -602,8 +606,10 @@ function Schedule({ params }: { params: URLSearchParams }) {
       await saveCoverage();
       return;
     }
-    if (form.doctorId && !unchangedAssignment && !eligibilityReady) return setFormError('Aguarde a consulta dos médicos elegíveis.');
-    if (form.doctorId && !eligibleDoctors.some(doctor => doctor.id === form.doctorId)) return setFormError('Selecione um médico que atenda à especialidade escolhida.');
+    if (form.doctorId && !unchangedAssignment && !eligibilityReady) {
+      return setFormError(eligibility?.key === eligibilityKey && eligibility.error || 'Aguarde a consulta dos médicos elegíveis.');
+    }
+    if (form.doctorId && !eligibleDoctors.some(doctor => doctor.id === form.doctorId)) return setFormError(assignmentProblem || 'Confira o médico selecionado e o vínculo do plantão.');
     if (!writePlan && !existingPost && form.startTime === form.endTime) return setFormError('Início e fim precisam ser diferentes.');
     if (!form.employmentType && (!openedShift || openedShift.employmentType || (form.doctorId && form.doctorId !== openedShift.doctorId))) {
       return setFormError('Confirme o vínculo do plantão.');
@@ -622,6 +628,13 @@ function Schedule({ params }: { params: URLSearchParams }) {
       if (recurrence !== 'once' || (!form.doctorId && vacancyCount > 1)) return setFormError('Use uma única data e um único posto para salvar esta cobertura.');
     }
     const normalized: ShiftWrite = { ...form, coveragePlan: writePlan, coverageMode: form.coverageMode || 'regular', coverageReason: form.coverageMode === 'adhoc' ? form.coverageReason?.trim() : undefined, sector: sector?.name, sectorId: sector?.id, status: form.doctorId ? (form.status === 'open' ? 'pending' : form.status) : 'open', employmentType: form.employmentType, employerName: form.employerName?.trim() || undefined };
+    if (reviewingEmployment && openedShift) {
+      normalized.employmentReview = {
+        revision: openedShift.approvalRevision ?? 0, employment_type: openedShift.employmentType,
+        employer_name: openedShift.employerName, close_agreement: canEditFinancial && new FormData(event.currentTarget).has('closeAgreement'),
+        agreement_at: openedShift.paymentAgreement?.changed_at,
+      };
+    }
     if (openedShift && endedShift) normalized.retroReason = retroReason.trim();
     if (showAgreementFields) {
       const changing = effectiveDraft.mode !== 'keep' || effectiveDraft.frequency !== (openedShift?.paymentFrequency || 'on_delivery');
@@ -763,7 +776,10 @@ function Schedule({ params }: { params: URLSearchParams }) {
 
   const eligibilityReady = Boolean(form && eligibility?.key === eligibilityKey && !eligibility.error);
   const assignmentProblem = form?.doctorId && !unchangedAssignment && eligibilityReady && !eligibility?.ids.includes(form.doctorId)
-    ? 'O médico selecionado não está elegível para este setor, unidade ou horário. Revise a seleção.' : undefined;
+    ? form.employmentType === 'pj'
+      ? 'Confira o credenciamento, os documentos e a disponibilidade do médico para este plantão terceirizado.'
+      : 'Confira a unidade, a especialidade, os documentos e a disponibilidade do médico para este vínculo.'
+    : undefined;
   const eligibleDoctors = form ? doctors.filter(doctor => (eligibilityReady && eligibility?.ids.includes(doctor.id))
     || (unchangedAssignment && doctor.id === form.doctorId)) : [];
   const formSector = form ? sectors.find(item => item.id === form.sectorId) : undefined;
@@ -906,12 +922,13 @@ function Schedule({ params }: { params: URLSearchParams }) {
   }
 
   const panelScope = JSON.stringify(form ? { organization_id: form.organizationId, unit_id: form.unitId, sector_id: form.sectorId || null,
-    specialty: form.specialty || null, coverage_mode: form.coverageMode || 'regular' } : {});
+    specialty: form.specialty || null, coverage_mode: form.coverageMode || 'regular', employment_type: form.employmentType } : {});
   const panelEligible = useCallback(async ({ shift, interval }: CoverageAssignment) => {
     const client = createClient();
     if (!client) throw new Error('Conexão indisponível.');
     const { data, error } = await client.rpc('nv_eligible_shift_doctors', { candidate: {
-      ...JSON.parse(panelScope), id: shift?.id || '__coverage__', date: interval.date, start_time: interval.startTime, end_time: interval.endTime,
+      ...JSON.parse(panelScope), ...(shift && { employment_type: shift.employmentType }),
+      id: shift?.id || '__coverage__', date: interval.date, start_time: interval.startTime, end_time: interval.endTime,
     } });
     if (error) throw error;
     return (data || []) as string[];
@@ -967,7 +984,11 @@ function Schedule({ params }: { params: URLSearchParams }) {
     setCheckingCoverage(true);
     try {
       await editGuard.run(async () => {
-        const changedAssignments = edits.filter(item => item.status !== 'cancelled' && item.doctorId && coverageAssignmentChanged(findOriginal(item.id), item));
+        const changedAssignments = edits.filter(item => {
+          const original = findOriginal(item.id);
+          return item.status !== 'cancelled' && item.doctorId
+            && (coverageAssignmentChanged(original, item) || original?.employmentType !== item.employmentType);
+        });
         const eligible = await Promise.all(changedAssignments.map(item => panelEligible({ shift: item, interval: item })));
         if (changedAssignments.some((item, index) => !eligible[index].includes(item.doctorId!))) {
           return setFormError('Um médico selecionado não está elegível para o intervalo. Revise os horários e as alocações.');
@@ -1564,6 +1585,11 @@ function Schedule({ params }: { params: URLSearchParams }) {
         {reviewingEmployment && <div className="flex flex-wrap gap-2 empty:hidden" aria-live="polite">
           <AllocationLabels shift={form} expanded/>
         </div>}
+        {closingAgreement && <label className="flex items-start gap-2 text-sm text-warning">
+          {canEditFinancial && <input name="closeAgreement" type="checkbox" required key={form.id + String(form.employmentType)} className="mt-1 cursor-pointer"/>}
+          {canEditFinancial ? 'Confirmo o encerramento do acordo de repasse deste trecho ao salvar o vínculo.'
+            : 'A mudança exige permissão financeira para encerrar o acordo de repasse.'}
+        </label>}
         {newPjAgreement && !canEditFinancial && <p className="text-sm text-warning">A confirmação do valor PJ exige permissão financeira.</p>}
         <div>
           {!reviewingEmployment && <ShiftFormSection title="Dados operacionais">
