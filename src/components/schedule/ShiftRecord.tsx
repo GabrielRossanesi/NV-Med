@@ -43,9 +43,9 @@ export function ShiftRecordHeader({ unit, sector, plan, kind, span, canEdit, onE
   </div>;
 }
 
-export function ShiftDoctorCard({ shift, name, span, warning, canSeeFinancial, contact, children }: {
+export function ShiftDoctorCard({ shift, name, span, warning, canSeeFinancial, contact, classification, children }: {
   shift: Shift; name: string; span: CoverageSpan; warning?: { warning: boolean; blocked: boolean };
-  canSeeFinancial: boolean; contact?: boolean; children: ReactNode;
+  canSeeFinancial: boolean; contact?: boolean; classification?: ReactNode; children: ReactNode;
 }) {
   const financial = canSeeFinancial && shift.employmentType === 'pj';
   return <article className="nv-shift-doctor nv-record-doctor">
@@ -57,8 +57,9 @@ export function ShiftDoctorCard({ shift, name, span, warning, canSeeFinancial, c
           {shift.startTime}–{shift.endTime} · {coverageDuration(coverageMinutes(span))}
         </p>
       </div>
-      <EmploymentBadge employment={shift.employmentType}/>
+      {!classification && <EmploymentBadge employment={shift.employmentType}/>}
     </div>
+    {classification}
     {warning?.warning && <p className={`flex items-center gap-1.5 text-xs font-medium ${warning.blocked ? 'text-danger' : 'text-warning'}`}>
       <AlertTriangle size={14} aria-hidden="true"/>Pendência documental
     </p>}

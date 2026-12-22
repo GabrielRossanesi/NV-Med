@@ -72,7 +72,7 @@ export function CoverageSplitEditor({ shift, span, timeZone, doctors, eligible, 
   </div>;
 }
 
-export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, renderDoctor, restriction, canEdit, canAdd, onSelect, busy }: {
+export default function ShiftCoverageTimeline({ vacancyContext, result, doctors, timeZone, kind, selectedKey, selectedId, onClose, renderDoctor, renderVacancyDetails, restriction, canEdit, canAdd, onSelect, busy }: {
   vacancyContext: VacancyContext;
   result: ReturnType<typeof editCoverageSegment>;
   doctors: Doctor[];
@@ -82,6 +82,7 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
   selectedId?: string;
   onClose?: () => void;
   renderDoctor?: (segment: CoverageDraftSegment) => React.ReactNode;
+  renderVacancyDetails?: (shift: Shift) => React.ReactNode;
   restriction: (shift?: Shift) => string | undefined;
   canEdit: boolean;
   canAdd: boolean;
@@ -180,6 +181,7 @@ export default function ShiftCoverageTimeline({ vacancyContext, result, doctors,
             <span className="shrink-0 text-right text-xs tabular-nums text-text-secondary">{range(segment)}<span className="block">{coverageDuration(coverageMinutes(segment))}</span></span>
             {!restriction(segment.shift) && <Pencil size={14} className="shrink-0 text-text-muted" aria-hidden="true"/>}
           </button>}
+          {renderVacancyDetails && segment.shift && vacancy(segment) && renderVacancyDetails(segment.shift)}
         </li>)}
       </ul>
       {!renderDoctor && add}

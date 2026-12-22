@@ -104,6 +104,20 @@ const server = http.createServer(async (request, response) => {
       try { await labelDb.write(args.operation,args.payload,args.org); return send(null); }
       catch (error) { response.statusCode=400; return send({code:error.code}); }
     }
+    if (gridOnly && name === 'nv_save_fractional_coverage') {
+      const current = rows.find(row => row.id === args.record.id);
+      const post = current?.coverage_post;
+      if (!post || args.expected_revision !== post.revision || args.record.doctor_id !== current.doctor_id
+        || args.record.start_time !== current.start_time || args.record.end_time !== current.end_time) {
+        response.statusCode = 409;
+        return send({ message: 'Trecho ou revisão incorreta' });
+      }
+      const siblings = rows.filter(row => row.coverage_post?.id === post.id);
+      for (const row of siblings) row.coverage_post = { ...row.coverage_post, revision: post.revision + 1 };
+      Object.assign(current, args.record);
+      writes.push(args);
+      return send(siblings);
+    }
     if (operations && operations.respond({ name, args, send, response, unit, sector, org, doctors, today, summary, fixtureEvents })) return;
     if (gridOnly && name === 'nv_schedule_available_vacancies') return send(rows.filter(row => row.id.startsWith('open-')).map(row => row.id));
     if (calendarOnly && name === 'nv_attendance_queue') return send([{
@@ -260,7 +274,7 @@ try {
       if (!error.message.includes('net::ERR_ABORTED')) throw error;
       return page.goto(location, {waitUntil:'commit'});
     });
-    await page.getByRole('heading',{name:'Escala médica'}).waitFor();
+    await page.getByRole('heading',{name:'Escala médica'}).waitFor({timeout:45_000});
     await page.getByRole('button',{name:/Edição bloqueada/}).click();
     await page.getByRole('button',{name:'Confirmar desbloqueio',exact:true}).click();
   }
@@ -544,8 +558,33 @@ try {
         org.name = second ? 'Empresa B de homologação' : 'Empresa de homologação';
         for (const resource of [staff, unit, sector, ...doctors, ...rows]) resource.organization_id = org.id;
       };
-      await checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany, chooseEmployment, staff});
+      await checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany, chooseEmployment, staff, writes});
     }
+    assert.equal(writes.length,labelDb ? 2 : 0);
+    writes = [];
+    seed([part('paid','07:00','13:00','ana',{payment_status:'paid'}),part('editable','13:00','19:00','bruno')]);
+    await page.setViewportSize({width:1440,height:1000});
+    await load();
+    await openRow();
+    const paid = intervals.getByRole('article').filter({hasText:doctors[0].name});
+    const editable = intervals.getByRole('article').filter({hasText:doctors[1].name});
+    await editable.getByRole('combobox',{name:'Vínculo',exact:true}).waitFor();
+    await paid.waitFor();
+    assert.equal(await paid.getByRole('combobox').count(),0);
+    assert.equal(await paid.getByRole('button',{name:'Editar etiquetas'}).count(),0);
+    await capture('ficha-trecho-pago');
+    seed([part('extra-ana','07:00','19:00','ana',{employment_type:'pj',employer_name:'Empresa de teste'})]);
+    await load();
+    await openRow();
+    await intervals.getByRole('combobox',{name:'Vínculo',exact:true}).waitFor();
+    await intervals.getByRole('button',{name:/^(Editar|Ver) etiquetas$/}).waitFor();
+    await setDark(false);
+    await capture('ficha-plantao-inteiro');
+    await page.getByRole('button',{name:'Editar plantão',exact:true}).click();
+    await form.getByRole('combobox',{name:'Vínculo',exact:true}).waitFor();
+    assert.equal(await form.locator('details[open]').count(),0);
+    assert.equal(writes.length,0);
+    checks.push('Trecho pago protegido, outro trecho editável e vínculo no formulário principal');
     // At 14:00 the 08:00 post and 13:00 gap have already started. Only 15:00 accepts applications.
     const date = coverageLocalDate(Date.now() - 86400000, zone);
     await page.clock.setFixedTime(new Date(date + 'T14:00:00-03:00'));
@@ -900,7 +939,9 @@ try {
     await action('Voltar').click();
     checks.push('Presença por trecho sem registros, sem coordenadas e sem mapa fictício');
     const second = roster.getByRole('article').filter({hasText:'Bruno Reis'});
-    const clt = second.getByText('CLT',{exact:true});
+    const clt = second.locator('[data-employment-badge="clt"]');
+    assert.equal(await clt.innerText(),'CLT');
+    assert.equal(await second.getByRole('combobox',{name:'Vínculo',exact:true}).inputValue(),'clt');
     assert.ok(await clt.evaluate(el => getComputedStyle(el).color !== getComputedStyle(el).backgroundColor));
     await second.getByRole('button',{name:'Substituir médico'}).click();
     await oneDialog();

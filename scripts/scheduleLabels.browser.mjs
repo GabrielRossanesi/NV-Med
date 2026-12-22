@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-export async function checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany, chooseEmployment, staff}) {
+export async function checkScheduleLabels({page, pageUrl, location, capture, setDark, grid, checks, labelDb, switchCompany, chooseEmployment, staff, writes}) {
   const button = name => page.getByRole('button',{name,exact:true});
   const click = name => button(name).click();
   const resize = (width) => page.setViewportSize({width,height:width < 768 ? 960 : 1000});
@@ -102,16 +102,56 @@ export async function checkScheduleLabels({page, pageUrl, location, capture, set
   await first.click();
   await page.getByRole('dialog',{name:/Ficha do plantão/}).waitFor();
   assert.equal(await button('Editar etiquetas').count(),0);
+  const card = name => page.getByRole('article').filter({hasText:name});
+  const field = name => card(name).getByRole('combobox',{ name:'Vínculo',exact:true });
+  const ana = 'Ana Ribeiro', bruno = 'Bruno Reis';
+  assert.equal(await field(ana).count(),0);
+  assert.equal(await field(bruno).count(),0);
   await page.keyboard.press('Escape');
   await closed();
   await page.getByRole('button',{name:/Edição bloqueada/}).click();
   await click('Confirmar desbloqueio');
-  await first.click();
-  await click('Editar etiquetas');
+  await second.click();
+  await field(ana).waitFor();
+  assert.equal(await field(ana).inputValue(),'clt');
+  assert.equal(await field(bruno).inputValue(),'concursado');
+  for (const width of [1440,390,360]) {
+    await resize(width);
+    await setDark(width===360);
+    await fits();
+    await card(ana).scrollIntoViewIfNeeded();
+    assert.ok(await page.locator('dialog[open]').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await capture('ficha-vinculos-'+width);
+  }
+  await resize(1440);
+  await setDark(false);
+  await field(bruno).click();
+  await page.getByRole('listbox',{name:'Vínculo'}).getByRole('option',{name:'CLT'}).click();
+  await button('Salvar vínculo').waitFor();
+  assert.equal(writes.length,0);
+  await click('Cancelar');
+  await field(bruno).waitFor();
+  assert.equal(await field(bruno).inputValue(),'concursado');
+  const change = async value => {
+    await field(ana).selectOption(value);
+    await button('Salvar vínculo').waitFor();
+    await capture('ficha-revisao-'+value);
+    await click('Salvar vínculo');
+    await field(ana).waitFor();
+    assert.equal(await field(ana).inputValue(),value);
+    assert.equal(await field(bruno).inputValue(),'concursado');
+  };
+  await change('concursado');
+  await change('clt');
+  assert.deepEqual(writes.map(({record})=>[record.id,record.employment_type]),[['first','concursado'],['first','clt']]);
+  checks.push('Vínculo direto por médico com confirmação, cancelamento e gravação limitada ao trecho selecionado');
+  await card(ana).getByRole('button',{name:'Editar etiquetas'}).click();
   await checkbox('Plantão extra').check();
   await capture('etiquetas-atribuicao');
   await click('Salvar etiquetas');
-  await page.getByRole('dialog',{name:'Ficha do plantão'}).getByText('Plantão extra',{exact:true}).first().waitFor();
+  await card(ana).getByText('Plantão extra',{exact:true}).waitFor();
+  assert.doesNotMatch(await card(bruno).innerText(),/Plantão extra/);
+  assert.equal(writes.length,2);
   await page.keyboard.press('Escape');
   await closed();
   await first.getByText('+1',{exact:false}).waitFor();
